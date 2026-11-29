@@ -754,9 +754,11 @@ public class WebPlayerActivity extends Activity {
         if (web == null || pick == null) return;
         if (watching() || ++pickTicks > 30) { pick = null; fiveBusy = false; reveal.run(); return; }
         boolean c5page = fiveSite(web.getUrl()) && web.getUrl().contains("/channels/");
+        if (fiveSite(web.getUrl()) && pickTicks % 3 == 1) web.evaluateJavascript("(function(){var v=[].slice.call(document.querySelectorAll('video')).map(function(x){return 'VIDEO t='+x.currentTime.toFixed(1)+' paused='+x.paused+' ready='+x.readyState+' err='+(x.error&&x.error.code)+' '+x.getBoundingClientRect().width+'x'+x.getBoundingClientRect().height;});return v.join('\\n')+'\\n'+" + DUMP + ";})()", d -> lastDump = d == null ? "" : d.replace("\\n", "\n").replace("\\\"", "\""));
         web.evaluateJavascript(c5page ? FIVE_PLAY : PSTEP + "(" + org.json.JSONObject.quote(pick) + "," + (pickTicks % 4 == 3) + ")", r -> {
             if (r != null && r.contains("playing") && fiveSite(web.getUrl())) {
-                pick = null; autoFilled = true; autoFilledAt = android.os.SystemClock.uptimeMillis(); fsTries = 0; tries = 0;
+                String pk0 = getIntent().getStringExtra("pick"); if (pk0 != null) getSharedPreferences("five", MODE_PRIVATE).edit().putString(pk0, web.getUrl()).apply();   // remembered for next time
+                pick = null; autoFilled = true; autoFilledAt = android.os.SystemClock.uptimeMillis() - 2500; fsTries = 0; tries = 0;
                 web.evaluateJavascript("window.__ftvFillOK=1", null); ui.removeCallbacks(fill); ui.postDelayed(fill, 200);
                 ui.postDelayed(() -> { if (fiveBusy) { fiveBusy = false; reveal.run(); } }, 8000);
                 return;
@@ -1286,6 +1288,9 @@ public class WebPlayerActivity extends Activity {
         start = getIntent().getStringExtra("url");
         // several addresses to try in turn (separated by spaces): the next is used if a page says 404
         if (start != null && start.contains(" ")) { String[] us = start.trim().split("\\s+"); start = us[0]; for (int i = 1; i < us.length; i++) altUrls.add(us[i]); }
+        // Channel 5: start at the address that worked last time for this channel
+        { String pk = getIntent().getStringExtra("pick"), known = pk == null ? null : getSharedPreferences("five", MODE_PRIVATE).getString(pk, null);
+          if (known != null && fiveSite(start) && !known.equals(start)) { altUrls.remove(known); altUrls.add(0, start); start = known; } }
         find = getIntent().getStringExtra("find");
         if (find != null) {
             android.content.SharedPreferences sp = getSharedPreferences("virgin", MODE_PRIVATE);
@@ -1296,7 +1301,7 @@ public class WebPlayerActivity extends Activity {
         }
         if (find != null) { cover.setVisibility(View.VISIBLE); ui.postDelayed(step, 1500); }
         pick = getIntent().getStringExtra("pick");
-        if (pick != null && pick.length() > 0) { ui.postDelayed(pickStep, 4000); fiveBusy = fiveSite(start); } else pick = null;
+        if (pick != null && pick.length() > 0) { fiveBusy = fiveSite(start); ui.postDelayed(pickStep, fiveBusy ? 2000 : 4000); } else pick = null;
         vod = getIntent().getStringExtra("vod");
         if (vod != null) { cover.setText("Searching Virgin TV Go for \"" + vod + "\"…"); cover.setVisibility(View.VISIBLE); ui.postDelayed(vodStep, 4000); }
         if (start != null && start.contains("#ftv-sling=")) {
