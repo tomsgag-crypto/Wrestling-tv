@@ -98,7 +98,7 @@ var app = (function () {
     var k = String(n || '').toLowerCase().replace(/[^a-z0-9]/g, ''), slug = k === '5' || k === 'channel5' ? 'channel-5' : k, dash = slug.replace(/^5(?=[a-z])/, '5-');
     var u = ['https://www.channel5.com/channels/' + slug];
     if (dash !== slug) u.push('https://www.channel5.com/channels/' + dash);
-    if (slug === 'channel-5') u.push('https://www.channel5.com/channels/5');
+    if (slug === 'channel-5') u.push('https://www.channel5.com/channels/channel5', 'https://www.channel5.com/channels/5');
     u.push('https://www.channel5.com/live-tv', 'https://www.channel5.com/');
     return u.join(' ');
   }

@@ -219,7 +219,7 @@ public class WebPlayerActivity extends Activity {
                     if (onSky()) st += " · pieces by Free TV " + pieces + " (ready early " + aheadHits + ", second copies " + retries + ")" + " · advert requests " + adHits + (prefs().getBoolean("skyNoAds", true) ? " (blocked)" : ""); stats.setText(st); boolean stUp = watching() && showStats && cover.getVisibility() != View.VISIBLE; stats.setVisibility(stUp ? View.VISIBLE : View.GONE); if (stUp) stats.bringToFront(); }   // never over the loading screen
                 if (r.contains("capped")) { android.widget.Toast.makeText(WebPlayerActivity.this, "Smoother picture on (top quality skipped)", android.widget.Toast.LENGTH_SHORT).show(); }
                 long now2 = android.os.SystemClock.uptimeMillis();
-                if (!watching() && autoFilled && autoSite(web.getUrl()) && now2 - autoFilledAt > 4000) { pageFull = true; showCursor(); }   // remote keys (OK pause, ◀ ▶ skip) work and the pointer goes, even if the site wouldn't go full screen
+                if (!watching() && autoFilled && (autoSite(web.getUrl()) || fiveSite(web.getUrl())) && now2 - autoFilledAt > 4000) { pageFull = true; showCursor(); if (fiveBusy) { fiveBusy = false; reveal.run(); } }   // remote keys (OK pause, ◀ ▶ skip) work and the pointer goes, even if the site wouldn't go full screen
                 if (!watching() && !autoFilled) {
                     String u0 = web.getUrl();
                     if (autoSite(u0)) {
@@ -329,6 +329,9 @@ public class WebPlayerActivity extends Activity {
     }
     private boolean series() { String u = getIntent().getStringExtra("url"); return u != null && u.contains("#ftv-series"); }
     private boolean autoMode = true;   // Free TV is doing the clicks behind the loading screen
+    /** channel5.com, while Free TV is picking and starting the channel behind the loading screen. */
+    private boolean fiveSite(String u) { return u != null && u.contains("channel5.com"); }
+    private boolean fiveBusy = false;
     private static boolean autoSite(String u) { return u != null && (u.contains("itv.com") || u.contains("primevideo.com") || u.contains("amazon.co.uk/gp/video") || u.contains("disneyplus.com")); }
     private void autoGiveUp(String why) {
         autoMode = false; reveal.run();
@@ -730,16 +733,36 @@ public class WebPlayerActivity extends Activity {
         "function nm(x){return (x||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');}" +
         "var E=all(document);if(E.some(function(e){return e.tagName=='VIDEO'&&e.currentTime>0.5&&!e.paused;}))return 'playing';" +
         "if(/page can.?t be found|page not found|\\b404\\b/i.test((document.body&&document.body.innerText||'').slice(0,4000)))return 'notfound';" +
-        "var w=nm(P),best=null,bs=0;E.forEach(function(e){if(!vis(e))return;var tg=e.tagName,cl=tg=='A'||tg=='BUTTON'||e.getAttribute('role')=='button'||e.getAttribute('role')=='link'||e.hasAttribute('tabindex');if(!cl)return;" +
+        "var w=nm(P),best=null,bs=0;E.forEach(function(e){if(!vis(e))return;if(e.tagName=='A'&&/^(\\/|https?:\\/\\/[^\\/]+\\/?)$/.test(e.getAttribute('href')||'x'))return;var tg=e.tagName,cl=tg=='A'||tg=='BUTTON'||e.getAttribute('role')=='button'||e.getAttribute('role')=='link'||e.hasAttribute('tabindex');if(!cl)return;" +
         " [e.getAttribute('aria-label'),e.getAttribute('title'),(e.innerText||e.textContent||'').trim().split('\\n')[0],(e.querySelector&&e.querySelector('img[alt]')||{}).alt].forEach(function(c){var n=nm(c),sc=0;if(!n)return;if(n==w)sc=3;else if(n.indexOf(w)==0&&n.length<w.length+12)sc=2;else if(n.indexOf('live'+w)>=0||n.indexOf(w+'live')>=0)sc=1;if(sc>bs){bs=sc;best=e;}});});" +
         "if(best){try{best.scrollIntoView({block:'center'});}catch(x){}best.click();return 'clicked';}" +
         "if(L){var lv=E.filter(function(e){var tg=e.tagName;return vis(e)&&(tg=='A'||tg=='BUTTON'||e.getAttribute('role')=='link'||e.getAttribute('role')=='button'||e.getAttribute('role')=='tab')&&/^(live|live tv|watch live|live now|channels|live channels|direct|en direct|live kijken|jetzt live|diretta)$/i.test(((e.getAttribute('aria-label')||e.innerText||e.textContent||'').trim()));})[0];if(lv){lv.click();return 'live';}}" +
         "return 'wait';}catch(x){return 'wait';}})";
+    // A channel's page on channel5.com: playing → done; otherwise press its play / watch-live button (or the video)
+    private static final String FIVE_PLAY = "(function(){try{" +
+        "function all(r,o){o=o||[];var n=r.querySelectorAll('*');for(var i=0;i<n.length;i++){o.push(n[i]);if(n[i].shadowRoot)all(n[i].shadowRoot,o);}return o;}" +
+        "var E=all(document),vs=E.filter(function(e){return e.tagName=='VIDEO';});" +
+        "if(!vs.length&&/page can.?t be found|page not found/i.test((document.body&&document.body.innerText||'').slice(0,4000)))return 'notfound';" +
+        "if(vs.some(function(v){return v.currentTime>1&&!v.paused&&v.readyState>2;}))return 'playing';" +
+        "function vis(e){var b=e.getBoundingClientRect();return b.width>4&&b.height>4;}" +
+        "var b=E.filter(function(e){if(!vis(e))return false;var t=((e.getAttribute('aria-label')||'')+' '+(e.getAttribute('title')||'')+' '+(e.getAttribute('data-testid')||'')+' '+(e.className&&e.className.baseVal==null?e.className:'')+' '+((e.innerText||'').trim().split('\\n')[0]||'')).toLowerCase();" +
+        " return (e.tagName=='BUTTON'||e.tagName=='A'||e.getAttribute('role')=='button')&&/(^|\\W)(play|watch live|watch now|start watching|live now|resume)(\\W|$)/.test(t)&&!/trailer|preview|later|pause/.test(t);})[0];" +
+        "if(b){b.click();return 'clicked';}" +
+        "var v=vs.filter(vis)[0];if(v){try{v.muted=false;v.play();}catch(x){}v.click();return 'video';}" +
+        "return 'wait';}catch(x){return 'wait';}})()";
     private final Runnable pickStep = new Runnable() { @Override public void run() {
         if (web == null || pick == null) return;
-        if (watching() || ++pickTicks > 25) { pick = null; reveal.run(); return; }
-        web.evaluateJavascript(PSTEP + "(" + org.json.JSONObject.quote(pick) + "," + (pickTicks % 4 == 3) + ")", r -> {
-            if (r != null && (r.contains("clicked") || r.contains("playing"))) { pick = null; ui.postDelayed(reveal, 2500); return; }
+        if (watching() || ++pickTicks > 30) { pick = null; fiveBusy = false; reveal.run(); return; }
+        boolean c5page = fiveSite(web.getUrl()) && web.getUrl().contains("/channels/");
+        web.evaluateJavascript(c5page ? FIVE_PLAY : PSTEP + "(" + org.json.JSONObject.quote(pick) + "," + (pickTicks % 4 == 3) + ")", r -> {
+            if (r != null && r.contains("playing") && fiveSite(web.getUrl())) {
+                pick = null; autoFilled = true; autoFilledAt = android.os.SystemClock.uptimeMillis(); fsTries = 0; tries = 0;
+                web.evaluateJavascript("window.__ftvFillOK=1", null); ui.removeCallbacks(fill); ui.postDelayed(fill, 200);
+                ui.postDelayed(() -> { if (fiveBusy) { fiveBusy = false; reveal.run(); } }, 8000);
+                return;
+            }
+            if (c5page && (r == null || !r.contains("notfound"))) { ui.postDelayed(pickStep, 1500); return; }   // keep pressing until it plays
+            if (r != null && (r.contains("clicked") || r.contains("playing"))) { if (!fiveSite(web.getUrl())) { pick = null; ui.postDelayed(reveal, 2500); return; } }
             if (r != null && r.contains("notfound") && !altUrls.isEmpty()) { String nu = altUrls.remove(0); pickTicks = 0; web.loadUrl(nu); ui.postDelayed(pickStep, 4000); return; }
             ui.postDelayed(pickStep, 1500);
         });
@@ -1217,6 +1240,7 @@ public class WebPlayerActivity extends Activity {
                 // keep the page hidden while the player is set up; show other pages (sign-in, TV licence) straight away
                 ui.removeCallbacks(reveal);
                 if (find != null) { /* the step loop decides */ }
+                else if (fiveBusy && fiveSite(url)) { String t5 = getIntent().getStringExtra("title"); cover.setText("Loading " + (t5 == null ? "5" : t5) + "…"); cover.setVisibility(View.VISIBLE); ui.postDelayed(reveal, 60000); }
                 else if (autoSite(url) && autoMode && !url.contains("itv.com")) cover.setVisibility(View.GONE);   // Prime / Disney+: show the page while it finds and starts the programme
                 else if (autoSite(url) && autoMode && getIntent().getStringExtra("title") != null && !(series() && !url.contains("search"))) { cover.setText("Loading " + getIntent().getStringExtra("title") + "…"); cover.setVisibility(View.VISIBLE); ui.postDelayed(reveal, 180000); }
                 else if (getIntent().getBooleanExtra("sync", false)) { cover.setVisibility(View.VISIBLE); ui.postDelayed(reveal, 60000); }
@@ -1224,7 +1248,7 @@ public class WebPlayerActivity extends Activity {
                 if (signIn()) { ui.removeCallbacks(reveal); ui.removeCallbacks(fill); cover.setVisibility(View.GONE); }
             }
             @Override public void onPageFinished(WebView v, String url) {
-                if (!isPlayer(url) && find == null && !getIntent().getBooleanExtra("sync", false) && !(autoSite(url) && autoMode && !(series() && !url.contains("search")))) cover.setVisibility(View.GONE);
+                if (!isPlayer(url) && find == null && !(fiveBusy && fiveSite(url)) && !getIntent().getBooleanExtra("sync", false) && !(autoSite(url) && autoMode && !(series() && !url.contains("search")))) cover.setVisibility(View.GONE);
                 CookieManager.getInstance().flush();
                 // Prime: a link Amazon no longer recognises ("Looking for something?") → search for the title instead
                 if (url != null && (url.contains("amazon.co.uk") || url.contains("primevideo.com")) && !url.contains("/search") && !notFoundTried) {
@@ -1272,7 +1296,7 @@ public class WebPlayerActivity extends Activity {
         }
         if (find != null) { cover.setVisibility(View.VISIBLE); ui.postDelayed(step, 1500); }
         pick = getIntent().getStringExtra("pick");
-        if (pick != null && pick.length() > 0) ui.postDelayed(pickStep, 4000); else pick = null;
+        if (pick != null && pick.length() > 0) { ui.postDelayed(pickStep, 4000); fiveBusy = fiveSite(start); } else pick = null;
         vod = getIntent().getStringExtra("vod");
         if (vod != null) { cover.setText("Searching Virgin TV Go for \"" + vod + "\"…"); cover.setVisibility(View.VISIBLE); ui.postDelayed(vodStep, 4000); }
         if (start != null && start.contains("#ftv-sling=")) {
