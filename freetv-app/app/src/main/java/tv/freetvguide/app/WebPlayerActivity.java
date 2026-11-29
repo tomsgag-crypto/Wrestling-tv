@@ -723,12 +723,13 @@ public class WebPlayerActivity extends Activity {
         });
     } };
     // ---- free European channels: click the channel's name on the broadcaster's site ----
-    private String pick; private int pickTicks = 0;
+    private String pick; private int pickTicks = 0; private final java.util.ArrayList<String> altUrls = new java.util.ArrayList<>();
     private static final String PSTEP = "(function(P,L){try{" +
         "function all(r,o){o=o||[];var n=r.querySelectorAll('*');for(var i=0;i<n.length;i++){o.push(n[i]);if(n[i].shadowRoot)all(n[i].shadowRoot,o);}return o;}" +
         "function vis(e){var b=e.getBoundingClientRect();return b.width>4&&b.height>4;}" +
         "function nm(x){return (x||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');}" +
         "var E=all(document);if(E.some(function(e){return e.tagName=='VIDEO'&&e.currentTime>0.5&&!e.paused;}))return 'playing';" +
+        "if(/page can.?t be found|page not found|\\b404\\b/i.test((document.body&&document.body.innerText||'').slice(0,4000)))return 'notfound';" +
         "var w=nm(P),best=null,bs=0;E.forEach(function(e){if(!vis(e))return;var tg=e.tagName,cl=tg=='A'||tg=='BUTTON'||e.getAttribute('role')=='button'||e.getAttribute('role')=='link'||e.hasAttribute('tabindex');if(!cl)return;" +
         " [e.getAttribute('aria-label'),e.getAttribute('title'),(e.innerText||e.textContent||'').trim().split('\\n')[0],(e.querySelector&&e.querySelector('img[alt]')||{}).alt].forEach(function(c){var n=nm(c),sc=0;if(!n)return;if(n==w)sc=3;else if(n.indexOf(w)==0&&n.length<w.length+12)sc=2;else if(n.indexOf('live'+w)>=0||n.indexOf(w+'live')>=0)sc=1;if(sc>bs){bs=sc;best=e;}});});" +
         "if(best){try{best.scrollIntoView({block:'center'});}catch(x){}best.click();return 'clicked';}" +
@@ -739,6 +740,7 @@ public class WebPlayerActivity extends Activity {
         if (watching() || ++pickTicks > 25) { pick = null; reveal.run(); return; }
         web.evaluateJavascript(PSTEP + "(" + org.json.JSONObject.quote(pick) + "," + (pickTicks % 4 == 3) + ")", r -> {
             if (r != null && (r.contains("clicked") || r.contains("playing"))) { pick = null; ui.postDelayed(reveal, 2500); return; }
+            if (r != null && r.contains("notfound") && !altUrls.isEmpty()) { String nu = altUrls.remove(0); pickTicks = 0; web.loadUrl(nu); ui.postDelayed(pickStep, 4000); return; }
             ui.postDelayed(pickStep, 1500);
         });
     } };
@@ -1258,6 +1260,8 @@ public class WebPlayerActivity extends Activity {
             }
         });
         start = getIntent().getStringExtra("url");
+        // several addresses to try in turn (separated by spaces): the next is used if a page says 404
+        if (start != null && start.contains(" ")) { String[] us = start.trim().split("\\s+"); start = us[0]; for (int i = 1; i < us.length; i++) altUrls.add(us[i]); }
         find = getIntent().getStringExtra("find");
         if (find != null) {
             android.content.SharedPreferences sp = getSharedPreferences("virgin", MODE_PRIVATE);

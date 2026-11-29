@@ -93,6 +93,15 @@ var app = (function () {
   function bbcLive(id) { return 'bbciplayer://www.bbc.co.uk/iplayer/mobile/channels/' + BBC_APP[id] + '\nhttps://www.bbc.co.uk/iplayer/live/' + id; }
   function bbcEpisode(pid) { return 'bbciplayer://www.bbc.co.uk/iplayer/mobile/episode/' + pid + '\nhttps://www.bbc.co.uk/iplayer/episode/' + pid; }
   function bbcBrand(pid) { return 'bbciplayer://www.bbc.co.uk/iplayer/mobile/episodes/' + pid + '\nhttps://www.bbc.co.uk/iplayer/episodes/' + pid; }
+  /** channel5.com addresses to try for a channel (its /live page went 404 in Nov 2026): its channel page, then the home page's Live link. */
+  function fiveUrls(n) {
+    var k = String(n || '').toLowerCase().replace(/[^a-z0-9]/g, ''), slug = k === '5' || k === 'channel5' ? 'channel-5' : k, dash = slug.replace(/^5(?=[a-z])/, '5-');
+    var u = ['https://www.channel5.com/channels/' + slug];
+    if (dash !== slug) u.push('https://www.channel5.com/channels/' + dash);
+    if (slug === 'channel-5') u.push('https://www.channel5.com/channels/5');
+    u.push('https://www.channel5.com/live-tv', 'https://www.channel5.com/');
+    return u.join(' ');
+  }
   var FIVE_APP = { '5': 'C5', '5STAR': 'C6', '5ACTION': 'C0', '5SELECT': 'C8' };
   var BBC_LIVE = { 'BBC One': 'bbcone', 'BBC Two': 'bbctwo', 'BBC Three': 'bbcthree', 'BBC Four': 'bbcfour', 'BBC News': 'bbcnews',
     'BBC Parliament': 'bbcparliament', 'CBBC': 'cbbc', 'CBeebies': 'cbeebies', 'BBC Scotland': 'bbcscotland', 'BBC ALBA': 'bbcalba' };
@@ -2319,7 +2328,7 @@ var app = (function () {
         toast(rr === 'play' ? 'Asking Sling to play ' + nm + '…' : rr === 'search' ? 'Searching Sling for ' + nm : rr === 'app' ? 'Opened Sling – choose ' + nm : 'Sling TV isn\'t installed'); return; }
       // Channel 5's channels: watched on channel5.com in Free TV's own player (no 5 app needed); sign in once on the page
       var b5 = c && c.svc === 'five' && !c.vpn && /^5(\b|[A-Z])/.test(c.name) ? c.name.replace(/\s*\+1$/, '').replace(/ HD$/, '') : '';
-      if (b5 && window.Native && Native.openWebPick && (!fp || (fp.s <= now + 300 && fp.e > now))) { Native.openWebPick('https://www.channel5.com/live', c.name, b5); return; }
+      if (b5 && window.Native && Native.openWebPick && (!fp || (fp.s <= now + 300 && fp.e > now))) { Native.openWebPick(fiveUrls(b5), c.name, b5); return; }
       if (c && c.appK) { toast('Opening ' + SVC[c.appK].name + '…'); openIn(c.appK, c.web || '', '"' + c.name.replace(/ \((Sling|US)\)$/, '') + '"'); return; }
       if (c && c.play === 'tubi') { tubiPlay(c); return; }
       // My Movie Channels: join the film where the channel is up to (or from the start if you picked an earlier one)
