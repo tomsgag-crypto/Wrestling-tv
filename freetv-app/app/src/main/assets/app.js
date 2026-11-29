@@ -1296,6 +1296,7 @@ var app = (function () {
     showPop({ title: it.title, opts: [
       { label: it.src === 'yt' ? '▶ Watch' : '▶ Watch / open', fn: function () { setTimeout(function () { openItem(it); render(); }, 0); } },
       { label: '🎬 Watch the trailer (YouTube)', fn: function () { playTrailer(it); } },
+      { label: '➕ Add to My Lists', fn: function () { setTimeout(function () { addMenu(it); }, 0); } },
       { label: 'Cancel' }] });
   }
   function playTrailer(it) {
