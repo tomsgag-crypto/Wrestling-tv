@@ -3344,6 +3344,13 @@ var app = (function () {
     gridVer++;
     if (pop) { closePop(); return true; }
     if (view === 'search' && document.activeElement === $('q')) { $('q').blur(); zone = 'tabs'; render(); return true; }
+    // in a franchise's films: Back goes to the Franchises list, on that franchise
+    if (zone === 'main' && isOD() && (odZone === 'grid' || odZone === 'cats') && curCat() && curCat().id === 'buyfr1') {
+      var was = buyFr; buyFr = ''; buildOD();
+      var cs = curSrc().cats || [];
+      for (var bi = 0; bi < cs.length; bi++) if (cs[bi].id === 'buyfranchises') { odCat = bi; odRow = Math.max(0, cs[bi].items.map(function (x) { return x.frKey; }).indexOf(was)); odZone = 'grid'; break; }
+      render(); return true;
+    }
     if (zone === 'main' && isOD() && odZone === 'grid') { odZone = 'cats'; render(); return true; }
     if (zone === 'main' && isOD() && odZone === 'cats') { odZone = 'src'; odChip = 0; render(); return true; }
     // a channel playing in the guide's box: Back on its row puts it full screen; on any other row Back works as normal (up to the top menu)
