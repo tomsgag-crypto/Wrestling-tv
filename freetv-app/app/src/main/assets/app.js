@@ -2724,7 +2724,7 @@ var app = (function () {
   /** The left-hand column: your lists, then Reminders, Watched and "+ New list". */
   function lsAll() {
     var out = lists.map(function (l, i) { return { kind: 'list', i: i, name: l.name, items: listItems(l) }; });
-    out.push({ kind: 'rem', name: '🔔 Reminders', items: reminders.slice().sort(function (a, b) { return a.item.s - b.item.s; }).map(function (r) { return r.item; }) });
+    if (!BUYONLY) out.push({ kind: 'rem', name: '🔔 Reminders', items: reminders.slice().sort(function (a, b) { return a.item.s - b.item.s; }).map(function (r) { return r.item; }) });
     out.push({ kind: 'hist', name: '✓ Watched', items: history.map(function (h) { return h.item; }) });
     out.push({ kind: 'new', name: '+ New list', items: [] });
     return out;
@@ -3323,7 +3323,7 @@ var app = (function () {
     if (k === 'resume') { refreshInstalled(); if (!SPORTS && !BUYONLY) { syncApply(); if (window.Native && Native.syncNow) Native.syncNow(); } var oraw = window.Native && Native.virginOwned ? Native.virginOwned() : ''; if (oraw !== ownedRaw) { buildChans(); buildFilmsOnTV(); } if (Date.now() - guideAt > 3 * 3600 * 1000) loadGuide(); render(); return true; }
     if (pop) { popKey(k); return true; }
     if (zone === 'tabs') {
-      var VV = BUYONLY ? ['purchases'] : SPORTS ? ['guide', 'apps'] : VIEWS, i = VV.indexOf(view);   // Sky Sports TV has just the guide and Apps
+      var VV = BUYONLY ? ['purchases', 'lists'] : SPORTS ? ['guide', 'apps'] : VIEWS, i = VV.indexOf(view);   // Sky Sports TV has just the guide and Apps
       if (k === 'left') { if (i > 0) setView(VV[i - 1]); }            // stops at TV Guide
       else if (k === 'right') { if (i < VV.length - 1) setView(VV[i + 1]); }   // stops at Apps
       else if (k === 'down' || k === 'ok') { zone = 'main'; if (isOD()) { var oi = odItems(); if (oi.length) { odZone = 'grid'; if (odRow >= oi.length) odRow = 0; } else odZone = 'src'; } if (view === 'search') { sZone = 'input'; setTimeout(function () { $('q').focus(); }, 30); } render(); }
@@ -3509,7 +3509,7 @@ var app = (function () {
   if (BUYONLY) {
     document.title = 'My Purchases';
     document.body.classList.add('buyonly');
-    [].forEach.call(document.querySelectorAll('.tab'), function (t) { if (t.getAttribute('data-v') !== 'purchases') t.style.display = 'none'; });
+    [].forEach.call(document.querySelectorAll('.tab'), function (t) { if (!/^(purchases|lists)$/.test(t.getAttribute('data-v'))) t.style.display = 'none'; });   // My Purchases and My Lists
     view = 'purchases'; zone = 'main';
     var lb2 = document.querySelector('#logo b'); if (lb2) lb2.textContent = 'MY PURCHASES';
   }
