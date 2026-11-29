@@ -258,6 +258,7 @@ for vid, title, p, added in films:
                     m["k"] = [k["name"] for k in (d.get("keywords") or {}).get("keywords", [])][:25]
                     m["t"] = d.get("title") or b.get("title") or ""
                     if d.get("poster_path"): m["p"] = d["poster_path"]
+                    if d.get("overview"): m["o"] = d["overview"][:600]   # the synopsis
                 except Exception: m["t"] = b.get("title") or ""
                 q0 = clean(title)[0]
                 en, lang = to_english(q0) if re.search(r"[^\x00-\x7f]", q0) or used.endswith(")") or norm(m["t"]) != norm(q0) else ("", "en")
@@ -279,6 +280,21 @@ print("matched", sum(1 for v in out.values() if v.get("tm")), "of", len(films), 
 # a film missing from this read keeps its details from last time (the app only shows what's really in the playlist)
 for vid, m in old.items():
     if vid not in out: out[vid] = m
+# every film gets a synopsis (films matched before synopses were kept, or whose UK text is empty, are filled in here)
+def synopsis(tm):
+    for lang in ("en-GB", "en-US"):
+        try:
+            o = get("https://api.themoviedb.org/3/movie/%d?api_key=%s&language=%s" % (tm, TM, lang)).get("overview") or ""
+            if o.strip(): return o.strip()[:600]
+        except Exception: pass
+    return ""
+if TM:
+    from concurrent.futures import ThreadPoolExecutor
+    need = [vid for vid, m in out.items() if m.get("tm") and not m.get("o")]
+    with ThreadPoolExecutor(8) as ex:
+        for vid, o in zip(need, ex.map(lambda v: synopsis(out[v]["tm"]), need)):
+            if o: out[vid]["o"] = o
+    print("synopses added", len(need), "-> now", sum(1 for v in out.values() if v.get("o")), "of", sum(1 for v in out.values() if v.get("tm")))
 CUT = r"(?i)unrated|extended|ultimate|director|noir|uncut|theatrical \+|special edition|final cut|redux"
 def cut_of(title): m = re.search(CUT, title); return m.group(0).lower() if m else ""
 titles = {vid: t for vid, t, p, a in films}
