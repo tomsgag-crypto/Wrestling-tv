@@ -1346,13 +1346,15 @@ var app = (function () {
       return ws;
     }).then(function (ws) {
       if (!ws) return;
-      if (!ws.length) { toast('"' + it.title + '" isn\'t on any of your UK streaming apps right now'); return; }
+      // only the apps you have
+      ws = ws.filter(function (w) { return mineSvc(w.k); });
+      if (!ws.length) { toast('"' + it.title + '" isn\'t on any of your apps right now'); return; }
       // prefer an app you have, free before paid
       ws.sort(function (a, b) { return (mineSvc(b.k) ? 2 : 0) - (mineSvc(a.k) ? 2 : 0) + ((SVC[a.k].paid ? 1 : 0) - (SVC[b.k].paid ? 1 : 0)); });
       var year = (it.sub || '').slice(0, 4);
       var gsearch = { label: TOUCH ? 'Search Google for it' : 'Find on Google TV – opens it in the right app', fn: function () { findOnTV(it.title + (/^\d{4}$/.test(year) ? ' ' + year : '')); } };
       showPop({ title: '"' + it.title + '" is on ' + ws.map(function (w) { return SVC[w.k].name; }).join(', '), opts: [].concat(ws.map(function (w) {
-        return { label: 'Open ' + SVC[w.k].name + (w.exact ? ' – straight to it' : '') + (mineSvc(w.k) ? '' : ' (not installed)'),
+        return { label: 'Open ' + SVC[w.k].name + (w.exact ? ' – straight to it' : ''),
           fn: function () { var u = w.exact || (w.search ? w.search + encodeURIComponent(it.title) : ''); if (it.kind === 'tv') pickEpisode(w.k, u, '"' + it.title + '"', it.title, it); else openService(w.k, u, '"' + it.title + '"', it.title, it.kind); } };
       })).concat(TOUCH ? [gsearch] : [], [{ label: '➕ Add to My Lists', fn: function () { setTimeout(function () { addMenu(it); }, 0); } }, { label: 'Cancel' }]) });
     }, function () { toast('Couldn\'t check where "' + it.title + '" is'); });
