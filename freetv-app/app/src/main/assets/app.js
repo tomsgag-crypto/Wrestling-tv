@@ -38,7 +38,7 @@ var app = (function () {
     now: { name: 'NOW', app: '^now$|^now tv|nowtv', store: 'q:NOW TV', cls: '', desc: 'Subscription – Sky channels and films', paid: 1 },
     skysports: { name: 'Sky Sports', app: 'sky sports', store: 'q:Sky Sports', cls: '', desc: 'Subscription', paid: 1 },
     skyvirgin: { name: 'Sky (via Virgin TV Go)', app: '^$never$', store: '', cls: '', desc: 'Sky box sets and films, played in Virgin TV Go', paid: 1 },
-    paramount: { name: 'Paramount+', app: 'paramount', store: 'q:Paramount+', cls: '', desc: 'Subscription', paid: 1 },
+    paramount: { name: 'Paramount+', app: 'paramount', store: 'q:Paramount+', cls: '', desc: 'Subscription', paid: 1, region: 'US' },
     sling: { name: 'Sling TV', app: 'sling', store: 'q:Sling TV', cls: '', desc: 'Subscription (US)', paid: 1 },
     discovery: { name: 'discovery+', app: 'discovery', store: 'q:discovery+', cls: '', desc: 'Subscription (some free)', paid: 1 },
     britbox: { name: 'BritBox', app: 'britbox', store: 'q:BritBox', cls: '', desc: 'Subscription – now part of ITVX Premium', paid: 1 },
@@ -56,7 +56,14 @@ var app = (function () {
   /** Services you can watch: apps on this TV, plus the ones Free TV plays from their websites. */
   function virginSignedIn() { try { return !!(window.Native && Native.virginOwned && Native.virginOwned()); } catch (e) { return false; } }
   function mineSvc(k) { return has(k) || (k === 'bbc' && bbcWeb()) || (k === 'itv' && itvWeb()) || (k === 'prime' && primeWeb()) || (k === 'disney' && disneyWeb()); }
-  function myProvIds() { var ids = {}; streamCats.forEach(function (c) { if (c.prov && c.svcKey && mineSvc(c.svcKey)) ids[c.prov] = 1; }); return Object.keys(ids); }
+  var US_PROV = {};
+  function myProvIds() { var ids = {}; streamCats.forEach(function (c) { if (c.prov && c.svcKey && !c.region && mineSvc(c.svcKey)) ids[c.prov] = 1; }); return Object.keys(ids); }
+  /** Is a title (its TMDB watch/providers answer) on one of your apps – UK services in the UK, Paramount+ in the US? */
+  function onMyApps(w, mine) {
+    var gb = w.results && w.results.GB || {}, us = w.results && w.results.US || {};
+    if ([].concat(gb.flatrate || [], gb.free || [], gb.ads || []).some(function (p) { return mine[p.provider_id]; })) return true;
+    return Object.keys(US_PROV).some(function (k) { return mineSvc(k) && [].concat(us.flatrate || [], us.free || [], us.ads || []).some(function (p) { return US_PROV[k][p.provider_id]; }); });
+  }
   function has(svc) {
     var re = new RegExp(SVC[svc] ? SVC[svc].app : svc, 'i');
     return installed.some(function (a) { return re.test(a.label) || re.test(a.pkg); });
@@ -975,27 +982,32 @@ var app = (function () {
   function loadStreaming() {
     if (!tmdbKey) { streamCats = []; return Promise.resolve(); }
     return Promise.all([tmdb('/watch/providers/movie', 'watch_region=GB'), tmdb('/watch/providers/tv', 'watch_region=GB'),
-      tmdb('/genre/movie/list'), tmdb('/genre/tv/list')]).then(function (r) {
-      var byName = {};
+      tmdb('/genre/movie/list'), tmdb('/genre/tv/list'),
+      tmdb('/watch/providers/movie', 'watch_region=US').catch(function () { return { results: [] }; }), tmdb('/watch/providers/tv', 'watch_region=US').catch(function () { return { results: [] }; })]).then(function (r) {
+      var byName = {}, usName = {};
       r[0].results.concat(r[1].results).forEach(function (p) { byName[p.provider_name] = byName[p.provider_name] || p; });
+      (r[4].results || []).concat(r[5].results || []).forEach(function (p) { usName[p.provider_name] = usName[p.provider_name] || p; });
+      // US Paramount+ in all its forms (Premium, Essential, with ads…)
+      US_PROV.paramount = {}; Object.keys(usName).forEach(function (n) { if (/^paramount ?(\+|plus)( (premium|essential|basic with ads|with showtime))?$/i.test(n)) US_PROV.paramount[usName[n].provider_id] = 1; });
       [r[2], r[3]].forEach(function (g) { (g.genres || []).forEach(function (x) { tmdbGenres[x.id] = x.name; }); });
       var cats = [];
       cats.push({ src: 'tmdb', name: 'Free films', kind: 'movie', mon: 'free|ads', prov: null, items: null, page: 0 });
       cats.push({ src: 'tmdb', name: 'Free TV', kind: 'tv', mon: 'free|ads', prov: null, items: null, page: 0 });
       cats.push({ src: 'tmdb', name: 'Top rated free films', kind: 'movie', mon: 'free|ads', sort: 'vote_average.desc', prov: null, items: null, page: 0 });
       PROVIDERS.forEach(function (pv) {
+        var svc = SVC[pv[0]], usIds = svc.region === 'US' ? Object.keys(US_PROV[pv[0]] || {}) : null;
         var match = Object.keys(byName).filter(function (n) { return pv[1].test(n); })[0];
-        if (!match) return;
-        var id = byName[match].provider_id, svc = SVC[pv[0]];
+        if (!match && !(usIds && usIds.length)) return;
+        var id = usIds && usIds.length ? usIds.join('|') : byName[match].provider_id;
         [['movie', 'Popular films', 'popularity.desc'], ['tv', 'Popular TV', 'popularity.desc'], ['movie', 'Top rated films', 'vote_average.desc'],
          ['tv', 'Top rated TV', 'vote_average.desc'], ['movie', 'New films', 'primary_release_date.desc']].forEach(function (x) {
-          cats.push({ src: 'tmdb', name: x[1], svcKey: pv[0], search: pv[2], kind: x[0], sort: x[2],
+          cats.push({ src: 'tmdb', name: x[1], svcKey: pv[0], search: pv[2], kind: x[0], sort: x[2], region: svc.region || '',
             prov: id, mon: svc.paid ? 'flatrate' : 'flatrate|free|ads', items: null, page: 0, mine: has(pv[0]) });
         });
       });
       // only the apps you have (and the free lists limited to them)
       var rest = cats.slice(3).filter(function (c) { return !c.svcKey || mineSvc(c.svcKey); });
-      var mineIds = {}; rest.forEach(function (c) { if (c.prov) mineIds[c.prov] = 1; });
+      var mineIds = {}; rest.forEach(function (c) { if (c.prov && !c.region) mineIds[c.prov] = 1; });
       var free = cats.slice(0, 3); if (Object.keys(mineIds).length) free.forEach(function (c) { c.prov = Object.keys(mineIds).join('|'); });
       if (Object.keys(mineIds).length) [['British TV', 'tv'], ['British films', 'movie'], ['British drama (TV)', 'tv', '18'], ['British drama films', 'movie', '18'], ['British comedy (TV)', 'tv', '35'], ['British crime & thrillers (TV)', 'tv', '80|9648']].forEach(function (b) {
         free.push({ src: 'tmdb', name: b[0], kind: b[1], mon: 'flatrate|free|ads', prov: Object.keys(mineIds).join('|'), origin: 'GB', genres: b[2] || '', items: null, page: 0 });
@@ -1089,7 +1101,7 @@ var app = (function () {
     var mode = catSort(c), srt = c.sort || 'popularity.desc', fresh = c.fresh;
     if (mode === 'mine') mode = '';   // "My lists first" keeps the list's own order and moves your things up
     if (mode) { fresh = false; srt = mode === 'az' ? (mv ? 'title.asc' : 'name.asc') : mode === 'new' ? (mv ? 'primary_release_date.desc' : 'first_air_date.desc') : mode === 'top' ? 'vote_average.desc' : 'popularity.desc'; }
-    var q = 'watch_region=GB&sort_by=' + srt + '&include_adult=false&page=' + (c.page + 1) + '&with_watch_monetization_types=' + encodeURIComponent(c.mon) +
+    var q = 'watch_region=' + (c.region || 'GB') + '&sort_by=' + srt + '&include_adult=false&page=' + (c.page + 1) + '&with_watch_monetization_types=' + encodeURIComponent(c.mon) +
       (srt === 'vote_average.desc' ? '&vote_count.gte=' + (c.kind === 'movie' ? 400 : 150) : '') +
       (srt === 'primary_release_date.desc' ? '&primary_release_date.lte=' + today + '&vote_count.gte=10' : '') +
       (srt === 'first_air_date.desc' ? '&first_air_date.lte=' + today + '&vote_count.gte=5' : '') +
@@ -1121,11 +1133,14 @@ var app = (function () {
   /** Where a title can be watched (UK): opens the best app for it. */
   function whereToWatch(it) {
     return tmdb('/' + it.tmdb + '/watch/providers').then(function (j) {
-      var gb = j.results && j.results.GB || {}, names = [];
+      var gb = j.results && j.results.GB || {}, us = j.results && j.results.US || {}, names = [];
       ['free', 'ads', 'flatrate'].forEach(function (k) { (gb[k] || []).forEach(function (p) { if (names.indexOf(p.provider_name) < 0) names.push(p.provider_name); }); });
       var out = [];
       names.forEach(function (n) {
-        PROVIDERS.forEach(function (pv) { if (pv[1].test(n) && !out.some(function (o) { return o.k === pv[0]; })) out.push({ k: pv[0], search: pv[2] }); });
+        PROVIDERS.forEach(function (pv) { if (pv[1].test(n) && !SVC[pv[0]].region && !out.some(function (o) { return o.k === pv[0]; })) out.push({ k: pv[0], search: pv[2] }); });
+      });
+      Object.keys(US_PROV).forEach(function (k) {
+        if ([].concat(us.flatrate || [], us.free || [], us.ads || []).some(function (p) { return US_PROV[k][p.provider_id]; }) && !out.some(function (o) { return o.k === k; })) out.push({ k: k, search: '' });
       });
       return out;
     });
@@ -1163,7 +1178,7 @@ var app = (function () {
     var c = wmCache[id];
     if (c && Date.now() - c.at < 30 * 86400000) return Promise.resolve(c.L);
     return getJSON('https://api.watchmode.com/v1/title/' + id + '/sources/?apiKey=' + encodeURIComponent(key)).then(function (list) {
-      var L = {}, MAP = [['disney', /^disney\+?/i, /disneyplus\.com/], ['netflix', /^netflix$/i, /netflix\.com/], ['prime', /^(amazon )?prime video$/i, /primevideo\.com|amazon\./], ['appletv', /^apple tv\+?$/i, /tv\.apple\.com/]];
+      var L = {}, MAP = [['disney', /^disney\+?/i, /disneyplus\.com/], ['netflix', /^netflix$/i, /netflix\.com/], ['prime', /^(amazon )?prime video$/i, /primevideo\.com|amazon\./], ['appletv', /^apple tv\+?$/i, /tv\.apple\.com/], ['paramount', /^paramount/i, /paramountplus\.com/]];
       (list || []).forEach(function (x) {
         // the free Watchmode plan only covers some countries; a service's page address is the same everywhere, so any country's link will do
         MAP.forEach(function (m) { if (!L[m[0]] && m[1].test(x.name || '') && m[2].test(x.web_url || '')) L[m[0]] = x.web_url; });
@@ -1717,8 +1732,7 @@ var app = (function () {
       var list = c.items.slice(0, 60);
       return Promise.all(list.map(function (it) {
         return tmdb('/' + it.tmdb + '/watch/providers').then(function (w) {
-          var gb = w.results && w.results.GB || {};
-          return [].concat(gb.flatrate || [], gb.free || [], gb.ads || []).some(function (p) { return mine[p.provider_id]; }) ? it : null;
+          return onMyApps(w, mine) ? it : null;
         }, function () { return null; });
       })).then(function (r) { c.items = r.filter(Boolean); imdbFill(c.items); });
     }, function () { c.items = []; }).then(function () { c.loading = false; });
