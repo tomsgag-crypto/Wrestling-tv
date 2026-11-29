@@ -963,11 +963,11 @@ var app = (function () {
   var PROVIDERS = [
     ['netflix', /^netflix$/i, 'https://www.netflix.com/search?q='], ['prime', /^amazon prime video$/i, 'https://www.primevideo.com/search/?phrase='],
     ['disney', /^disney plus$/i, 'https://www.disneyplus.com/search?q='], ['appletv', /^apple tv\+?$|^apple tv plus$/i, 'https://tv.apple.com/search?term='],
-    ['now', /^now tv$|^now$|^now tv cinema$/i, ''], ['paramount', /^paramount\+?( plus)?$/i, ''], ['discovery', /^discovery\+?( plus)?$/i, ''],
+    ['now', /^now tv$|^now$|^now tv cinema$|^sky go$/i, ''], ['paramount', /^paramount\+?( plus)?$/i, ''], ['discovery', /^discovery\+?( plus)?$/i, ''],
     ['bbc', /^bbc iplayer$/i, 'https://www.bbc.co.uk/iplayer/search?q='], ['itv', /^itvx$/i, 'https://www.itv.com/watch/search?q='],
     ['c4', /^channel 4$/i, 'https://www.channel4.com/search?q='], ['five', /^my5$|^channel 5$|^5$/i, ''], ['u', /^u$|^uktv( play)?$/i, ''],
     ['pluto', /^pluto tv$/i, ''], ['tubi', /^tubi( tv)?$/i, ''], ['rakuten', /^rakuten tv$/i, ''], ['plex', /^plex$/i, ''],
-    ['britbox', /^britbox$/i, ''], ['mubi', /^mubi$/i, ''], ['crunchyroll', /^crunchyroll$/i, ''], ['skysports', /^sky go$/i, '']
+    ['britbox', /^britbox$/i, ''], ['mubi', /^mubi$/i, ''], ['crunchyroll', /^crunchyroll$/i, '']
   ];
   function tmdb(path, q) {
     return getJSON(TMDB + path + (path.indexOf('?') < 0 ? '?' : '&') + 'api_key=' + tmdbKey + (q ? '&' + q : ''));
@@ -997,6 +997,9 @@ var app = (function () {
       var rest = cats.slice(3).filter(function (c) { return !c.svcKey || mineSvc(c.svcKey); });
       var mineIds = {}; rest.forEach(function (c) { if (c.prov) mineIds[c.prov] = 1; });
       var free = cats.slice(0, 3); if (Object.keys(mineIds).length) free.forEach(function (c) { c.prov = Object.keys(mineIds).join('|'); });
+      if (Object.keys(mineIds).length) [['British TV', 'tv'], ['British films', 'movie'], ['British drama (TV)', 'tv', '18'], ['British drama films', 'movie', '18'], ['British comedy (TV)', 'tv', '35'], ['British crime & thrillers (TV)', 'tv', '80|9648']].forEach(function (b) {
+        free.push({ src: 'tmdb', name: b[0], kind: b[1], mon: 'flatrate|free|ads', prov: Object.keys(mineIds).join('|'), origin: 'GB', genres: b[2] || '', items: null, page: 0 });
+      });
       streamCats = free.concat(rest);
       tmdbProviders = byName;
     }).catch(function () { streamCats = []; });
@@ -1060,7 +1063,12 @@ var app = (function () {
     ['Documentary', '99', '99', /documentar|factual|nature|history|science/i],
     ['War & Western', '10752|37', '10768|37', /\bwar\b|western/i],
     ['Music', '10402', '10402', /music|concert|musical/i],
-    ['Reality & Entertainment', '', '10764|10767', /reality|entertainment|game ?show|quiz|talk show|lifestyle/i]
+    ['Reality & Entertainment', '', '10764|10767', /reality|entertainment|game ?show|quiz|talk show|lifestyle/i],
+    // [5] = made in this country (TMDB origin country); iPlayer, ITVX etc. are British anyway, so their lists aren't narrowed
+    ['British – everything', '', '', null, 'GB'],
+    ['British Drama', '18', '18', /drama|soaps?\b/i, 'GB'],
+    ['British Comedy', '35', '35', /comedy|sitcom|stand-?up|comedies/i, 'GB'],
+    ['British Crime & Thriller', '53|80|9648', '80|9648', /thriller|crime|mystery|detective|suspense/i, 'GB']
   ];
   var odGenre = 0;
   function setGenre(i) {
@@ -1089,7 +1097,8 @@ var app = (function () {
       (mode === 'trend' ? (mv ? '&primary_release_date.gte=' : '&air_date.gte=') + new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10) + (mv ? '&primary_release_date.lte=' : '&air_date.lte=') + today : '') +
       (c.prov ? '&with_watch_providers=' + c.prov : '') + (c.kind === 'movie' ? '&with_original_language=en' : '');
     var g = OD_GENRES[odGenre], gids = c.kind === 'movie' ? g[1] : g[2];
-    if (odGenre && !gids) { c.items = []; c.done = true; c.loading = false; return Promise.resolve(); }
+    if (odGenre && !gids && !g[4]) { c.items = []; c.done = true; c.loading = false; return Promise.resolve(); }
+    if (g[4] || c.origin) q += '&with_origin_country=' + (g[4] || c.origin);
     if (gids || c.genres) q += '&with_genres=' + encodeURIComponent(c.genres ? (gids ? gids.split('|')[0] + ',' + c.genres : c.genres) : gids);   // TMDB: comma = both
     // "newest first": first things out recently (TV with episodes in the last 2 months, films from the last year), then the rest by popularity
     if (fresh && !c.phase) { c.phase = 'new'; c.npage = 0; c.seen = {}; }
@@ -1268,6 +1277,7 @@ var app = (function () {
   function odOpen(it) {
     var film = it.src === 'yt' || it.src === 'tmdb' || it.kind === 'movie' || it.kind === 'tv';
     if (!film || !window.Native || !Native.openYouTube) { openItem(it); return; }
+    if (it.src === 'tmdb' && it.tmdb && tmdbKey) lookUp(it).catch(function () {});
     showPop({ title: it.title, opts: [
       { label: it.src === 'yt' ? '▶ Watch' : '▶ Watch / open', fn: function () { setTimeout(function () { openItem(it); render(); }, 0); } },
       { label: '🎬 Watch the trailer (YouTube)', fn: function () { playTrailer(it); } },
@@ -1296,11 +1306,30 @@ var app = (function () {
       if (key) Native.openYouTube(key); else toast('No trailer found for "' + it.title + '"');
     }, function () { toast('Couldn\'t look up the trailer for "' + it.title + '"'); });
   }
+  var lookCache = {};
+  function lookUp(it) {
+    var k = it.tmdb; if (!k) return Promise.resolve([[], {}]);
+    var c = lookCache[k];
+    if (c && Date.now() - c.at < 6 * 3600000) return c.p;
+    // the service's own link: wait up to 2.5 s for it (otherwise the app opens on its search)
+    var p = Promise.all([whereToWatch(it), soon(serviceLinks(it), 2500).then(function (L) { return L || {}; })]);
+    lookCache[k] = { at: Date.now(), p: p };
+    p.catch(function () { delete lookCache[k]; });
+    return p;
+  }
   function openTMDB(it) {
     toast('Finding "' + it.title + '"…');
-    Promise.all([whereToWatch(it), serviceLinks(it)]).then(function (r) {
+    lookUp(it).then(function (r) {
       var ws = r[0], links = r[1];
       ws.forEach(function (w) { w.exact = links[w.k] || ''; });
+      // only on one of your apps: open it there straight away (series: choose the episode first)
+      var mineW = ws.filter(function (w) { return mineSvc(w.k) && (!it.svc || w.k === it.svc); });
+      if (mineW.length === 1) {
+        var one = mineW[0], u1 = one.exact || (one.search ? one.search + encodeURIComponent(it.title) : '');
+        if (it.kind === 'tv') { pickEpisode(one.k, u1, '"' + it.title + '"', it.title, it); return; }
+        toast('Opening ' + it.title + ' in ' + SVC[one.k].name + '…');
+        openService(one.k, u1, '"' + it.title + '"', it.title, it.kind); return;
+      }
       // a straight link in an app you have: just go
       var yours = ws.filter(function (w) { return mineSvc(w.k); }).length;
       var direct = yours <= 1 ? ws.filter(function (w) { return w.exact && has(w.k) && (!it.svc || w.k === it.svc); })[0] : null;
@@ -1383,6 +1412,7 @@ var app = (function () {
     if (view === 'purchases') return buySources();
     var out = [];
     if (streamCats.length) out.push({ id: 'family', name: 'Genres', cats: familyCats() });
+    if (streamCats.some(function (c) { return c.origin; })) out.push({ id: 'british', name: 'British', cats: streamCats.filter(function (c) { return c.origin; }) });
     out.push({ id: 'rec', name: 'Recommended', cats: recCats() }, { id: 'tv', name: 'On TV', cats: [filmsOnTV] });
     out.push({ id: 'bbc', name: 'BBC iPlayer', cats: bbcCats.length ? bbcCats : [{ src: 'msg', name: 'Loading…', items: [] }] });
     out.push({ id: 'pluto', name: 'Pluto TV', cats: plutoCats.length ? plutoCats : [{ src: 'msg', name: plutoTried ? 'Not available' : 'Loading…', items: [] }] });
@@ -1405,7 +1435,7 @@ var app = (function () {
     famCache = [];
     // every genre, films and TV, down the side (no drop-down needed); family has its own tab
     OD_GENRES.forEach(function (g, i) {
-      if (!i || /family/i.test(g[0])) return;
+      if (!i || /family/i.test(g[0]) || g[4]) return;
       if (g[1]) famCache.push(mk(g[0] + ' films', 'movie', 'popularity.desc', g[1]));
       if (g[2]) famCache.push(mk(g[0] + ' TV', 'tv', 'popularity.desc', g[2]));
     });
@@ -1678,7 +1708,7 @@ var app = (function () {
       var seenR = {}, j = { results: [].concat.apply([], js.map(function (x) { return x.results || []; })).filter(function (x) { if (seenR[x.id]) return false; seenR[x.id] = 1; return true; }) };
       c.items = (j.results || []).filter(function (x) { return x.media_type !== 'person'; }).map(function (x) { return tmdbItem(x, x.media_type || c.kind || (x.title ? 'movie' : 'tv'), null); });
       var g = OD_GENRES[odGenre];
-      if (odGenre) c.items = c.items.filter(function (it) { return g[3].test(it.sub + ' ' + it.desc); });
+      if (odGenre && g[3]) c.items = c.items.filter(function (it) { return g[3].test(it.sub + ' ' + it.desc); });
       // only things on your apps
       var mine = {}; myProvIds().forEach(function (id) { mine[id] = 1; });
       if (!Object.keys(mine).length) { imdbFill(c.items); return; }
@@ -2522,7 +2552,7 @@ var app = (function () {
   function curCat() { return curSrc().cats[odCat]; }
   function odItems() {
     var c = curCat(), items = c && c.items || [];
-    if (c && c.src !== 'tmdb' && odGenre) { var re = OD_GENRES[odGenre][3]; items = items.filter(function (it) { return re.test((it.sub || '') + ' ' + (it.title || '') + ' ' + (it.desc || '')); }); }
+    if (c && c.src !== 'tmdb' && odGenre && OD_GENRES[odGenre][3]) { var re = OD_GENRES[odGenre][3]; items = items.filter(function (it) { return re.test((it.sub || '') + ' ' + (it.title || '') + ' ' + (it.desc || '')); }); }
     if (settings.hideWatched) items = items.filter(function (it) { return !isWatched(it); });
     var m = c ? catSort(c) : '';
     if (m === 'mine') { var a1 = [], b1 = []; items.forEach(function (it) { (inMyLists(it) ? a1 : b1).push(it); }); items = a1.concat(b1); }
