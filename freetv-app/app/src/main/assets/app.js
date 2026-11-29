@@ -1290,6 +1290,7 @@ var app = (function () {
   }
   /** On Demand / My Purchases: OK on a film or series → watch it, or see its trailer on YouTube. */
   function odOpen(it) {
+    if (it.src === 'fr') { openFranchise(it); return; }
     var film = it.src === 'yt' || it.src === 'tmdb' || it.kind === 'movie' || it.kind === 'tv';
     if (!film || !window.Native || !Native.openYouTube) { openItem(it); return; }
     if (it.src === 'tmdb' && it.tmdb && tmdbKey) lookUp(it).catch(function () {});
@@ -1607,6 +1608,31 @@ var app = (function () {
       return { sec: sec, id: 'mc' + ci, name: '🎬 ' + ch[0], cat: 'Films', movieCh: 1, events: ev };
     }).filter(Boolean);
   }
+  var buyFr = '';
+  var UNIVERSES = [['mcu', 'Marvel Cinematic Universe', /^marvel cinematic universe/], ['dceu', 'DC Extended Universe', /^dc extended universe|^dc universe \(dcu\)/],
+    ['dcamu', 'DC Animated Movie Universe', /^dc animated movie universe/], ['monsterverse', 'MonsterVerse', /^monsterverse$/],
+    ['conjuring', 'The Conjuring Universe', /conjuring universe/], ['tcu', 'Twisted Childhood Universe', /twisted childhood universe/]];
+  function buyFranchises(all) {
+    var groups = {}, order = [];
+    function add(key, name, it) { if (!groups[key]) { groups[key] = { key: key, name: name, items: [] }; order.push(key); } if (groups[key].items.indexOf(it) < 0) groups[key].items.push(it); }
+    all.forEach(function (it) {
+      var md = buyMeta[it.yt] || {}, ks = (md.k || []).map(function (w) { return String(w).toLowerCase(); });
+      UNIVERSES.forEach(function (u) { if (ks.some(function (w) { return u[2].test(w); })) add('u' + u[0], u[1], it); });
+      if (md.c && md.c[0]) add('c' + md.c[0], String(md.c[1]).replace(/\s+collection$/i, ''), it);
+    });
+    var rel = function (it) { var md = buyMeta[it.yt] || {}; return md.rd || (md.y ? md.y + '-12-31' : '9999'); };
+    var out = order.map(function (k) { return groups[k]; }).filter(function (g) { return g.items.length >= 2; });
+    out.forEach(function (g) { g.items.sort(function (a, b) { return rel(a) < rel(b) ? -1 : rel(a) > rel(b) ? 1 : 0; }); });
+    // universes first, then the series A–Z
+    out.sort(function (a, b) { var ua = a.key[0] === 'u', ub = b.key[0] === 'u'; if (ua !== ub) return ua ? -1 : 1; return sortTitle(a.name).localeCompare(sortTitle(b.name)); });
+    return out;
+  }
+  function openFranchise(it) {
+    buyFr = it.frKey; buildOD();
+    var cats = curSrc().cats || [];
+    for (var i = 0; i < cats.length; i++) if (cats[i].id === 'buyfr1') { odCat = i; odRow = 0; odZone = 'grid'; break; }
+    render();
+  }
   function buySources() {
     if (!buy && !buyBusy) buyFetch(false);
     if (Date.now() - (buySources.metaAt || 0) > 3600000) { buySources.metaAt = Date.now(); buyMetaLoad(); }
@@ -1620,13 +1646,22 @@ var app = (function () {
         cats.push({ src: 'buy', id: 'buyq', name: '🔍 "' + buyQ + '"', items: all.filter(function (it) { var md = buyMeta[it.yt] || {};
           return it.title.toLowerCase().indexOf(q) >= 0 || it.orig.toLowerCase().indexOf(q) >= 0 || (md.t && md.t.toLowerCase().indexOf(q) >= 0) || (kq.length > 2 && (md.k || []).some(function (w) { w = w.toLowerCase(); return w === kq || w === q || w.indexOf(kq + ' ') === 0 || w.indexOf(' ' + kq) >= 0; })) || (gq && (md.g || []).some(function (x) { return gq[1].indexOf(x) >= 0; })) || (/^(19|20)\d\d$/.test(q) && md.y === q); }) }); }
       cats.push({ src: 'buy', id: 'buyall', name: 'All films', items: all });
+      // Franchises: the shared universes (MCU and so on), then TMDB's film series; OK on one lists its films in release order
+      var fr = buyFranchises(all);
+      if (fr.length) {
+        cats.push({ src: 'buyfr', id: 'buyfranchises', name: '🎬 Franchises', items: fr.map(function (f) {
+          return { src: 'fr', title: f.name, sub: f.items.length + ' films · ' + (f.items[0].sub.split(' · ')[0] || '') + '–' + (f.items[f.items.length - 1].sub.split(' · ')[0] || ''), desc: f.items.map(function (x) { return x.title; }).join(' · '), img: f.items[0].img, k: 'fr:' + f.key, frKey: f.key };
+        }) });
+        var open1 = buyFr && fr.filter(function (f) { return f.key === buyFr; })[0];
+        if (open1) cats.push({ src: 'buyfr', id: 'buyfr1', name: '🎬 ' + open1.name, items: open1.items });
+      }
       if (Object.keys(buyMeta).length) BUY_GENRES.forEach(function (g) {
         var its = all.filter(function (it) { var gg = (buyMeta[it.yt] || {}).g || []; return g[1].some(function (x) { return gg.indexOf(x) >= 0; }); });
         if (its.length) cats.push({ src: 'buy', id: 'buyg' + g[0], name: g[0], items: its });
       });
       var by = {}; all.forEach(function (it) { var L = letterOf(it.title); (by[L] = by[L] || []).push(it); });
       ['#'].concat('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')).forEach(function (L) { if (by[L]) cats.push({ src: 'buy', id: 'buy' + L, name: 'Starts with ' + L, items: by[L] }); });
-      cats.forEach(function (c) { var m = buyCatSort(c.id); if (m !== 'az') c.items = buySorted(c.items, m); });   // each list in its own saved order
+      cats.forEach(function (c) { if (c.src === 'buyfr') return; var m = buyCatSort(c.id); if (m !== 'az') c.items = buySorted(c.items, m); });   // each list in its own saved order
     }
     return [{ id: 'buy', name: 'My Purchases', cats: cats }];
   }
@@ -3034,6 +3069,7 @@ var app = (function () {
     renderPop();
   }
   function addMenu(it) {
+    if (it.src === 'fr') { openFranchise(it); return; }
     var k = keyOf(it), now = nowSec();
     var opts = it.src === 'tv' && it.s > now ? remindOpts(it) : [];
     if (it.src === 'tv' && it.s <= now && it.e > now && it.svc) opts.push({ label: 'Watch now in ' + SVC[it.svc].name, fn: function () { openItem(it); } });

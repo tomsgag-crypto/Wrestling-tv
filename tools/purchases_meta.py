@@ -259,6 +259,8 @@ for vid, title, p, added in films:
                     m["t"] = d.get("title") or b.get("title") or ""
                     if d.get("poster_path"): m["p"] = d["poster_path"]
                     if d.get("overview"): m["o"] = d["overview"][:600]   # the synopsis
+                    m["rd"] = d.get("release_date") or ""                  # for putting a franchise in order
+                    bc = d.get("belongs_to_collection"); m["c"] = [bc["id"], bc["name"]] if bc else 0
                 except Exception: m["t"] = b.get("title") or ""
                 q0 = clean(title)[0]
                 en, lang = to_english(q0) if re.search(r"[^\x00-\x7f]", q0) or used.endswith(")") or norm(m["t"]) != norm(q0) else ("", "en")
@@ -281,19 +283,26 @@ print("matched", sum(1 for v in out.values() if v.get("tm")), "of", len(films), 
 for vid, m in old.items():
     if vid not in out: out[vid] = m
 # every film gets a synopsis (films matched before synopses were kept, or whose UK text is empty, are filled in here)
-def synopsis(tm):
+# (and its franchise – TMDB's collection – and full release date, for the Franchises list)
+def details(tm):
+    r = {}
     for lang in ("en-GB", "en-US"):
         try:
-            o = get("https://api.themoviedb.org/3/movie/%d?api_key=%s&language=%s" % (tm, TM, lang)).get("overview") or ""
-            if o.strip(): return o.strip()[:600]
+            d = get("https://api.themoviedb.org/3/movie/%d?api_key=%s&language=%s" % (tm, TM, lang))
+            bc = d.get("belongs_to_collection")
+            r.setdefault("c", [bc["id"], bc["name"]] if bc else 0); r.setdefault("rd", d.get("release_date") or "")
+            o = (d.get("overview") or "").strip()
+            if o: r["o"] = o[:600]; break
         except Exception: pass
-    return ""
+    return r
 if TM:
     from concurrent.futures import ThreadPoolExecutor
-    need = [vid for vid, m in out.items() if m.get("tm") and not m.get("o")]
+    need = [vid for vid, m in out.items() if m.get("tm") and (not m.get("o") or "c" not in m or "rd" not in m)]
     with ThreadPoolExecutor(8) as ex:
-        for vid, o in zip(need, ex.map(lambda v: synopsis(out[v]["tm"]), need)):
-            if o: out[vid]["o"] = o
+        for vid, r in zip(need, ex.map(lambda v: details(out[v]["tm"]), need)):
+            for k2, v2 in r.items():
+                if k2 == "o" and out[vid].get("o"): continue
+                out[vid][k2] = v2
     print("synopses added", len(need), "-> now", sum(1 for v in out.values() if v.get("o")), "of", sum(1 for v in out.values() if v.get("tm")))
 CUT = r"(?i)unrated|extended|ultimate|director|noir|uncut|theatrical \+|special edition|final cut|redux"
 def cut_of(title): m = re.search(CUT, title); return m.group(0).lower() if m else ""
