@@ -1612,13 +1612,19 @@ var app = (function () {
   var UNIVERSES = [['mcu', 'Marvel Cinematic Universe', /^marvel cinematic universe/], ['dceu', 'DC Extended Universe', /^dc extended universe|^dc universe \(dcu\)/],
     ['dcamu', 'DC Animated Movie Universe', /^dc animated movie universe/], ['monsterverse', 'MonsterVerse', /^monsterverse$/],
     ['conjuring', 'The Conjuring Universe', /conjuring universe/], ['tcu', 'Twisted Childhood Universe', /twisted childhood universe/]];
+  // film series TMDB keeps apart that belong together (prequels, spin-offs, reboots)
+  var FR_MERGE = {};
+  [['alien', 'Alien', [8091, 135416, 1434946]], ['wizarding', 'Wizarding World (Harry Potter)', [1241, 435259]], ['middleearth', 'Middle-earth (The Lord of the Rings & The Hobbit)', [119, 121938]],
+   ['rocky', 'Rocky & Creed', [1575, 553717]], ['evildead', 'Evil Dead', [1960, 1826734]], ['tcm', 'The Texas Chainsaw Massacre', [111751, 425175]],
+   ['conjuring', 'The Conjuring Universe', [313086, 402074, 968052]], ['xmen', 'X-Men', [748, 453993]], ['despicable', 'Despicable Me & Minions', [86066, 544669]]
+  ].forEach(function (m) { m[2].forEach(function (id) { FR_MERGE[id] = [m[0], m[1]]; }); });
   function buyFranchises(all) {
     var groups = {}, order = [];
     function add(key, name, it) { if (!groups[key]) { groups[key] = { key: key, name: name, items: [] }; order.push(key); } if (groups[key].items.indexOf(it) < 0) groups[key].items.push(it); }
     all.forEach(function (it) {
       var md = buyMeta[it.yt] || {}, ks = (md.k || []).map(function (w) { return String(w).toLowerCase(); });
       UNIVERSES.forEach(function (u) { if (ks.some(function (w) { return u[2].test(w); })) add('u' + u[0], u[1], it); });
-      if (md.c && md.c[0]) add('c' + md.c[0], String(md.c[1]).replace(/\s+collection$/i, ''), it);
+      if (md.c && md.c[0]) { var mg = FR_MERGE[md.c[0]]; if (mg) add('m' + mg[0], mg[1], it); else add('c' + md.c[0], String(md.c[1]).replace(/\s+collection$/i, ''), it); }
     });
     var rel = function (it) { var md = buyMeta[it.yt] || {}; return md.rd || (md.y ? md.y + '-12-31' : '9999'); };
     var out = order.map(function (k) { return groups[k]; }).filter(function (g) { return g.items.length >= 2; });
