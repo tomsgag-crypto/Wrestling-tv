@@ -284,11 +284,19 @@ for vid, m in old.items():
     if vid not in out: out[vid] = m
 # every film gets a synopsis (films matched before synopses were kept, or whose UK text is empty, are filled in here)
 # (and its franchise – TMDB's collection – and full release date, for the Franchises list)
+# age rating: the UK's (U, PG, 12A, 12, 15, 18), else the US's (G, PG, PG-13, R)
+def cert(d):
+    rel = {x.get("iso_3166_1"): x.get("release_dates") or [] for x in (d.get("release_dates") or {}).get("results", [])}
+    for c in ("GB", "US"):
+        for x in rel.get(c, []):
+            if (x.get("certification") or "").strip(): return c + ":" + x["certification"].strip()
+    return ""
 def details(tm):
     r = {}
     for lang in ("en-GB", "en-US"):
         try:
-            d = get("https://api.themoviedb.org/3/movie/%d?api_key=%s&language=%s" % (tm, TM, lang))
+            d = get("https://api.themoviedb.org/3/movie/%d?api_key=%s&language=%s&append_to_response=release_dates" % (tm, TM, lang))
+            r.setdefault("cr", cert(d))
             bc = d.get("belongs_to_collection")
             r.setdefault("c", [bc["id"], bc["name"]] if bc else 0); r.setdefault("rd", d.get("release_date") or "")
             o = (d.get("overview") or "").strip()
@@ -297,7 +305,7 @@ def details(tm):
     return r
 if TM:
     from concurrent.futures import ThreadPoolExecutor
-    need = [vid for vid, m in out.items() if m.get("tm") and (not m.get("o") or "c" not in m or "rd" not in m)]
+    need = [vid for vid, m in out.items() if m.get("tm") and (not m.get("o") or "c" not in m or "rd" not in m or "cr" not in m)]
     with ThreadPoolExecutor(8) as ex:
         for vid, r in zip(need, ex.map(lambda v: details(out[v]["tm"]), need)):
             for k2, v2 in r.items():

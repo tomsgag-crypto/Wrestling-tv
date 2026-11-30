@@ -1549,7 +1549,8 @@ var app = (function () {
     ['Drama', [18]], ['Family & Animation', [10751, 16]], ['Fantasy & Adventure', [14, 12]], ['War & Western', [10752, 37]], ['Christmas', 'christmas'], ['Latest Releases', 'new'],
     // decades: [2] = first year of the decade
     ['80s Movies', null, 1980], ['80s Action', [28], 1980], ['80s Horror', [27], 1980], ['80s Sci-Fi', [878], 1980],
-    ['90s Movies', null, 1990], ['90s Action', [28], 1990], ['90s Horror', [27], 1990], ['90s Sci-Fi', [878], 1990]];
+    ['90s Movies', null, 1990], ['90s Action', [28], 1990], ['90s Horror', [27], 1990], ['90s Sci-Fi', [878], 1990],
+    ['Kids', 'kids']];   // rated U or PG (UK; G or PG in the US if there's no UK rating), family or animation
   /** Back-to-back schedule for a list of [{yt, t, mn, ...}] (minutes); the same at any moment for the same list. */
   function loopSchedule(list, seed0, gap, mk) {
     var now = nowSec(), from = now - 6 * 3600, to = now + 8 * 86400, E0 = 1767225600;
@@ -1597,6 +1598,7 @@ var app = (function () {
         if (ch[2] && !(+(f.md.y || 0) >= ch[2] && +(f.md.y || 0) <= ch[2] + 9)) return false;
         if (!ch[1]) return true;
         if (ch[1] === 'new') return +(f.md.y || 0) >= 2024;
+        if (ch[1] === 'kids') return /^(GB:(U|PG)|US:(G|PG))$/.test(f.md.cr || '') && (f.md.g || []).some(function (g) { return g === 10751 || g === 16; }) && (f.md.g || []).indexOf(27) < 0;
         if (typeof ch[1] === 'string') return (f.md.k || []).some(function (k) { return /^(christmas|christmas (eve|party|horror|carol|present|spirit|movie|magic)|santa claus|santa)$/i.test(k); }) || f.t.toLowerCase().indexOf(ch[1]) >= 0;
         return ch[1].some(function (g) { return (f.md.g || []).indexOf(g) >= 0; });
       });
