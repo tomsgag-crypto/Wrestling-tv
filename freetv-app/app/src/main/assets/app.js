@@ -1546,7 +1546,10 @@ var app = (function () {
   /** My Movie Channels: your purchased films as 24/7 channels in the guide, one per genre, played back-to-back on a fixed schedule.
    *  The schedule is worked out from the clock, so it's the same every time you look and OK joins the film where it's "up to". */
   var MOVIE_CH = [['All My Movies', null], ['Action', [28]], ['Comedy', [35]], ['Horror', [27]], ['Sci-Fi', [878]], ['Thriller', [53, 9648]], ['Crime', [80]],
-    ['Drama', [18]], ['Family & Animation', [10751, 16]], ['Fantasy & Adventure', [14, 12]], ['War & Western', [10752, 37]], ['Christmas', 'christmas'], ['Latest Releases', 'new']];
+    ['Drama', [18]], ['Family & Animation', [10751, 16]], ['Fantasy & Adventure', [14, 12]], ['War & Western', [10752, 37]], ['Christmas', 'christmas'], ['Latest Releases', 'new'],
+    // decades: [2] = first year of the decade
+    ['80s Movies', null, 1980], ['80s Action', [28], 1980], ['80s Horror', [27], 1980], ['80s Sci-Fi', [878], 1980],
+    ['90s Movies', null, 1990], ['90s Action', [28], 1990], ['90s Horror', [27], 1990], ['90s Sci-Fi', [878], 1990]];
   /** Back-to-back schedule for a list of [{yt, t, mn, ...}] (minutes); the same at any moment for the same list. */
   function loopSchedule(list, seed0, gap, mk) {
     var now = nowSec(), from = now - 6 * 3600, to = now + 8 * 86400, E0 = 1767225600;
@@ -1591,6 +1594,7 @@ var app = (function () {
     var now = nowSec(), from = now - 6 * 3600, to = now + 8 * 86400, E0 = 1767225600;   // 1 Jan 2026: the schedule's starting point
     return MOVIE_CH.map(function (ch, ci) {
       var list = films.filter(function (f) {
+        if (ch[2] && !(+(f.md.y || 0) >= ch[2] && +(f.md.y || 0) <= ch[2] + 9)) return false;
         if (!ch[1]) return true;
         if (ch[1] === 'new') return +(f.md.y || 0) >= 2024;
         if (typeof ch[1] === 'string') return (f.md.k || []).some(function (k) { return /^(christmas|christmas (eve|party|horror|carol|present|spirit|movie|magic)|santa claus|santa)$/i.test(k); }) || f.t.toLowerCase().indexOf(ch[1]) >= 0;
@@ -1604,7 +1608,7 @@ var app = (function () {
       while (t + list[i].mn * 60 + 120 < from) { t += list[i].mn * 60 + 120; i = (i + 1) % list.length; }
       while (t < to) {
         var f = list[i], md = f.md, e = t + f.mn * 60 + 120;
-        ev.push({ s: t, e: e, t: f.t, sub: [md.y, md.r ? '★ ' + md.r : ''].filter(Boolean).join(' · '), desc: '', img: md.p ? 'https://image.tmdb.org/t/p/w300' + md.p : '', yt: f.yt });
+        ev.push({ s: t, e: e, t: f.t, sub: [md.y, md.r ? '★ ' + md.r : ''].filter(Boolean).join(' · '), desc: md.o || '', img: md.p ? 'https://image.tmdb.org/t/p/w300' + md.p : '', yt: f.yt });
         t = e; i = (i + 1) % list.length;
       }
       return { sec: sec, id: 'mc' + ci, name: '🎬 ' + ch[0], cat: 'Films', movieCh: 1, events: ev };
