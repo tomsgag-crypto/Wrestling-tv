@@ -2538,7 +2538,23 @@ var app = (function () {
   // ---------------------------------------------------------------- on demand
   // On Demand search: while a search is showing, its results stand in for the chosen app's rows
   var odQ = '', odQSrc = null, odQSeq = 0;
-  function curSrc() { if (odQ && odQSrc && view === 'ondemand') return odQSrc; return od[odSrc] || { cats: [] }; }
+  // Films / TV at the top of On Demand: lists of the other kind are left out
+  var odKind = settings.odKind || '', kindMemo = null;
+  function curSrc0() { if (odQ && odQSrc && view === 'ondemand') return odQSrc; return od[odSrc] || { cats: [] }; }
+  function curSrc() {
+    var s0 = curSrc0();
+    if (!odKind || view !== 'ondemand') return s0;
+    if (kindMemo && kindMemo.s0 === s0 && kindMemo.k === odKind && kindMemo.n === s0.cats.length) return kindMemo.out;
+    var cats = s0.cats.filter(function (c) { return !c.kind || c.kind === odKind; });
+    var out = {}; for (var x in s0) out[x] = s0[x]; out.cats = cats.length ? cats : s0.cats;
+    kindMemo = { s0: s0, k: odKind, n: s0.cats.length, out: out };
+    return out;
+  }
+  function cycleKind() {
+    odKind = odKind === '' ? 'movie' : odKind === 'movie' ? 'tv' : '';
+    settings.odKind = odKind; saveSettings(); odCat = 0; odRow = 0; ensureODItems();
+    toast(odKind === 'movie' ? 'Films only' : odKind === 'tv' ? 'TV only' : 'Films and TV');
+  }
   function odSearch() {
     var go = function () { odSearchRun(($('popIn').value || '').trim()); };
     showPop({ title: 'Search On Demand (type, or use the mic on the remote)', input: true, inputFocus: true, opts: [
@@ -2612,6 +2628,7 @@ var app = (function () {
     var c = curCat(), items = c && c.items || [];
     if (c && c.src !== 'tmdb' && odGenre && OD_GENRES[odGenre][3]) { var re = OD_GENRES[odGenre][3]; items = items.filter(function (it) { return re.test((it.sub || '') + ' ' + (it.title || '') + ' ' + (it.desc || '')); }); }
     if (settings.hideWatched) items = items.filter(function (it) { return !isWatched(it); });
+    if (odKind && view === 'ondemand' && c && !c.kind) items = items.filter(function (it) { return !it.kind || it.kind === odKind; });
     var m = c ? catSort(c) : '';
     if (m === 'mine') { var a1 = [], b1 = []; items.forEach(function (it) { (inMyLists(it) ? a1 : b1).push(it); }); items = a1.concat(b1); }
     else if (m === 'az' && c && c.src !== 'tmdb') items = items.slice().sort(function (a, b) { return String(a.title).localeCompare(String(b.title)); });
@@ -2642,11 +2659,11 @@ var app = (function () {
   function renderOD() {
     if (!od.length) buildOD();
     if (odCat >= curSrc().cats.length) odCat = 0;
-    if (odChip > 3 && !(odChip === 5 && view === 'ondemand')) odChip = 0;
+    if (odChip > 3 && !((odChip === 5 || odChip === 6) && view === 'ondemand')) odChip = 0;
     var act = zone === 'main';
-    var chip = function (n, txt) { return '<div class="chip gen' + (n === 0 ? ' on' : '') + (act && odZone === 'src' && odChip === n ? ' sel' : '') + '" data-s="' + ['a', 'g', 'o', 'z', 'u', 'q'][n] + '">' + esc(txt) + '</div>'; };
+    var chip = function (n, txt) { return '<div class="chip gen' + (n === 0 ? ' on' : '') + (act && odZone === 'src' && odChip === n ? ' sel' : '') + '" data-s="' + ['a', 'g', 'o', 'z', 'u', 'q', 'k'][n] + '">' + esc(txt) + '</div>'; };
     if (view === 'purchases') $('odSrc').innerHTML = chip(0, '🔍 Search my films' + (buyQ ? ': ' + buyQ : '')) + chip(3, '⇅ Sort: ' + (BUY_SORTS.filter(function (x) { return x[0] === buyCatSort(curCat() ? curCat().id : ''); })[0] || BUY_SORTS[0])[1]) + chip(1, '⟳ Refresh') + (BUYONLY ? chip(4, '⬆ Update app') : '') + '<div class="chip gen" style="opacity:.8">' + esc(buyInfo()) + '</div>';
-    else $('odSrc').innerHTML = (view === 'ondemand' ? chip(5, '🔍 Search' + (odQ ? ': ' + odQ + '  ✕' : '')) : '') + chip(0, '▾ ' + (view === 'popular' ? 'Family on: ' : 'Showing: ') + (curSrc().name || '')) + chip(1, '▾ Genre: ' + (odGenre ? OD_GENRES[odGenre][0] : 'All')) + chip(3, '⇅ Sort: ' + (curCat() && catSort(curCat()) ? (SORTS.filter(function (x) { return x[0] === catSort(curCat()); })[0] || SORTS[0])[1] : 'Normal')) + chip(2, '☰ Filter & options');
+    else $('odSrc').innerHTML = (view === 'ondemand' ? chip(6, odKind === 'movie' ? '🎬 Films' : odKind === 'tv' ? '📺 TV' : '🎬📺 Films & TV') + chip(5, '🔍 Search' + (odQ ? ': ' + odQ + '  ✕' : '')) : '') + chip(0, '▾ ' + (view === 'popular' ? 'Family on: ' : 'Showing: ') + (curSrc().name || '')) + chip(1, '▾ Genre: ' + (odGenre ? OD_GENRES[odGenre][0] : 'All')) + chip(3, '⇅ Sort: ' + (curCat() && catSort(curCat()) ? (SORTS.filter(function (x) { return x[0] === catSort(curCat()); })[0] || SORTS[0])[1] : 'Normal')) + chip(2, '☰ Filter & options');
     if (act && odZone === 'src') scrollChip($('odSrc'));
     var cats = curSrc().cats;
     $('odCats').innerHTML = cats.map(function (c, i) {
@@ -2681,11 +2698,12 @@ var app = (function () {
         render(); return;
       }
       // buttons left to right: app (0), genre (1), sort (3), filter & options (2)
-      var ORDER = view === 'ondemand' ? [5, 0, 1, 3, 2] : [0, 1, 3, 2], oi = Math.max(0, ORDER.indexOf(odChip));
+      var ORDER = view === 'ondemand' ? [6, 5, 0, 1, 3, 2] : [0, 1, 3, 2], oi = Math.max(0, ORDER.indexOf(odChip));
       if (k === 'left') odChip = ORDER[Math.max(0, oi - 1)];
       else if (k === 'right') odChip = ORDER[Math.min(ORDER.length - 1, oi + 1)];
       else if (k === 'ok' && odChip === 3) { if (curCat()) catMenu(curCat()); return; }
       else if (k === 'ok' && odChip === 5) { odSearch(); return; }
+      else if (k === 'ok' && odChip === 6) { cycleKind(); render(); return; }
       else if (k === 'ok' && odChip === 0) { if (odQ) { odSearchRun(''); return; } appMenu(); return; }
       else if (k === 'ok' && odChip === 1) { genreMenu(); return; }
       else if (k === 'ok' && odChip === 2) { optionsMenu(); return; }
@@ -3451,7 +3469,7 @@ var app = (function () {
     if (dy) { zone = 'main'; if (dy.getAttribute('data-day') === 'opts') { genreGuideMenu(); return; }
       if (dy.getAttribute('data-day') === 'src') { sourceMenu(); return; } if (dy.getAttribute('data-day') === 'pick') { dayMenu(); return; } var cy = /^c(\d)$/.exec(dy.getAttribute('data-day') || ''); if (cy) { setSource(['', 'UK TV', 'US TV', 'YouTube'][+cy[1]]); return; } gZone = 'rows'; goDay(+dy.getAttribute('data-day')); render(); return; }
     var sc = e.target.closest('[data-s]');
-    if (sc) { zone = 'main'; var sv = sc.getAttribute('data-s'); if (sv === 'g') { genreMenu(); return; } if (sv === 'z') { if (curCat()) catMenu(curCat()); return; } if (sv === 'o') { optionsMenu(); return; } if (sv === 'q') { odSearch(); return; } if (sv === 'a') { if (odQ && view === 'ondemand') { odSearchRun(''); return; } appMenu(); return; } odZone = 'cats'; pickSrc(+sv); odChip = odSrc; render(); return; }
+    if (sc) { zone = 'main'; var sv = sc.getAttribute('data-s'); if (sv === 'g') { genreMenu(); return; } if (sv === 'z') { if (curCat()) catMenu(curCat()); return; } if (sv === 'o') { optionsMenu(); return; } if (sv === 'q') { odSearch(); return; } if (sv === 'k') { cycleKind(); render(); return; } if (sv === 'a') { if (odQ && view === 'ondemand') { odSearchRun(''); return; } appMenu(); return; } odZone = 'cats'; pickSrc(+sv); odChip = odSrc; render(); return; }
     if (e.target.closest('#alert')) { $('alert').classList.remove('show'); return; }
     var t = e.target.closest('.tab, .blk, .gch, .cat, .card, .app, .opt');
     if (!t) return;
