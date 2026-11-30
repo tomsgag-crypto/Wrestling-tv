@@ -1108,8 +1108,8 @@ var app = (function () {
       (mode === 'az' ? '&vote_count.gte=' + (mv ? 50 : 20) : '') +
       (mode === 'trend' ? (mv ? '&primary_release_date.gte=' : '&air_date.gte=') + new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10) + (mv ? '&primary_release_date.lte=' : '&air_date.lte=') + today : '') +
       (c.prov ? '&with_watch_providers=' + c.prov : '') + (c.kind === 'movie' ? '&with_original_language=en' : '');
-    var g = OD_GENRES[odGenre], gids = c.kind === 'movie' ? g[1] : g[2];
-    if (odGenre && !gids && !g[4]) { c.items = []; c.done = true; c.loading = false; return Promise.resolve(); }
+    var g = c.genres ? OD_GENRES[0] : OD_GENRES[odGenre], gids = c.kind === 'movie' ? g[1] : g[2];
+    if (!c.genres && odGenre && !gids && !g[4]) { c.items = []; c.done = true; c.loading = false; return Promise.resolve(); }
     if (g[4] || c.origin) q += '&with_origin_country=' + (g[4] || c.origin);
     if (gids || c.genres) q += '&with_genres=' + encodeURIComponent(c.genres ? (gids ? gids.split('|')[0] + ',' + c.genres : c.genres) : gids);   // TMDB: comma = both
     // "newest first": first things out recently (TV with episodes in the last 2 months, films from the last year), then the rest by popularity
@@ -1124,7 +1124,7 @@ var app = (function () {
       var its = res.map(function (x) { var it = tmdbItem(x, c.kind, c); if (newPhase) it.sub = 'New · ' + it.sub; return it; });
       c.items = (c.items || []).concat(its); imdbFill(its);
       if (newPhase) { c.npage = j.page; if (j.page >= Math.min(j.total_pages, 3)) c.phase = 'all'; c.done = false; }
-      else { c.page = j.page; c.done = j.page >= Math.min(j.total_pages, 25); }
+      else { c.page = j.page; c.done = j.page >= Math.min(j.total_pages, 200); }   // keeps going as you scroll (up to 4,000 titles)
       c.loading = false;
       c.chain = its.length < 12 && !c.done ? (c.chain || 0) + 1 : 0;
       if (c.chain && c.chain < 5) return loadStreamPage(c);
