@@ -756,7 +756,7 @@ public class WebPlayerActivity extends Activity {
         boolean c5page = fiveSite(web.getUrl()) && web.getUrl().contains("/channels/");
         if (fiveSite(web.getUrl()) && pickTicks % 3 == 1) web.evaluateJavascript("(function(){var v=[].slice.call(document.querySelectorAll('video')).map(function(x){return 'VIDEO t='+x.currentTime.toFixed(1)+' paused='+x.paused+' ready='+x.readyState+' err='+(x.error&&x.error.code)+' '+x.getBoundingClientRect().width+'x'+x.getBoundingClientRect().height;});return v.join('\\n')+'\\n'+" + DUMP + ";})()", d -> lastDump = d == null ? "" : d.replace("\\n", "\n").replace("\\\"", "\""));
         web.evaluateJavascript(c5page ? FIVE_PLAY : PSTEP + "(" + org.json.JSONObject.quote(pick) + "," + (pickTicks % 4 == 3) + ")", r -> {
-            if (r != null && r.contains("playing") && fiveSite(web.getUrl())) {
+            if (r != null && r.contains("playing") && c5page) {   // only a channel's own page counts (the home page plays trailers)
                 String pk0 = getIntent().getStringExtra("pick"); if (pk0 != null) getSharedPreferences("five", MODE_PRIVATE).edit().putString(pk0, web.getUrl()).apply();   // remembered for next time
                 pick = null; autoFilled = true; autoFilledAt = android.os.SystemClock.uptimeMillis() - 2500; fsTries = 0; tries = 0;
                 web.evaluateJavascript("window.__ftvFillOK=1", null); ui.removeCallbacks(fill); ui.postDelayed(fill, 200);
@@ -1290,7 +1290,7 @@ public class WebPlayerActivity extends Activity {
         if (start != null && start.contains(" ")) { String[] us = start.trim().split("\\s+"); start = us[0]; for (int i = 1; i < us.length; i++) altUrls.add(us[i]); }
         // Channel 5: start at the address that worked last time for this channel
         { String pk = getIntent().getStringExtra("pick"), known = pk == null ? null : getSharedPreferences("five", MODE_PRIVATE).getString(pk, null);
-          if (known != null && fiveSite(start) && !known.equals(start)) { altUrls.remove(known); altUrls.add(0, start); start = known; } }
+          if (known != null && known.contains("/channels/") && fiveSite(start) && !known.equals(start)) { altUrls.remove(known); altUrls.add(0, start); start = known; } }
         find = getIntent().getStringExtra("find");
         if (find != null) {
             android.content.SharedPreferences sp = getSharedPreferences("virgin", MODE_PRIVATE);

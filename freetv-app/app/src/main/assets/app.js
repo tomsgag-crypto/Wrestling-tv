@@ -102,13 +102,15 @@ var app = (function () {
   function bbcBrand(pid) { return 'bbciplayer://www.bbc.co.uk/iplayer/mobile/episodes/' + pid + '\nhttps://www.bbc.co.uk/iplayer/episodes/' + pid; }
   /** channel5.com addresses to try for a channel (its /live page went 404 in Nov 2026): its channel page, then the home page's Live link. */
   function fiveUrls(n) {
-    var k = String(n || '').toLowerCase().replace(/[^a-z0-9]/g, ''), slug = k === '5' || k === 'channel5' ? 'channel-5' : k, dash = slug.replace(/^5(?=[a-z])/, '5-');
-    var u = ['https://www.channel5.com/channels/' + slug];
-    if (dash !== slug) u.push('https://www.channel5.com/channels/' + dash);
-    if (slug === 'channel-5') u.push('https://www.channel5.com/channels/channel5', 'https://www.channel5.com/channels/5');
-    u.push('https://www.channel5.com/live-tv', 'https://www.channel5.com/');
+    // channel5.com's own channel pages (checked 30 Nov 2026): /channels/5, 5star, 5usa, 5action, 5drama, 5-history
+    var k = String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    var SLUG = { '5': '5', 'channel5': '5', '5star': '5star', '5usa': '5usa', '5action': '5action', '5drama': '5drama', '5history': '5-history', '5select': '5select' };
+    var slug = SLUG[k] || k, u = ['https://www.channel5.com/channels/' + slug];
+    var dash = slug.replace(/^5(?=[a-z])/, '5-'); if (dash !== slug) u.push('https://www.channel5.com/channels/' + dash);
+    u.push('https://www.channel5.com/');
     return u.join(' ');
   }
+
   var FIVE_APP = { '5': 'C5', '5STAR': 'C6', '5ACTION': 'C0', '5SELECT': 'C8' };
   var BBC_LIVE = { 'BBC One': 'bbcone', 'BBC Two': 'bbctwo', 'BBC Three': 'bbcthree', 'BBC Four': 'bbcfour', 'BBC News': 'bbcnews',
     'BBC Parliament': 'bbcparliament', 'CBBC': 'cbbc', 'CBeebies': 'cbeebies', 'BBC Scotland': 'bbcscotland', 'BBC ALBA': 'bbcalba' };
