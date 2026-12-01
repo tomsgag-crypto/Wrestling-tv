@@ -1,0 +1,16 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cat > t.js <<'JS'
+          const factsFrom=require('./tools/factpick.js');
+          (async()=>{for(const t of ['Aliens (film)','Jurassic Park (film)','Home Alone','The Bad Guys (film)','Die Hard','The Shining (film)','Elf (film)','Toy Story']){
+          const j=await (await fetch('https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&format=json&origin=*&titles='+encodeURIComponent(t),{headers:{'User-Agent':'FreeTV-test'}})).json();
+          const pg=j.query.pages;const txt=pg[Object.keys(pg)[0]].extract||'';
+          const f=factsFrom(txt);console.log('##',t,f.length);f.slice(0,4).forEach(x=>console.log('  -',x));}})();
+          JS
+          node t.js
