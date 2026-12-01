@@ -180,7 +180,16 @@ var app = (function () {
   var LAYOUTS = [['', 'Original'], ['compact', 'More per row (smaller pictures)'], ['large', 'Bigger pictures (fewer per row)'], ['square', 'Square corners'], ['flat', 'Flat (no glow)']];
   function themeName() { return (THEMES.filter(function (x) { return x[0] === (settings.theme || ''); })[0] || THEMES[0])[1]; }
   function layoutName() { return (LAYOUTS.filter(function (x) { return x[0] === (settings.layout || ''); })[0] || LAYOUTS[0])[1]; }
-  function isXmas() { var d = new Date(), m = d.getMonth(), dd = d.getDate(); return settings.xmas === 'on' || (settings.xmas !== 'off' && (m === 11 || (m === 0 && dd <= 5))); }
+  /** The season's look: christmas (1 Dec–5 Jan), halloween (20–31 Oct), bonfire (1–6 Nov), or set in Styles → Seasons. */
+  function season() {
+    var x = settings.xmas || ''; if (x === 'off') return ''; if (x === 'on') return 'christmas'; if (x) return x;
+    var d = new Date(), m = d.getMonth(), dd = d.getDate();
+    if (m === 11 || (m === 0 && dd <= 5)) return 'christmas';
+    if (m === 9 && dd >= 20) return 'halloween';
+    if (m === 10 && dd <= 6) return 'bonfire';
+    return '';
+  }
+  function isXmas() { return season() === 'christmas'; }
   function applyLooks() {
     var h = document.documentElement;
     [['data-theme', 'theme'], ['data-layout', 'layout'], ['data-guide', 'guideStyle'], ['data-shop', 'shopStyle'], ['data-od', 'odStyle']].forEach(function (a) {
@@ -189,14 +198,21 @@ var app = (function () {
     h.classList.toggle('xmas', isXmas());
     h.classList.toggle('kids', !!settings.kids);
     if (typeof snowStart === 'function') snowStart();
-    try { if (window.Native && Native.setLook) Native.setLook('oldtv', settings.oldTv ? '1' : ''); } catch (e) {}
+    if (typeof fireworks === 'function') fireworks();
+    try { if (window.Native && Native.setLook) { Native.setLook('oldtv', settings.oldTv ? '1' : ''); Native.setLook('dog', settings.dog ? '1' : ''); } } catch (e) {}
+    h.classList.toggle('halloween', season() === 'halloween'); h.classList.toggle('bonfire', season() === 'bonfire');
   }
   // ---------------------------------------------------------------- Styles menu
   var STYLE_OPTS = {
     guideStyle: ['TV Guide style', [['', 'Original'], ['ceefax', 'Ceefax (teletext)'], ['sat', 'Satellite box (early 2000s)']]],
     shopStyle: ['My Purchases style', [['', 'Posters'], ['vhs', 'Video shop (VHS boxes on shelves)']]],
     odStyle: ['On Demand & My Purchases style', [['', 'Original'], ['cinema', 'Cinema (marquee lights and curtains)']]],
-    xmas: ['Christmas', [['', 'Automatic – 1 December to 5 January'], ['on', 'Always on'], ['off', 'Off']]],
+    xmas: ['Seasons', [['', 'Automatic – Halloween, Bonfire Night and Christmas'], ['on', 'Christmas now'], ['halloween', 'Halloween now'], ['bonfire', 'Bonfire Night now'], ['off', 'Off']]],
+    filmIntro: ['Before a film', [['', 'Nothing'], ['1', 'Film-night countdown and "switch off your phones"']]],
+    wrestleIntro: ['Wrestling channels', [['', 'Straight in'], ['1', 'Entrance – pyro, lights and the channel name']]],
+    movieIdent: ['Movie channels', [['', 'Straight in'], ['1', 'Free TV ident and "Coming up next" card']]],
+    matchday: ['Football on now', [['', 'Nothing'], ['1', 'Matchday banner across the TV Guide']]],
+    dog: ['Channel logo', [['', 'None'], ['1', 'Channel name in the corner of Free TV\'s players']]],
     saver: ['Screensaver', [['', 'Off'], ['10p', 'Your films\' posters after 10 minutes'], ['5p', 'Posters after 5 minutes'], ['10d', 'Bouncing logo after 10 minutes']]],
     oldTv: ['Changing channel', [['', 'Normal'], ['1', 'Like an old TV (static and a big channel number)']]]
   };
@@ -212,6 +228,143 @@ var app = (function () {
     showPop({ title: o[0], row: Math.max(0, o[1].map(function (x) { return x[0]; }).indexOf(cur)), opts: o[1].map(function (x) {
       return { label: x[1], tick: x[0] === cur, fn: function () { settings[k] = x[0]; saveSettings(); applyLooks(); gridVer++; render(); setTimeout(function () { stylesMenu(back); }, 0); } };
     }) });
+  }
+  // ---------------------------------------------------------------- full-screen moments (#fx): any button skips to what comes next
+  var fxThen = null, fxTimers = [];
+  function fxShow(html, cls, ms, then) {
+    var fx = document.getElementById('fx'); if (!fx) { then(); return; }
+    fxStop(); fx.className = 'on ' + (cls || ''); fx.innerHTML = html; fxThen = then;
+    fxTimers.push(setTimeout(fxEnd, ms));
+  }
+  function fxStop() { fxTimers.forEach(clearTimeout); fxTimers = []; }
+  function fxEnd() { var fx = document.getElementById('fx'), t = fxThen; fxStop(); fxThen = null; if (fx) { fx.className = ''; fx.innerHTML = ''; } if (t) t(); }
+  function fxStep(ms, f) { fxTimers.push(setTimeout(f, ms)); }
+  /** Before a film: an old film-leader countdown, then the cinema's "switch off your phones" card. */
+  function filmNight(it, then) {
+    if (!settings.filmIntro) { then(); return; }
+    var leader = function (n) { return '<div class="leader"><div class="ring"></div><div class="sweep"></div><div class="num">' + n + '</div><div class="grain"></div></div>'; };
+    fxShow(leader(5), 'film', 6400, then);
+    [4, 3, 2].forEach(function (n, i) { fxStep(800 * (i + 1), function () { var f = document.getElementById('fx'); if (f) f.innerHTML = leader(n); }); });
+    fxStep(3200, function () { var f = document.getElementById('fx'); if (f) f.innerHTML = '<div class="phones"><div class="p1">🎬 FREE TV CINEMA</div><div class="p2">Please switch off your mobile phones</div><div class="p3">and enjoy ' + esc(it.title || 'the film') + '</div></div>'; });
+  }
+  /** Opening a wrestling channel: a pyro flash, sweeping arena lights and the channel name slammed on screen. */
+  function fxWrestle(name, then) {
+    fxShow('<div class="pyro"></div><div class="beam b1"></div><div class="beam b2"></div><div class="beam b3"></div><div class="slam">' + esc(name) + '</div><div class="sparks"></div>', 'wrestle', 2700, then);
+  }
+  /** Movie channels: a few seconds of Free TV ident, then "Coming up next" with the film's poster. */
+  function fxIdent(ch, mv, then) {
+    var styles = ['id-orbit', 'id-bars', 'id-blocks'], st = styles[Math.floor(Math.random() * styles.length)];
+    fxShow('<div class="ident ' + st + '"><div class="ia"></div><div class="ib"></div><div class="ic"></div><div class="iname">FREE TV<small>' + esc(ch) + '</small></div></div>', 'idents', 6000, then);
+    fxStep(2800, function () {
+      var f = document.getElementById('fx'); if (!f) return;
+      f.innerHTML = '<div class="nextup">' + (mv.img ? '<div class="np" style="background-image:url(&quot;' + esc(mv.img.replace('/w300', '/w500')) + '&quot;)"></div>' : '') +
+        '<div class="nt"><div class="n1">COMING UP NEXT ON ' + esc(ch.toUpperCase()) + '</div><div class="n2">' + esc(mv.t) + '</div><div class="n3">' + esc(mv.sub || '') + '</div><div class="n4">' + esc(mv.desc || '').slice(0, 220) + '</div></div></div>';
+    });
+  }
+  // ---------------------------------------------------------------- Spin the reel: a random film from the shelf you're on
+  function spinReel() {
+    var c = curCat(), pool = (c && c.items && c.items.length > 2 && c.src !== 'buyfr' ? c.items : (od[0] && od[0].cats || []).filter(function (x) { return x.id === 'buyall'; })[0] ? od[0].cats.filter(function (x) { return x.id === 'buyall'; })[0].items : []).filter(function (x) { return x.src === 'yt'; });
+    if (pool.length < 3) { toast('Not enough films here to spin'); return; }
+    var pickI = Math.floor(Math.random() * pool.length), strip = [];
+    for (var i = 0; i < 34; i++) strip.push(pool[Math.floor(Math.random() * pool.length)]);
+    strip.push(pool[pickI]); strip.push(pool[Math.floor(Math.random() * pool.length)]); strip.push(pool[Math.floor(Math.random() * pool.length)]);
+    var cell = function (x) { return '<div class="rc" style="background-image:url(&quot;' + esc(x.img || x.still || '') + '&quot;)"><span>' + esc(x.title) + '</span></div>'; };
+    var won = pool[pickI];
+    fxShow('<div class="reel"><div class="rtitle">🎰 SPIN THE REEL' + (c && c.name ? ' · ' + esc(c.name) : '') + '</div><div class="rwin"><div class="rstrip">' + strip.map(cell).join('') + '</div></div><div class="rlever"></div></div>', 'spin', 6000, function () {
+      showPop({ title: '🎰 ' + won.title + (won.sub ? ' · ' + won.sub : ''), opts: [
+        { label: '▶ Watch it', fn: function () { setTimeout(function () { odOpen(won); }, 0); } },
+        { label: '🔄 Spin again', fn: function () { setTimeout(spinReel, 0); } }, { label: 'Close' }] });
+    });
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      var st = document.querySelector('#fx .rstrip'); if (!st) return;
+      var w = st.firstChild.getBoundingClientRect().width;
+      st.style.transform = 'translateX(' + (-(34 * w) + (st.parentNode.getBoundingClientRect().width - w) / 2) + 'px)';
+    }); });
+    fxStep(5200, function () { var w = document.querySelector('#fx .rstrip').children[34]; if (w) w.classList.add('won'); });
+  }
+  // ---------------------------------------------------------------- Tonight's double bill: two of your films that go together, a new pair each day
+  function doubleBill(all) {
+    if (!all || all.length < 4) return null;
+    var day = Math.floor((Date.now() / 1000 + 3600) / 86400), seed = day * 7919;
+    var rnd = function () { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    var byFr = {};
+    all.forEach(function (it) { var md = buyMeta[it.yt] || {}; if (md.c && md.c[0]) (byFr[md.c[0]] = byFr[md.c[0]] || []).push(it); });
+    var frs = Object.keys(byFr).filter(function (k) { return byFr[k].length >= 2; });
+    var rel = function (it) { var md = buyMeta[it.yt] || {}; return md.rd || String(md.y || ''); };
+    if (frs.length && rnd() < .55) {   // a film and its sequel
+      var f = byFr[frs[Math.floor(rnd() * frs.length)]].slice().sort(function (a, b) { return rel(a) < rel(b) ? -1 : 1; });
+      var i = Math.floor(rnd() * (f.length - 1)), md0 = buyMeta[f[i].yt] || {};
+      return { name: f[i].title + ' + ' + f[i + 1].title, items: [f[i], f[i + 1]], why: md0.c ? String(md0.c[1]).replace(/\s+collection$/i, '') : '' };
+    }
+    // two films from the same decade and genre
+    var a = all[Math.floor(rnd() * all.length)], ma = buyMeta[a.yt] || {}, dec = Math.floor((+ma.y || 2000) / 10), g = (ma.g || [])[0];
+    var mates = all.filter(function (b) { var mb = buyMeta[b.yt] || {}; return b !== a && Math.floor((+mb.y || 0) / 10) === dec && (mb.g || []).indexOf(g) >= 0 && !(mb.c && ma.c && mb.c[0] === ma.c[0]); });
+    if (!mates.length) return null;
+    var b = mates[Math.floor(rnd() * mates.length)];
+    return { name: a.title + ' + ' + b.title, items: [a, b] };
+  }
+  // ---------------------------------------------------------------- Film quiz: ten questions about your own films
+  function filmQuiz(st) {
+    st = st || { q: 0, score: 0 };
+    var films = Object.keys(buyMeta).map(function (k) { var m = buyMeta[k]; return m && m.t && !m.dup && !m.x && m.tm ? m : null; }).filter(Boolean);
+    if (films.length < 8) { toast('The quiz needs your films\' details – try again in a moment'); return; }
+    if (st.q >= 10) { showPop({ title: '❓ Film quiz: you scored ' + st.score + ' out of 10' + (st.score >= 8 ? ' – film buff! 🏆' : st.score >= 5 ? ' – not bad!' : ''), opts: [{ label: '🔄 Play again', fn: function () { setTimeout(filmQuiz, 0); } }, { label: 'Close' }] }); return; }
+    var f = films[Math.floor(Math.random() * films.length)], kind = f.o && Math.random() < .5 ? 'plot' : 'year';
+    var opts, right, title;
+    if (kind === 'year' && f.y) {
+      var y = +f.y, ys = [y]; while (ys.length < 4) { var d = y + (Math.floor(Math.random() * 15) - 7); if (d !== y && ys.indexOf(d) < 0 && d <= new Date().getFullYear()) ys.push(d); }
+      ys.sort(); opts = ys.map(String); right = String(y); title = 'Question ' + (st.q + 1) + ' of 10 · Score ' + st.score + '\nWhat year did "' + f.t + '" come out?';
+    } else {
+      var others = []; while (others.length < 3) { var o = films[Math.floor(Math.random() * films.length)]; if (o.t !== f.t && others.indexOf(o.t) < 0) others.push(o.t); }
+      opts = others.concat([f.t]).sort(function () { return Math.random() - .5; }); right = f.t;
+      var plot = String(f.o || '').replace(new RegExp(f.t.replace(/[^\w ]/g, '').split(' ').filter(function (w) { return w.length > 3; }).join('|') || '^$', 'gi'), '▒▒▒').slice(0, 260);
+      title = 'Question ' + (st.q + 1) + ' of 10 · Score ' + st.score + '\nWhich of your films is this?\n' + plot + (f.o && f.o.length > 260 ? '…' : '');
+    }
+    showPop({ title: title, opts: opts.map(function (o) { return { label: o, fn: function () {
+      var ok = o === right; toast(ok ? '✅ Right!' : '❌ It was ' + right);
+      setTimeout(function () { filmQuiz({ q: st.q + 1, score: st.score + (ok ? 1 : 0) }); }, 900);
+    } }; }).concat([{ label: 'Stop the quiz' }]) });
+  }
+  // ---------------------------------------------------------------- Matchday: a banner when football is on now
+  var FOOT_RE = /premier league|champions league|europa league|conference league|fa cup|carabao|efl|championship|la liga|serie a|bundesliga|ligue 1|scottish premiership|\bfootball\b|soccer|brasileir|copa|libertadores|world cup|euro 20/i;
+  function matchNow() {
+    if (!settings.matchday) return null;
+    var now = nowSec(), best = null;
+    chans.forEach(function (c) {
+      (c.events || []).forEach(function (e) {
+        if (e.s > now || e.e <= now || best) return;
+        var t = String(e.t || ''), all = t + ' ' + (e.sub || '') + ' ' + (e.desc || '');
+        if (/\b(v|vs\.?)\b/i.test(t) && (FOOT_RE.test(all) || /sky sports (football|premier|main)|tnt sports|caz[eé]|ge tv|goat|premier league|champions/i.test(c.name + ' ' + (c.sec || '')))) best = { t: t.replace(/^(live:?\s*)/i, ''), ch: c.name, e: e.e };
+      });
+    });
+    return best;
+  }
+  function drawMatchday() {
+    var b = document.getElementById('matchday'); if (!b) return;
+    var m = view === 'guide' ? matchNow() : null;
+    if (!m) { b.style.display = 'none'; return; }
+    b.style.display = 'flex';
+    b.innerHTML = '<span class="mlive">LIVE</span><span class="mt">' + esc(m.t) + '</span><span class="mch">' + esc(m.ch) + '</span><span class="mball">⚽</span>';
+  }
+  // ---------------------------------------------------------------- Bonfire Night fireworks
+  var fwRun = 0;
+  function fireworks() {
+    var cv = document.getElementById('fw'); if (!cv) return;
+    if (!document.documentElement.classList.contains('bonfire')) { fwRun++; return; }
+    if (cv._on) return; cv._on = 1;
+    var my = ++fwRun, ctx = cv.getContext('2d'), W, H, parts = [];
+    function size() { W = cv.width = Math.round(innerWidth / 2); H = cv.height = Math.round(innerHeight / 2); }
+    size(); addEventListener('resize', size);
+    function burst() { var x = W * (.15 + Math.random() * .7), y = H * (.12 + Math.random() * .35), hue = Math.floor(Math.random() * 360);
+      for (var i = 0; i < 60; i++) { var a = Math.random() * 6.3, v = .6 + Math.random() * 2.2; parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 60 + Math.random() * 30, h: hue + Math.random() * 30 }); } }
+    (function frame() {
+      if (my !== fwRun) { ctx.clearRect(0, 0, W, H); cv._on = 0; return; }
+      ctx.clearRect(0, 0, W, H);
+      if (Math.random() < .03) burst();
+      parts = parts.filter(function (p) { p.x += p.vx; p.y += p.vy; p.vy += .03; p.vx *= .985; p.l--; return p.l > 0; });
+      parts.forEach(function (p) { ctx.fillStyle = 'hsla(' + p.h + ',100%,65%,' + Math.min(1, p.l / 40) + ')'; ctx.fillRect(p.x, p.y, 1.6, 1.6); });
+      setTimeout(function () { requestAnimationFrame(frame); }, 40);
+    })();
   }
   // ---------------------------------------------------------------- Christmas snow
   var snowRun = 0;
@@ -1423,7 +1576,7 @@ var app = (function () {
     if (!film || !window.Native || !Native.openYouTube) { openItem(it); return; }
     if (it.src === 'tmdb' && it.tmdb && tmdbKey) lookUp(it).catch(function () {});
     showPop({ title: it.title, opts: [
-      { label: it.src === 'yt' ? '▶ Watch' : '▶ Watch / open', fn: function () { setTimeout(function () { curtains(function () { openItem(it); render(); }); }, 0); } },
+      { label: it.src === 'yt' ? '▶ Watch' : '▶ Watch / open', fn: function () { setTimeout(function () { curtains(function () { filmNight(it, function () { openItem(it); render(); }); }); }, 0); } },
       (it.kind === 'movie' || it.src === 'yt') && rtTrailers.length ? { label: '🍿 Watch with 3 new trailers first', fn: function () { setTimeout(function () { withTrailers(it); }, 0); } } : null,
       { label: '🎬 Watch the trailer (YouTube)', fn: function () { playTrailer(it); } },
       { label: '➕ Add to My Lists', fn: function () { setTimeout(function () { addMenu(it); }, 0); } },
@@ -1448,14 +1601,22 @@ var app = (function () {
     }).sort(function (a, b) { return b.score - a.score; });
     var out = [], names = {};
     list.forEach(function (x) { if (out.length < 3 && !names[x.t[1]]) { names[x.t[1]] = 1; out.push(x.t); } });   // one trailer per film
+    // fewer than three new ones that suit it: top up with other recent trailers (still only family ones for a kids' film)
+    if (out.length < 3) rtTrailers.forEach(function (t) {
+      var tg = t[2] || [];
+      if (out.length >= 3 || names[t[1]] || String(t[5]) === String(mine)) return;
+      if (kids && !((tg.indexOf(16) >= 0 || tg.indexOf(10751) >= 0) && tg.indexOf(27) < 0)) return;
+      names[t[1]] = 1; out.push(t);
+    });
     return out;
   }
   function withTrailers(it) {
     var tr = pickTrailers(it);
     if (!tr.length) { toast('No new trailers to show – starting the film'); openItem(it); return; }
-    afterTrailers = function () { openItem(it); };
+    afterTrailers = function () { filmNight(it, function () { openItem(it); }); };
     toast('Coming soon: ' + tr.map(function (t) { return t[1]; }).join(', ') + ' · Back skips to the film');
-    Native.openWeb('https://www.youtube.com/embed/' + tr[0][0] + '?autoplay=1&rel=0&iv_load_policy=3&ftvend=1' + (tr.length > 1 ? '&playlist=' + tr.slice(1).map(function (t) { return t[0]; }).join(',') : ''), 'Trailers');
+    // every trailer in the playlist (the first too, so YouTube counts all three); closes after the last one ends
+    Native.openWeb('https://www.youtube.com/embed/' + tr[0][0] + '?autoplay=1&rel=0&iv_load_policy=3&cc_load_policy=0&ftvend=' + tr.length + '&playlist=' + tr.map(function (t) { return t[0]; }).join(','), 'Trailers');
   }
   function playTrailer(it) {
     if (!tmdbKey) { toast('Trailers need the film details service'); return; }
@@ -1815,6 +1976,8 @@ var app = (function () {
         cats.push({ src: 'buy', id: 'buyq', name: '🔍 "' + buyQ + '"', items: all.filter(function (it) { var md = buyMeta[it.yt] || {};
           return it.title.toLowerCase().indexOf(q) >= 0 || it.orig.toLowerCase().indexOf(q) >= 0 || (md.t && md.t.toLowerCase().indexOf(q) >= 0) || (kq.length > 2 && (md.k || []).some(function (w) { w = w.toLowerCase(); return w === kq || w === q || w.indexOf(kq + ' ') === 0 || w.indexOf(' ' + kq) >= 0; })) || (gq && (md.g || []).some(function (x) { return gq[1].indexOf(x) >= 0; })) || (/^(19|20)\d\d$/.test(q) && md.y === q); }) }); }
       cats.push({ src: 'buy', id: 'buyall', name: 'All films', items: all });
+      var dbl = doubleBill(all);
+      if (dbl) cats.push({ src: 'buyfr', id: 'buydouble', name: '🎟 Tonight\'s double bill', items: dbl.items, hero: dbl.name });
       // Franchises: the shared universes (MCU and so on), then TMDB's film series; OK on one lists its films in release order
       var fr = buyFranchises(all);
       if (fr.length) {
@@ -2366,6 +2529,7 @@ var app = (function () {
     document.body.classList.toggle('purchases', view === 'purchases');
     document.body.classList.toggle('vw-other', view !== 'guide');
     document.body.classList.toggle('vw-od', view === 'ondemand');
+    try { drawMatchday(); } catch (e) {}
     if (settings.guideStyle === 'ceefax') { var cf = document.getElementById('cfx'); if (cf) { var dn = new Date(); cf.textContent = 'P100  FREE TV 100  ' + dn.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' }).replace(',', '') + '  ' + dn.toLocaleTimeString('en-GB'); } }
     if (settings.shopStyle === 'vhs' && view === 'purchases' && render._cat !== odCat) { var og = document.getElementById('odGrid'); if (og && render._cat != null) { og.classList.remove('glitch'); void og.offsetWidth; og.classList.add('glitch'); } }
     render._cat = view === 'purchases' ? odCat : null;
@@ -2595,13 +2759,18 @@ var app = (function () {
         // WWE / WCW channels: played inside Free TV (YouTube's own embedded player), one video after another like a real channel
         if (/^yc/.test(c.id) && Native.openWeb) {
           var ids = [mv.yt].concat(next.map(function (e) { return e.yt; })).filter(function (v, i, a) { return a.indexOf(v) === i; });
-          Native.openWeb('https://www.youtube.com/embed/' + mv.yt + '?autoplay=1&rel=0&fs=1&iv_load_policy=3&start=' + off + '&playlist=' + ids.join(','), c.name);
+          var goYc = function () { Native.openWeb('https://www.youtube.com/embed/' + mv.yt + '?autoplay=1&rel=0&fs=1&iv_load_policy=3&start=' + off + '&playlist=' + ids.join(','), c.name); };
+          if (settings.wrestleIntro && c.sec === 'Wrestling on YouTube') fxWrestle(c.name.replace(/^📺\s*/, ''), goYc); else goYc();
           return;
         }
         // your films: in the YouTube app, and the next one opens when each ends (until you come back to Free TV)
-        toast((off > 120 ? 'Joining ' : 'Starting ') + mv.t + (off > 120 ? ' ' + Math.round(off / 60) + ' mins in' : '') + ' – the next film follows automatically');
-        if (Native.openYouTubeAt) Native.openYouTubeAt(mv.yt, off); else Native.openYouTube(mv.yt);
-        if (Native.followYouTube && mv.e > now) Native.followYouTube(JSON.stringify([[mv.yt, mv.s, mv.e, mv.t]].concat(next.slice(0, 11).map(function (e) { return [e.yt, e.s, e.e, e.t]; }))));
+        var goMv = function () {
+          var now2 = nowSec(), off2 = mv.e > now2 ? Math.max(0, Math.floor(now2 - mv.s - 30)) : 0;
+          toast((off2 > 120 ? 'Joining ' : 'Starting ') + mv.t + (off2 > 120 ? ' ' + Math.round(off2 / 60) + ' mins in' : '') + ' – the next film follows automatically');
+          if (Native.openYouTubeAt) Native.openYouTubeAt(mv.yt, off2); else Native.openYouTube(mv.yt);
+          if (Native.followYouTube && mv.e > now2) Native.followYouTube(JSON.stringify([[mv.yt, mv.s, mv.e, mv.t]].concat(next.slice(0, 11).map(function (e) { return [e.yt, e.s, e.e, e.t]; }))));
+        };
+        if (settings.movieIdent) fxIdent(c.name.replace(/^🎬\s*/, ''), mv, goMv); else goMv();
         return; }
       if (c && c.caze) { var cv = (fp && fp.yt) ? fp : (c.events || []).filter(function (e) { return e.s <= now + 1800 && e.e > now; })[0]; if (cv && cv.yt && Native.openYouTube) Native.openYouTube(cv.yt); else if (Native.openLink) Native.openLink(c.caze === 'getv' ? 'https://www.youtube.com/@getv/streams' : c.caze === 'goat' ? 'https://www.youtube.com/@canalgoatbr/streams' : 'https://www.youtube.com/@CazeTV/streams'); return; }
       if (c && c.play === 'eu' && (!fp || fp.s <= now) && playPlutoChannel(c.id)) return;
@@ -2832,8 +3001,8 @@ var app = (function () {
     if (odCat >= curSrc().cats.length) odCat = 0;
     if (odChip > 3 && !((odChip === 5 || odChip === 6) && view === 'ondemand')) odChip = 0;
     var act = zone === 'main';
-    var chip = function (n, txt) { return '<div class="chip gen' + (n === 0 ? ' on' : '') + (act && odZone === 'src' && odChip === n ? ' sel' : '') + '" data-s="' + ['a', 'g', 'o', 'z', 'u', 'q', 'k'][n] + '">' + esc(txt) + '</div>'; };
-    if (view === 'purchases') $('odSrc').innerHTML = chip(0, '🔍 Search my films' + (buyQ ? ': ' + buyQ : '')) + chip(3, '⇅ Sort: ' + (BUY_SORTS.filter(function (x) { return x[0] === buyCatSort(curCat() ? curCat().id : ''); })[0] || BUY_SORTS[0])[1]) + chip(1, '⟳ Refresh') + (BUYONLY ? chip(4, '⬆ Update app') : '') + '<div class="chip gen" style="opacity:.8">' + esc(buyInfo()) + '</div>';
+    var chip = function (n, txt) { return '<div class="chip gen' + (n === 0 ? ' on' : '') + (act && odZone === 'src' && odChip === n ? ' sel' : '') + '" data-s="' + ['a', 'g', 'o', 'z', 'u', 'q', 'k', 's', 'f'][n] + '">' + esc(txt) + '</div>'; };
+    if (view === 'purchases') $('odSrc').innerHTML = chip(0, '🔍 Search my films' + (buyQ ? ': ' + buyQ : '')) + chip(3, '⇅ Sort: ' + (BUY_SORTS.filter(function (x) { return x[0] === buyCatSort(curCat() ? curCat().id : ''); })[0] || BUY_SORTS[0])[1]) + chip(7, '🎰 Spin the reel') + chip(8, '❓ Film quiz') + chip(1, '⟳ Refresh') + (BUYONLY ? chip(4, '⬆ Update app') : '') + '<div class="chip gen" style="opacity:.8">' + esc(buyInfo()) + '</div>';
     else $('odSrc').innerHTML = (view === 'ondemand' ? chip(6, odKind === 'movie' ? '🎬 Films' : odKind === 'tv' ? '📺 TV' : '🎬📺 Films & TV') + chip(5, '🔍 Search' + (odQ ? ': ' + odQ + '  ✕' : '')) : '') + chip(0, '▾ ' + (view === 'popular' ? 'Family on: ' : 'Showing: ') + (curSrc().name || '')) + chip(1, '▾ Genre: ' + (odGenre ? OD_GENRES[odGenre][0] : 'All')) + chip(3, '⇅ Sort: ' + (curCat() && catSort(curCat()) ? (SORTS.filter(function (x) { return x[0] === catSort(curCat()); })[0] || SORTS[0])[1] : 'Normal')) + chip(2, '☰ Filter & options');
     if (act && odZone === 'src') scrollChip($('odSrc'));
     var cats = curSrc().cats;
@@ -2862,9 +3031,9 @@ var app = (function () {
     if (odZone === 'src') {
       if (k === 'up') { zone = 'tabs'; render(); return; }
       if (view === 'purchases') {
-        var BO = BUYONLY ? [0, 3, 1, 4] : [0, 3, 1], bi = Math.max(0, BO.indexOf(odChip));
+        var BO = BUYONLY ? [0, 3, 7, 8, 1, 4] : [0, 3, 7, 8, 1], bi = Math.max(0, BO.indexOf(odChip));
         if (k === 'left') odChip = BO[Math.max(0, bi - 1)]; else if (k === 'right') odChip = BO[Math.min(BO.length - 1, bi + 1)];
-        else if (k === 'ok') { if (odChip === 0) buySearch(); else if (odChip === 3) buySortMenu(curCat()); else if (odChip === 4) doUpdate(); else { buyFetch(true); buyMetaLoad(); toast('Refreshing your films from YouTube…'); } return; }
+        else if (k === 'ok') { if (odChip === 0) buySearch(); else if (odChip === 3) buySortMenu(curCat()); else if (odChip === 4) doUpdate(); else if (odChip === 7) spinReel(); else if (odChip === 8) filmQuiz(); else { buyFetch(true); buyMetaLoad(); toast('Refreshing your films from YouTube…'); } return; }
         else if (k === 'down') odZone = 'cats';
         render(); return;
       }
@@ -3536,6 +3705,7 @@ var app = (function () {
   }
   var backFromFull = false;   // set when Back sent the corner channel full screen; any other key clears it
   function back() {
+    if (fxThen) { fxEnd(); return true; }   // Back skips a full-screen moment
     gridVer++;
     if (pop) { closePop(); return true; }
     if (view === 'search' && document.activeElement === $('q')) { $('q').blur(); zone = 'tabs'; render(); return true; }
@@ -3646,7 +3816,7 @@ var app = (function () {
     if (dy) { zone = 'main'; if (dy.getAttribute('data-day') === 'opts') { genreGuideMenu(); return; }
       if (dy.getAttribute('data-day') === 'src') { sourceMenu(); return; } if (dy.getAttribute('data-day') === 'pick') { dayMenu(); return; } var cy = /^c(\d)$/.exec(dy.getAttribute('data-day') || ''); if (cy) { setSource(['', 'UK TV', 'US TV', 'YouTube'][+cy[1]]); return; } gZone = 'rows'; goDay(+dy.getAttribute('data-day')); render(); return; }
     var sc = e.target.closest('[data-s]');
-    if (sc) { zone = 'main'; var sv = sc.getAttribute('data-s'); if (sv === 'g') { genreMenu(); return; } if (sv === 'z') { if (curCat()) catMenu(curCat()); return; } if (sv === 'o') { optionsMenu(); return; } if (sv === 'q') { odSearch(); return; } if (sv === 'k') { cycleKind(); render(); return; } if (sv === 'a') { if (odQ && view === 'ondemand') { odSearchRun(''); return; } appMenu(); return; } odZone = 'cats'; pickSrc(+sv); odChip = odSrc; render(); return; }
+    if (sc) { zone = 'main'; var sv = sc.getAttribute('data-s'); if (sv === 'g') { genreMenu(); return; } if (sv === 'z') { if (curCat()) catMenu(curCat()); return; } if (sv === 'o') { optionsMenu(); return; } if (sv === 'q') { odSearch(); return; } if (sv === 's') { spinReel(); return; } if (sv === 'f') { filmQuiz(); return; } if (sv === 'k') { cycleKind(); render(); return; } if (sv === 'a') { if (odQ && view === 'ondemand') { odSearchRun(''); return; } appMenu(); return; } odZone = 'cats'; pickSrc(+sv); odChip = odSrc; render(); return; }
     if (e.target.closest('#alert')) { $('alert').classList.remove('show'); return; }
     var t = e.target.closest('.tab, .blk, .gch, .cat, .card, .app, .opt');
     if (!t) return;
@@ -3722,6 +3892,7 @@ var app = (function () {
   var key0 = key;
   key = function (k) {
     if (k === 'resume' || k === 'tick') saverWake(); else if (saverWake()) return true;   // a press only wakes the screensaver
+    if (fxThen && k !== 'resume' && k !== 'tick') { fxEnd(); return true; }
     if (/^(up|down|left|right)$/.test(k) && kidsExitKey(k)) return true;
     return key0.apply(this, arguments);
   };

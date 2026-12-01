@@ -138,6 +138,8 @@ public class WebPlayerActivity extends Activity {
     }
     volatile int aheadHits = 0;   // Sky's page player stretched to fill the screen (instead of TV full screen)
     private boolean ytEmbed = false;
+    /** How many trailers to play before closing ("ftvend=3"). */
+    private static int ftvEnd(String u) { java.util.regex.Matcher m = java.util.regex.Pattern.compile("ftvend=(\\d+)").matcher(u); return m.find() ? Math.max(1, Integer.parseInt(m.group(1))) : 1; }
     // YouTube channels: subtitles and picture quality (Left opens the choices; remembered)
     private int ytQ() { return getSharedPreferences("player", MODE_PRIVATE).getInt("ytQ", 720); }
     private boolean ytSubs() { return getSharedPreferences("player", MODE_PRIVATE).getBoolean("ytSubs", false); }
@@ -1306,9 +1308,14 @@ public class WebPlayerActivity extends Activity {
         if (find != null) { cover.setVisibility(View.VISIBLE); ui.postDelayed(step, 1500); }
         pick = getIntent().getStringExtra("pick");
         // a guide channel (it's in the guide's channel list): show it arriving like an old TV, if that style is on
-        if (OldTv.on(this)) { final String nm0 = getIntent().getStringExtra("title"); try {
+        { final String nm0 = getIntent().getStringExtra("title"); try {
             org.json.JSONArray za = new org.json.JSONArray(MainActivity.zapList == null ? "[]" : MainActivity.zapList);
-            for (int i = 0; i < za.length(); i++) if (nm0 != null && nm0.equals(za.optJSONObject(i).optString("name"))) { final int num = i + 1; ui.postDelayed(() -> OldTv.show(this, nm0, num), 300); break; }
+            for (int i = 0; i < za.length(); i++) if (nm0 != null && nm0.equals(za.optJSONObject(i).optString("name"))) {
+                final int num = i + 1;
+                ui.postDelayed(() -> { OldTv.show(this, nm0, num); OldTv.dog(this, nm0); }, 300);
+                ui.postDelayed(() -> OldTv.dog(this, nm0), 6000);   // again once the page has drawn over everything
+                break;
+            }
         } catch (Exception ignored) { } }
         if (pick != null && pick.length() > 0) { fiveBusy = fiveSite(start); ui.postDelayed(pickStep, fiveBusy ? 2000 : 4000); } else pick = null;
         vod = getIntent().getStringExtra("vod");
@@ -1323,14 +1330,14 @@ public class WebPlayerActivity extends Activity {
             // so the player sits in a small page of our own, given a website address to come from
             ytEmbed = true;
             String base = "https://tomsgag-crypto.github.io/freetv/";
-            String src = start + "&cc_load_policy=" + (ytSubs() ? 1 : 0) + "&enablejsapi=1&origin=" + android.net.Uri.encode("https://tomsgag-crypto.github.io") + "&widget_referrer=" + android.net.Uri.encode(base);
+            String src = start + "&cc_load_policy=" + (ytSubs() && !start.contains("ftvend=") ? 1 : 0) + "&enablejsapi=1&origin=" + android.net.Uri.encode("https://tomsgag-crypto.github.io") + "&widget_referrer=" + android.net.Uri.encode(base);
             String html = "<!DOCTYPE html><html><head><meta name=viewport content='width=device-width,initial-scale=1'><meta name=referrer content='strict-origin-when-cross-origin'></head>"
                 + "<body style='margin:0;background:#000;overflow:hidden'><iframe data-src='" + src.replace("'", "%27") + "' style='position:fixed;left:0;top:0;width:100vw;height:100vh;border:0;transform-origin:0 0'"
                 + " allow='autoplay; encrypted-media; fullscreen; picture-in-picture' allowfullscreen referrerpolicy='strict-origin-when-cross-origin' id=yt></iframe>"
                 // subtitles off: ask the player to drop its captions, now and whenever a new video starts
                 // 720p: YouTube picks the picture size from the player's size on screen, so the player is made 1280x720 real pixels
                 // and stretched to fill the TV (1080p stutters on the Chromecast)
-                + "<script>var Q=" + ytQ() + ",SUBS=" + ytSubs() + ";var f=document.getElementById('yt'),r=window.devicePixelRatio||1;"
+                + "<script>var Q=" + ytQ() + ",SUBS=" + (start.contains("ftvend=") ? false : ytSubs()) + ";var f=document.getElementById('yt'),r=window.devicePixelRatio||1;"
                 + "function size(q){var w=q?q*16/9/r:innerWidth,h=q?q/r:innerHeight;f.style.width=w+'px';f.style.height=h+'px';f.style.transform=q?'scale('+(innerWidth/w)+','+(innerHeight/h)+')':'none';}size(Q);"
                 + "addEventListener('resize',function(){size(Q);});[300,1000,2500,5000].forEach(function(t){setTimeout(function(){size(Q);},t);});"
                 + "window.ftvQuality=function(q){Q=q;size(q);};window.ftvSubs=function(on){SUBS=on;cmd(on?'loadModule':'unloadModule',[on?'captions':'captions']);if(on)cmd('setOption',['captions','track',{languageCode:'en'}]);};"
@@ -1339,7 +1346,8 @@ public class WebPlayerActivity extends Activity {
                 + "f.contentWindow.postMessage(JSON.stringify({event:'command',func:'unloadModule',args:['cc']}),'*');}catch(e){}}"
                 + "f.addEventListener('load',function(){f.contentWindow.postMessage(JSON.stringify({event:'listening',id:1}),'*');});setInterval(off,3000);"
                 + "addEventListener('message',function(m){try{var d=JSON.parse(m.data);if(d.event==='onStateChange'||(d.info&&d.info.playerState===1))off();"
-                + (start.contains("ftvend=1") ? "var i=d.info||{};if(i.playerState===0&&(!i.playlist||i.playlistIndex>=i.playlist.length-1))location.href='ftvdone:end';" : "")
+                + (start.contains("ftvend=") ? "var i=d.info||{};if(i.videoData&&i.videoData.video_id)window.__v=i.videoData.video_id;if(i.playerState===0){window.__done=window.__done||{};window.__done[window.__v||Object.keys(window.__done).length]=1;"
+                    + "if(Object.keys(window.__done).length>=" + ftvEnd(start) + ")location.href='ftvdone:end';}" : "")
                 + "}catch(e){}});</script></body></html>";
             web.loadDataWithBaseURL(base, html, "text/html", "utf-8", null);
             ui.postDelayed(reveal, 2500);

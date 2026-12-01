@@ -210,7 +210,7 @@ public class PlayerActivity extends Activity {
         retries = 0;
         player.stop();
         play();
-        { JSONObject c0 = chans.optJSONObject(idx); if (c0 != null) OldTv.show(this, c0.optString("name"), c0.optInt("num") > 0 ? c0.optInt("num") : idx + 1); }
+        { JSONObject c0 = chans.optJSONObject(idx); if (c0 != null) { OldTv.show(this, c0.optString("name"), c0.optInt("num") > 0 ? c0.optInt("num") : idx + 1); OldTv.dog(this, c0.optString("name")); } }
         getSharedPreferences("pluto", MODE_PRIVATE).edit().putString("last", chans.optJSONObject(idx).optString("id")).apply();
     }
 
@@ -218,6 +218,7 @@ public class PlayerActivity extends Activity {
         if (episode != null) { info1.setText("PLUTO TV"); info2.setText(title == null ? "" : title); info3.setText("Back to return to Free TV"); return; }
         JSONObject c = chans.optJSONObject(idx);
         if (c == null) return;
+        OldTv.dog(this, c.optString("name"));
         info1.setText((c.optInt("num") > 0 ? c.optInt("num") + "  " : "") + c.optString("name") + "  ·  " + c.optString("svc", "PLUTO TV") + "  ·  " + (idx + 1) + " of " + chans.length());
         long now = System.currentTimeMillis() / 1000;
         String nowT = "", nextT = "";

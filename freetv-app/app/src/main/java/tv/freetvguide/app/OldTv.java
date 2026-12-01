@@ -36,6 +36,25 @@ final class OldTv {
         } catch (Throwable ignored) { }
     }
 
+    /** The channel's name faint in the top corner, like a broadcaster's logo ("Channel logo" in Styles). */
+    static void dog(Activity a, String name) {
+        try {
+            if (!"1".equals(a.getSharedPreferences("player", Context.MODE_PRIVATE).getString("dog", "")) || name == null) return;
+            FrameLayout root = a.findViewById(android.R.id.content);
+            TextView t = root.findViewWithTag("ftvdog");
+            if (t == null) {
+                t = new TextView(a); t.setTag("ftvdog");
+                t.setTextColor(Color.WHITE); t.setAlpha(.42f); t.setTextSize(20); t.setTypeface(Typeface.DEFAULT_BOLD); t.setLetterSpacing(.08f);
+                t.setShadowLayer(6, 0, 0, Color.BLACK);
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+                lp.topMargin = 36; lp.rightMargin = 48;
+                root.addView(t, lp);
+            }
+            t.setText(name.replaceAll("^[^\\p{L}\\p{N}]+", "").toUpperCase());
+            t.bringToFront();
+        } catch (Throwable ignored) { }
+    }
+
     /** Moving black-and-white snow. */
     static final class Noise extends View {
         private final Bitmap bmp = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888);
