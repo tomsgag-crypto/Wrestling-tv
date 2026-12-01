@@ -231,21 +231,30 @@ var app = (function () {
   }
   // ---------------------------------------------------------------- full-screen moments (#fx): any button skips to what comes next
   var fxThen = null, fxTimers = [];
-  function fxShow(html, cls, ms, then) {
+  var fxHold = false, fxHoldTimer = 0;
+  function fxShow(html, cls, ms, then, hold) {
     var fx = document.getElementById('fx'); if (!fx) { then(); return; }
-    fxStop(); fx.className = 'on ' + (cls || ''); fx.innerHTML = html; fxThen = then;
+    fxStop(); clearTimeout(fxHoldTimer); fx.className = 'on ' + (cls || ''); fx.innerHTML = html; fxThen = then; fxHold = !!hold;
     fxTimers.push(setTimeout(fxEnd, ms));
   }
+  /** After a film's countdown: stay dark while its app opens over Free TV, then clear (on coming back, or after 8 s). */
+  function fxClear() { clearTimeout(fxHoldTimer); var fx = document.getElementById('fx'); if (fx) { fx.className = ''; fx.innerHTML = ''; } }
   function fxStop() { fxTimers.forEach(clearTimeout); fxTimers = []; }
-  function fxEnd() { var fx = document.getElementById('fx'), t = fxThen; fxStop(); fxThen = null; if (fx) { fx.className = ''; fx.innerHTML = ''; } if (t) t(); }
+  function fxEnd() {
+    var fx = document.getElementById('fx'), t = fxThen; fxStop(); fxThen = null;
+    if (fx && fxHold) { fx.className = 'on'; fx.innerHTML = '<div class="starting">▶</div>'; fxHoldTimer = setTimeout(fxClear, 8000); }
+    else if (fx) { fx.className = ''; fx.innerHTML = ''; }
+    fxHold = false;
+    if (t) t();
+  }
   function fxStep(ms, f) { fxTimers.push(setTimeout(f, ms)); }
   /** Before a film: an old film-leader countdown, then the cinema's "switch off your phones" card. */
   function filmNight(it, then) {
     if (!settings.filmIntro) { then(); return; }
     var leader = function (n) { return '<div class="leader"><div class="ring"></div><div class="sweep"></div><div class="num">' + n + '</div><div class="grain"></div></div>'; };
-    fxShow(leader(5), 'film', 6400, then);
-    [4, 3, 2].forEach(function (n, i) { fxStep(800 * (i + 1), function () { var f = document.getElementById('fx'); if (f) f.innerHTML = leader(n); }); });
-    fxStep(3200, function () { var f = document.getElementById('fx'); if (f) f.innerHTML = '<div class="phones"><div class="p1">🎬 FREE TV CINEMA</div><div class="p2">Please switch off your mobile phones</div><div class="p3">and enjoy ' + esc(it.title || 'the film') + '</div></div>'; });
+    fxShow(leader(5), 'film', 7200, then, true);
+    [4, 3, 2, 1].forEach(function (n, i) { fxStep(800 * (i + 1), function () { var f = document.getElementById('fx'); if (f) f.innerHTML = leader(n); }); });
+    fxStep(4000, function () { var f = document.getElementById('fx'); if (f) f.innerHTML = '<div class="phones"><div class="p1">🎬 FREE TV CINEMA</div><div class="p2">Please switch off your mobile phones</div><div class="p3">and enjoy ' + esc(it.title || 'the film') + '</div></div>'; });
   }
   /** Opening a wrestling channel: a pyro flash, sweeping arena lights and the channel name slammed on screen. */
   function fxWrestle(name, then) {
@@ -339,9 +348,12 @@ var app = (function () {
     });
     return best;
   }
+  var mdCache = { at: 0, m: null };
   function drawMatchday() {
     var b = document.getElementById('matchday'); if (!b) return;
-    var m = view === 'guide' ? matchNow() : null;
+    if (!settings.matchday) { b.style.display = 'none'; return; }
+    if (Date.now() - mdCache.at > 30000) mdCache = { at: Date.now(), m: matchNow() };
+    var m = view === 'guide' ? mdCache.m : null;
     if (!m) { b.style.display = 'none'; return; }
     b.style.display = 'flex';
     b.innerHTML = '<span class="mlive">LIVE</span><span class="mt">' + esc(m.t) + '</span><span class="mch">' + esc(m.ch) + '</span><span class="mball">⚽</span>';
@@ -369,7 +381,7 @@ var app = (function () {
   // ---------------------------------------------------------------- Christmas snow
   var snowRun = 0;
   function snowStart() {
-    var cv = document.getElementById('snow'); if (!cv) return;
+    var cv = document.getElementById('snow'); if (!cv || !cv.getContext) return;   // the snow is CSS now
     if (!document.documentElement.classList.contains('xmas')) { snowRun++; return; }
     if (cv._on) return; cv._on = 1;
     var my = ++snowRun, ctx = cv.getContext('2d'), flakes = [], W, H;
@@ -3891,6 +3903,7 @@ var app = (function () {
 
   var key0 = key;
   key = function (k) {
+    if (k === 'resume') fxClear();
     if (k === 'resume' || k === 'tick') saverWake(); else if (saverWake()) return true;   // a press only wakes the screensaver
     if (fxThen && k !== 'resume' && k !== 'tick') { fxEnd(); return true; }
     if (/^(up|down|left|right)$/.test(k) && kidsExitKey(k)) return true;

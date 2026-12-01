@@ -96,7 +96,7 @@
     background: radial-gradient(circle, #ffe9a8 0 32%, #e8a400 42%, transparent 48%) 0 0 / 2.2vh 2.2vh;
     -webkit-mask: linear-gradient(#000 0 0) top/100% 2.2vh no-repeat, linear-gradient(#000 0 0) bottom/100% 2.2vh no-repeat, linear-gradient(#000 0 0) left/2.2vh 100% no-repeat, linear-gradient(#000 0 0) right/2.2vh 100% no-repeat;
     animation: bulbs 1.2s steps(2) infinite; }
-  @keyframes bulbs { 50% { filter: brightness(.55); } }
+  @keyframes bulbs { 50% { opacity: .5; } }
   html[data-od=cinema] #hero .hx { left: 3.4vw; top: 3.4vh; }
   html[data-od=cinema] #hero .ht { font-family: Impact, 'Arial Black', sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #ffe9a8; text-shadow: 0 0 1.2vh rgba(255,190,60,.7); }
   html[data-od=cinema] #hero .hs::before { content: 'NOW SHOWING · '; color: #ff5a5a; font-weight: 900; }
@@ -109,7 +109,12 @@
   #curtains.shut i { transform: none !important; }
 
   /* Christmas: snow and a festive logo */
-  #snow { position: fixed; inset: 0; pointer-events: none; z-index: 35; display: none; }
+  #snow { position: fixed; inset: 0; pointer-events: none; z-index: 35; display: none; overflow: hidden; }
+  #snow i { position: absolute; left: 0; right: 0; top: -100vh; height: 200vh; will-change: transform; animation: snowfall 22s linear infinite;
+    background-image: radial-gradient(circle, rgba(255,255,255,.9) 0 .22vh, transparent .3vh), radial-gradient(circle, rgba(255,255,255,.7) 0 .16vh, transparent .24vh), radial-gradient(circle, rgba(255,255,255,.8) 0 .3vh, transparent .38vh);
+    background-size: 23vw 31vh, 17vw 23vh, 37vw 43vh; background-position: 3vw 5vh, 11vw 17vh, 19vw 2vh; }
+  #snow i + i { animation-duration: 34s; opacity: .7; background-size: 29vw 37vh, 13vw 19vh, 41vw 47vh; background-position: 7vw 11vh, 2vw 3vh, 25vw 29vh; }
+  @keyframes snowfall { from { transform: translateY(0); } to { transform: translateY(100vh); } }
   html.xmas #snow { display: block; }
   html.xmas #logo b::after { content: ' 🎄'; -webkit-text-fill-color: initial; }
 
@@ -170,6 +175,7 @@
   .nextup .np { flex: none; width: 30vh; height: 44vh; border-radius: 1.4vh; background: center/cover; box-shadow: 0 2vh 6vh rgba(0,0,0,.7); }
   .nextup .n1 { font: 900 2.6vh Arial, sans-serif; letter-spacing: .3em; color: var(--accent); } .nextup .n2 { font: 900 7vh Arial, sans-serif; color: #fff; margin: 1.4vh 0; line-height: 1.05; }
   .nextup .n3 { font: 700 2.4vh Arial, sans-serif; color: var(--gold); } .nextup .n4 { font: 2.2vh Arial, sans-serif; color: #c3cce4; margin-top: 1.6vh; max-width: 50vw; line-height: 1.4; }
+  .starting { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 900 12vh Arial; color: rgba(255,255,255,.15); }
   /* spin the reel */
   #fx.spin { background: radial-gradient(circle, #3a0a10, #000 75%); }
   .reel .rtitle { position: absolute; top: 9vh; left: 0; right: 0; text-align: center; font: 900 5vh Impact, 'Arial Black', sans-serif; letter-spacing: .08em; color: #ffd34a; text-shadow: 0 0 2vh rgba(255,180,0,.7); }
@@ -422,7 +428,7 @@
 </style>
 </head>
 <body>
-  <canvas id="snow"></canvas><div id="fx"></div><div id="matchday"></div><div id="fog"></div><canvas id="fw"></canvas>
+  <div id="snow"><i></i><i></i></div><div id="fx"></div><div id="matchday"></div><div id="fog"></div><canvas id="fw"></canvas>
 <svg id="pumpkin" viewBox="0 0 100 90"><rect x="45" y="2" width="9" height="16" rx="3" fill="#3d6b1f"/><ellipse cx="50" cy="52" rx="46" ry="36" fill="#e8730c"/><ellipse cx="50" cy="52" rx="20" ry="36" fill="#f28a1d"/>
 <path d="M16 52 Q12 30 34 20 M84 52 Q88 30 66 20" stroke="#c45c06" stroke-width="2" fill="none"/>
 <polygon class="fl" points="28,42 40,42 34,30" fill="#ffd34a"/><polygon class="fl" points="60,42 72,42 66,30" fill="#ffd34a"/><path class="fl" d="M26 60 L36 70 L44 62 L50 72 L56 62 L64 70 L74 60 L66 78 L34 78 Z" fill="#ffd34a"/></svg><svg id="xtree" viewBox="0 0 100 136"><rect x="43" y="112" width="14" height="16" rx="2" fill="#6b3a1a"/><rect x="34" y="124" width="32" height="10" rx="2" fill="#b3122a"/>
