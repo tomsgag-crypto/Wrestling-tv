@@ -20,6 +20,11 @@ jobs:
         env:
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
         run: python3 tools/yt_channels.py us-epg.json
+      - name: New film trailers (Rotten Tomatoes Trailers) for trailers before a film
+        env:
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+        run: python3 tools/rt_trailers.py us-epg.json
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
