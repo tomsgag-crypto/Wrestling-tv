@@ -307,8 +307,22 @@ var app = (function () {
     });
   }
   // ---------------------------------------------------------------- Spin the reel: a random film from the shelf you're on
+  /** Choose what to spin: all your films, a genre, or a decade. */
   function spinReel() {
-    var c = curCat(), pool = (c && c.items && c.items.length > 2 && c.src !== 'buyfr' ? c.items : (od[0] && od[0].cats || []).filter(function (x) { return x.id === 'buyall'; })[0] ? od[0].cats.filter(function (x) { return x.id === 'buyall'; })[0].items : []).filter(function (x) { return x.src === 'yt'; });
+    var cats = (curSrc().cats || []).filter(function (c) { return c.src === 'buy' && c.items && c.items.filter(function (x) { return x.src === 'yt'; }).length >= 3; });
+    var all = cats.filter(function (c) { return c.id === 'buyall'; })[0], films = all ? all.items : [];
+    var opts = cats.map(function (c) { return { name: c.id === 'buyall' ? '🎬 All my films' : c.name, items: c.items }; });
+    [1970, 1980, 1990, 2000, 2010, 2020].forEach(function (d) {
+      var it = films.filter(function (x) { var y = +((buyMeta[x.yt] || {}).y || 0); return y >= d && y <= d + 9; });
+      if (it.length >= 3) opts.push({ name: '📅 ' + String(d).slice(2) + 's films', items: it });
+    });
+    if (!opts.length) { toast('Your films are still loading – try again in a moment'); return; }
+    showPop({ title: '🎰 Spin the reel – what kind of film?', opts: opts.map(function (o) {
+      return { label: o.name + '  (' + o.items.length + ')', fn: function () { setTimeout(function () { spinGo(o.items, o.name); }, 0); } };
+    }).concat([{ label: 'Cancel' }]) });
+  }
+  function spinGo(items, label) {
+    var c = { name: label }, pool = (items || []).filter(function (x) { return x.src === 'yt'; });
     if (pool.length < 3) { toast('Not enough films here to spin'); return; }
     var pickI = Math.floor(Math.random() * pool.length), strip = [];
     for (var i = 0; i < 34; i++) strip.push(pool[Math.floor(Math.random() * pool.length)]);
@@ -318,7 +332,8 @@ var app = (function () {
     fxShow('<div class="reel"><div class="rtitle">🎰 SPIN THE REEL' + (c && c.name ? ' · ' + esc(c.name) : '') + '</div><div class="rwin"><div class="rstrip">' + strip.map(cell).join('') + '</div></div><div class="rlever"></div></div>', 'spin', 6000, function () {
       showPop({ title: '🎰 ' + won.title + (won.sub ? ' · ' + won.sub : ''), opts: [
         { label: '▶ Watch it', fn: function () { setTimeout(function () { odOpen(won); }, 0); } },
-        { label: '🔄 Spin again', fn: function () { setTimeout(spinReel, 0); } }, { label: 'Close' }] });
+        { label: '🔄 Spin again (' + label + ')', fn: function () { setTimeout(function () { spinGo(items, label); }, 0); } },
+        { label: '🎰 Choose a different kind', fn: function () { setTimeout(spinReel, 0); } }, { label: 'Close' }] });
     });
     requestAnimationFrame(function () { requestAnimationFrame(function () {
       var st = document.querySelector('#fx .rstrip'); if (!st) return;
