@@ -115,7 +115,7 @@
     background-size: 23vw 31vh, 17vw 23vh, 37vw 43vh; background-position: 3vw 5vh, 11vw 17vh, 19vw 2vh; }
   #snow i + i { animation-duration: 34s; opacity: .7; background-size: 29vw 37vh, 13vw 19vh, 41vw 47vh; background-position: 7vw 11vh, 2vw 3vh, 25vw 29vh; }
   @keyframes snowfall { from { transform: translateY(0); } to { transform: translateY(100vh); } }
-  html.xmas #snow { display: block; }
+  html.xmas #snow { display: block; } html.nosnow #snow { display: none !important; }
   html.xmas #logo b::after { content: ' 🎄'; -webkit-text-fill-color: initial; }
 
 

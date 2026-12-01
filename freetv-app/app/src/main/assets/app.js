@@ -196,6 +196,7 @@ var app = (function () {
       if (settings[a[1]]) h.setAttribute(a[0], settings[a[1]]); else h.removeAttribute(a[0]);
     });
     h.classList.toggle('xmas', isXmas());
+    h.classList.toggle('nosnow', settings.snow === 'off');
     h.classList.toggle('kids', !!settings.kids);
     if (typeof snowStart === 'function') snowStart();
     if (typeof fireworks === 'function') fireworks();
@@ -208,6 +209,7 @@ var app = (function () {
     shopStyle: ['My Purchases style', [['', 'Posters'], ['vhs', 'Video shop (VHS boxes on shelves)']]],
     odStyle: ['On Demand & My Purchases style', [['', 'Original'], ['cinema', 'Cinema (marquee lights and curtains)']]],
     xmas: ['Seasons', [['', 'Automatic – Halloween, Bonfire Night and Christmas'], ['on', 'Christmas now'], ['halloween', 'Halloween now'], ['bonfire', 'Bonfire Night now'], ['off', 'Off']]],
+    snow: ['Christmas snow', [['', 'Falling snow and the tree'], ['off', 'Just the Christmas tree (no snow – quicker)']]],
     filmIntro: ['Before a film', [['', 'Nothing'], ['1', 'Film-night countdown and "switch off your phones"']]],
     wrestleIntro: ['Wrestling channels', [['', 'Straight in'], ['1', 'Entrance – pyro, lights and the channel name']]],
     movieIdent: ['Movie channels', [['', 'Straight in'], ['1', 'Free TV ident and "Coming up next" card']]],
