@@ -1646,7 +1646,7 @@ var app = (function () {
       { label: 'Cancel' }].filter(Boolean) });
   }
   // ---------------------------------------------------------------- trailers before a film: three new ones from Rotten Tomatoes Trailers that suit it
-  var rtTrailers = load('rtt') || [], afterTrailers = null;
+  var rtTrailers = load('rtt') || [], afterTrailers = null, seenTr = load('seenTr') || {};
   function pickTrailers(it) {
     var md = it.src === 'yt' ? (buyMeta[it.yt] || {}) : {}, g = it.g && it.g.length ? it.g : (md.g || []);
     var mine = String(it.tmdb || '').split('/')[1] || md.tm || 0;
@@ -1660,7 +1660,7 @@ var app = (function () {
       return true;
     }).map(function (t) {
       var same = (t[2] || []).filter(function (x) { return g.indexOf(x) >= 0; }).length;
-      return { t: t, score: same * 2 + Math.random() * 1.6 };
+      return { t: t, score: same * 2 + Math.random() * 1.6 - (seenTr[t[0]] ? 6 : 0) };   // ones you've seen before go to the back
     }).sort(function (a, b) { return b.score - a.score; });
     var out = [], names = {};
     list.forEach(function (x) { if (out.length < 3 && !names[x.t[1]]) { names[x.t[1]] = 1; out.push(x.t); } });   // one trailer per film
@@ -1677,6 +1677,7 @@ var app = (function () {
     var tr = pickTrailers(it);
     if (!tr.length) { toast('No new trailers to show – starting the film'); openItem(it); return; }
     afterTrailers = function () { filmNight(it, function () { openItem(it); }); };
+    tr.forEach(function (t) { seenTr[t[0]] = Date.now(); }); save('seenTr', seenTr);
     // every trailer in the playlist (the first too, so YouTube counts all three); closes after the last one ends
     Native.openWeb('https://www.youtube.com/embed/' + tr[0][0] + '?autoplay=1&rel=0&iv_load_policy=3&cc_load_policy=0&ftvend=' + tr.length + '&playlist=' + tr.map(function (t) { return t[0]; }).join(','), 'Trailers');
   }

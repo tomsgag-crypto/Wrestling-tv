@@ -1317,6 +1317,7 @@ public class WebPlayerActivity extends Activity {
                 break;
             }
         } catch (Exception ignored) { } }
+        if (ytEmbed && start.contains("ftvend=")) ui.postDelayed(() -> android.widget.Toast.makeText(this, "▶▶  Right or OK: skip this trailer   ·   Back: straight to the film", android.widget.Toast.LENGTH_LONG).show(), 1500);
         if (pick != null && pick.length() > 0) { fiveBusy = fiveSite(start); ui.postDelayed(pickStep, fiveBusy ? 2000 : 4000); } else pick = null;
         vod = getIntent().getStringExtra("vod");
         if (vod != null) { cover.setText("Searching Virgin TV Go for \"" + vod + "\"…"); cover.setVisibility(View.VISIBLE); ui.postDelayed(vodStep, 4000); }
@@ -1378,6 +1379,15 @@ public class WebPlayerActivity extends Activity {
         // the Back press that brought it back full screen: its "up" mustn't shrink it again
         if (e.getKeyCode() == KeyEvent.KEYCODE_BACK && android.os.SystemClock.uptimeMillis() - backFullAt < 1500) { if (e.getAction() == KeyEvent.ACTION_UP) backFullAt = 0; return true; }
         int k = e.getKeyCode();
+        // trailers before a film: Right or OK skips this trailer (after the last one, the film starts); Up/Down do nothing here
+        if (ytEmbed && start != null && start.contains("ftvend=") && (k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
+                || k == KeyEvent.KEYCODE_MEDIA_NEXT || k == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN)) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && k != KeyEvent.KEYCODE_DPAD_UP && k != KeyEvent.KEYCODE_DPAD_DOWN) {
+                web.evaluateJavascript("(function(){if(window.__pi!=null&&window.__pi>=" + (ftvEnd(start) - 1) + "){location.href='ftvdone:skip';}else{cmd('nextVideo');}})()", null);
+                android.widget.Toast.makeText(this, "Skipping…", android.widget.Toast.LENGTH_SHORT).show();
+            }
+            return true;
+        }
         if (watching() && zapOn && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) zapOk();
             return true;
