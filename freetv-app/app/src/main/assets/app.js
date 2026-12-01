@@ -154,6 +154,7 @@ var app = (function () {
 
   // ---------------------------------------------------------------- saved things
   var settings = Object.assign({ guideType: '', plutoInApp: true, helper: true, profile: '', bbc1: 'BBC One London', plus1: false, other: false, favs: [], favOnly: false, hide: {}, pay: true, hideWatched: false, remindMins: 30 }, load('settings') || {});
+  try { applyLooks(); } catch (e) {}
   var reminders = (load('reminders') || []).filter(function (r) { return r.item && r.item.e > Date.now() / 1000 - 3600; });
   var watched = load('watched') || {};          // key -> {at, item}
   var epProg = load('epprog') || {};            // series tmdb id -> {s, e, t, at}: the last episode opened through Free TV
@@ -174,6 +175,24 @@ var app = (function () {
   save('device', device);
   function saveLists() { save('lists', lists); }
   function saveSettings() { save('settings', settings); }
+  // ---------------------------------------------------------------- looks: colour themes and layouts (the original stays the default)
+  var THEMES = [['', 'Original (teal)'], ['ocean', 'Ocean blue'], ['cinema', 'Cinema red'], ['neon', 'Neon purple'], ['retro', 'Retro VHS amber'], ['forest', 'Forest green'], ['slate', 'Slate grey']];
+  var LAYOUTS = [['', 'Original'], ['compact', 'More per row (smaller pictures)'], ['large', 'Bigger pictures (fewer per row)'], ['square', 'Square corners'], ['flat', 'Flat (no glow)']];
+  function themeName() { return (THEMES.filter(function (x) { return x[0] === (settings.theme || ''); })[0] || THEMES[0])[1]; }
+  function layoutName() { return (LAYOUTS.filter(function (x) { return x[0] === (settings.layout || ''); })[0] || LAYOUTS[0])[1]; }
+  function applyLooks() {
+    var h = document.documentElement;
+    if (settings.theme) h.setAttribute('data-theme', settings.theme); else h.removeAttribute('data-theme');
+    if (settings.layout) h.setAttribute('data-layout', settings.layout); else h.removeAttribute('data-layout');
+  }
+  function looksMenu(list, key, title) {
+    var cur = settings[key] || '';
+    showPop({ title: title, row: Math.max(0, list.map(function (x) { return x[0]; }).indexOf(cur)), opts: list.map(function (x) {
+      return { label: x[1], tick: x[0] === cur, fn: function () { settings[key] = x[0]; saveSettings(); applyLooks(); gridVer++; render(); } };
+    }) });
+  }
+  function themeMenu() { looksMenu(THEMES, 'theme', 'Colours'); }
+  function layoutMenu() { looksMenu(LAYOUTS, 'layout', 'Layout'); }
   function keyOf(it) { return it.k || (it.src + '|' + (it.url || '') + '|' + it.title + '|' + (it.s || '')); }
   function inLists(it) { var k = keyOf(it); return lists.filter(function (l) { return l.items.some(function (x) { return x.k === k; }); }); }
 
@@ -2895,8 +2914,9 @@ var app = (function () {
       if (ss.tv) t.push({ kind: 'set', k: 'link', name: '📱 Phone link', desc: (ss.phones ? ss.phones + ' phone' + (ss.phones > 1 ? 's' : '') + ' linked – favourites, reminders and lists come across by themselves.' : 'Not linked yet. On your phone: Free TV → Apps → Link to my TV.') + (ss.address ? ' This TV\'s address: ' + ss.address : '') });
       else t.unshift({ kind: 'set', k: 'link', name: '📺 ' + (ss.linked ? 'Linked to your TV' : 'Link to my TV'), desc: ss.linked ? (ss.tvName || 'Your TV') + (ss.lastSync ? ' · last swapped ' + new Date(ss.lastSync).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '') + '. OK for options' : 'Send your favourites, reminders and lists to Free TV on the TV (same Wi-Fi)' });
     }
-    if (window.Native && Native.googleMoviesRoutes) t.unshift({ kind: 'set', k: 'gmovies', name: '🎬 My Google Movies', desc: settings.gmRoute ? 'Your film library – YouTube and Google Play purchases. Hold OK to choose a different way in' : 'Your film library – YouTube and Google Play purchases. First time: pick the way in that shows your films' });
     if (window.Native && Native.updateSelf) t.unshift({ kind: 'upd', k: 'update', name: '⟳ Update Free TV', desc: 'You have version ' + (Native.version ? Native.version() : '?') + '. OK to get the newest' });
+    t.push({ kind: 'set', k: 'theme', name: '🎨 Colours', desc: themeName() + ' – OK to change' });
+    t.push({ kind: 'set', k: 'layout', name: '▦ Layout', desc: layoutName() + ' – OK to change' });
     t.push({ kind: 'set', k: 'bbc1', name: 'BBC One region', desc: settings.bbc1.replace('BBC One ', '') + ' – OK to change' });
     t.push({ kind: 'set', k: 'plus1', name: '+1 channels', desc: (settings.plus1 ? 'Shown' : 'Hidden') + ' – OK to change' });
     t.push({ kind: 'set', k: 'other', name: 'Channels with no app', desc: (settings.other ? 'Shown' : 'Hidden') + ' – Freeview channels you can only watch with an aerial' });
@@ -3009,6 +3029,8 @@ var app = (function () {
         return;
       }
       if (x.k === 'gmovies') { googleMovies(false); return; }
+      if (x.k === 'theme') { themeMenu(); return; }
+      if (x.k === 'layout') { layoutMenu(); return; }
       if (x.k === 'webNoAds') { Native.setPlayerPref('webNoAds', !Native.playerPref('webNoAds', false)); render(); return; }
       if (x.k === 'itvWeb') { settings.itvWeb = !itvWeb(); saveSettings(); render(); return; }
       if (x.k === 'disneyWeb') { settings.disneyWeb2 = !disneyWeb(); saveSettings(); render(); return; }
