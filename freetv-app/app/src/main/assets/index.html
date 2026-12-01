@@ -90,19 +90,19 @@
   html[data-guide=sat] .day.sel { background: #f2b300 !important; color: #102040 !important; }
 
   /* Cinema: On Demand under a marquee of lights, curtains when a film starts */
-  html[data-od=cinema] body:not(.purchases) #hero { border: .5vh solid #3a0b0b; border-radius: 1vh;
+  html[data-od=cinema] #hero { border: .5vh solid #3a0b0b; border-radius: 1vh;
     box-shadow: inset 0 0 0 .6vh #7a0d14, 0 0 3vh rgba(255,200,80,.25); }
-  html[data-od=cinema] body:not(.purchases) #hero::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: .8vh;
+  html[data-od=cinema] #hero::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: .8vh;
     background: radial-gradient(circle, #ffe9a8 0 32%, #e8a400 42%, transparent 48%) 0 0 / 2.2vh 2.2vh;
     -webkit-mask: linear-gradient(#000 0 0) top/100% 2.2vh no-repeat, linear-gradient(#000 0 0) bottom/100% 2.2vh no-repeat, linear-gradient(#000 0 0) left/2.2vh 100% no-repeat, linear-gradient(#000 0 0) right/2.2vh 100% no-repeat;
     animation: bulbs 1.2s steps(2) infinite; }
   @keyframes bulbs { 50% { filter: brightness(.55); } }
-  html[data-od=cinema] body:not(.purchases) #hero .hx { left: 3.4vw; top: 3.4vh; }
-  html[data-od=cinema] body:not(.purchases) #hero .ht { font-family: Impact, 'Arial Black', sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #ffe9a8; text-shadow: 0 0 1.2vh rgba(255,190,60,.7); }
-  html[data-od=cinema] body:not(.purchases) #hero .hs::before { content: 'NOW SHOWING · '; color: #ff5a5a; font-weight: 900; }
-  html[data-od=cinema] body:not(.purchases) #odGrid .card { border-color: #2a0c0c; background: #120607; }
-  html[data-od=cinema] body:not(.purchases) #odGrid .card.sel { border-color: #ffd34a; box-shadow: 0 0 2.4vh rgba(255,200,80,.55); }
-  html[data-od=cinema] body:not(.purchases) { background: radial-gradient(ellipse at 50% -20%, #3a0a10, #0c0405 60%) !important; }
+  html[data-od=cinema] #hero .hx { left: 3.4vw; top: 3.4vh; }
+  html[data-od=cinema] #hero .ht { font-family: Impact, 'Arial Black', sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #ffe9a8; text-shadow: 0 0 1.2vh rgba(255,190,60,.7); }
+  html[data-od=cinema] #hero .hs::before { content: 'NOW SHOWING · '; color: #ff5a5a; font-weight: 900; }
+  html[data-od=cinema] #odGrid .card { border-color: #2a0c0c; background: #120607; }
+  html[data-od=cinema] #odGrid .card.sel { border-color: #ffd34a; box-shadow: 0 0 2.4vh rgba(255,200,80,.55); }
+  html[data-od=cinema] body:is(.vw-od, .purchases) { background: radial-gradient(ellipse at 50% -20%, #3a0a10, #0c0405 60%) !important; }
   #curtains { position: fixed; inset: 0; z-index: 60; pointer-events: none; display: none; }
   #curtains i { position: absolute; top: 0; bottom: 0; width: 51%; background: repeating-linear-gradient(90deg, #6e0a14 0 2.5vw, #9b1422 3.2vw, #6e0a14 4vw); box-shadow: inset 0 -4vh 6vh rgba(0,0,0,.6); transition: transform .9s ease-in-out; }
   #curtains i:first-child { left: 0; transform: translateX(-100%); } #curtains i:last-child { right: 0; transform: translateX(100%); }
@@ -113,6 +113,13 @@
   html.xmas #snow { display: block; }
   html.xmas #logo b::after { content: ' 🎄'; -webkit-text-fill-color: initial; }
 
+
+  /* Christmas tree in the bottom-right corner, with twinkling lights */
+  #xtree { position: fixed; right: 1.6vw; bottom: 4.6vh; width: 11vh; height: 15vh; z-index: 34; pointer-events: none; display: none; filter: drop-shadow(0 .8vh 1.6vh rgba(0,0,0,.6)); }
+  html.xmas #xtree { display: block; }
+  #xtree .lt { animation: tw 1.6s ease-in-out infinite; } #xtree .lt:nth-of-type(2n) { animation-delay: .5s; } #xtree .lt:nth-of-type(3n) { animation-delay: 1s; }
+  @keyframes tw { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+  #xtree .star { animation: st 2.4s ease-in-out infinite; transform-origin: 50px 12px; } @keyframes st { 50% { transform: scale(1.18); } }
   /* Screensaver */
   #saver { position: fixed; inset: 0; z-index: 90; background: #000; display: none; overflow: hidden; }
   #saver.on { display: block; }
@@ -337,7 +344,13 @@
 </style>
 </head>
 <body>
-  <canvas id="snow"></canvas><div id="curtains"><i></i><i></i></div><div id="saver"></div><div id="cfx"></div><div id="fastext"><span style="background:#e00;color:#fff">NOW</span><span style="background:#0c0;color:#000">TONIGHT</span><span style="background:#ee0;color:#000">FILMS</span><span style="background:#0ff;color:#000">SPORT</span></div>
+  <canvas id="snow"></canvas><svg id="xtree" viewBox="0 0 100 136"><rect x="43" y="112" width="14" height="16" rx="2" fill="#6b3a1a"/><rect x="34" y="124" width="32" height="10" rx="2" fill="#b3122a"/>
+<polygon points="50,14 82,58 66,58 90,92 70,92 96,118 4,118 30,92 10,92 34,58 18,58" fill="#1f8a3b"/><polygon points="50,14 82,58 66,58 90,92 70,92 96,118 50,118" fill="#16702f"/>
+<path d="M28 60 Q50 72 72 58 M20 94 Q50 108 82 92" stroke="#ffd34a" stroke-width="2.2" fill="none" opacity=".85"/>
+<circle class="lt" cx="36" cy="64" r="3.4" fill="#ff4d5e"/><circle class="lt" cx="52" cy="68" r="3.4" fill="#ffd34a"/><circle class="lt" cx="66" cy="62" r="3.4" fill="#4dc3ff"/>
+<circle class="lt" cx="28" cy="96" r="3.4" fill="#ffd34a"/><circle class="lt" cx="44" cy="102" r="3.4" fill="#ff4d5e"/><circle class="lt" cx="60" cy="102" r="3.4" fill="#7dff8a"/><circle class="lt" cx="76" cy="96" r="3.4" fill="#ff4dd2"/>
+<circle class="lt" cx="42" cy="44" r="3" fill="#4dc3ff"/><circle class="lt" cx="58" cy="42" r="3" fill="#ff4d5e"/><circle class="lt" cx="50" cy="84" r="3.4" fill="#4dc3ff"/>
+<polygon class="star" points="50,2 54,11 64,11 56,17 59,27 50,21 41,27 44,17 36,11 46,11" fill="#ffe066"/></svg><div id="curtains"><i></i><i></i></div><div id="saver"></div><div id="cfx"></div><div id="fastext"><span style="background:#e00;color:#fff">NOW</span><span style="background:#0c0;color:#000">TONIGHT</span><span style="background:#ee0;color:#000">FILMS</span><span style="background:#0ff;color:#000">SPORT</span></div>
   <div id="top">
     <div id="logo"><span class="mk"></span><b>FREE TV</b></div>
     <div class="tab" data-v="guide">TV Guide</div>

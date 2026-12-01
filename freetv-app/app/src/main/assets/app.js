@@ -195,7 +195,7 @@ var app = (function () {
   var STYLE_OPTS = {
     guideStyle: ['TV Guide style', [['', 'Original'], ['ceefax', 'Ceefax (teletext)'], ['sat', 'Satellite box (early 2000s)']]],
     shopStyle: ['My Purchases style', [['', 'Posters'], ['vhs', 'Video shop (VHS boxes on shelves)']]],
-    odStyle: ['On Demand style', [['', 'Original'], ['cinema', 'Cinema (marquee lights and curtains)']]],
+    odStyle: ['On Demand & My Purchases style', [['', 'Original'], ['cinema', 'Cinema (marquee lights and curtains)']]],
     xmas: ['Christmas', [['', 'Automatic – 1 December to 5 January'], ['on', 'Always on'], ['off', 'Off']]],
     saver: ['Screensaver', [['', 'Off'], ['10p', 'Your films\' posters after 10 minutes'], ['5p', 'Posters after 5 minutes'], ['10d', 'Bouncing logo after 10 minutes']]],
     oldTv: ['Changing channel', [['', 'Normal'], ['1', 'Like an old TV (static and a big channel number)']]]
@@ -233,7 +233,7 @@ var app = (function () {
   // ---------------------------------------------------------------- curtains (Cinema style) before a film opens
   function curtains(then) {
     var c = document.getElementById('curtains');
-    if (!c || settings.odStyle !== 'cinema' || view !== 'ondemand') { then(); return; }
+    if (!c || settings.odStyle !== 'cinema' || !/^(ondemand|purchases)$/.test(view)) { then(); return; }
     c.style.display = 'block'; requestAnimationFrame(function () { c.classList.add('shut'); });
     setTimeout(function () { then(); setTimeout(function () { c.classList.remove('shut'); setTimeout(function () { c.style.display = 'none'; }, 1000); }, 1500); }, 950);
   }
@@ -2365,6 +2365,7 @@ var app = (function () {
     VIEWS.forEach(function (v) { if (v !== 'popular' && v !== 'purchases') $('v-' + v).classList.toggle('show', v === view || (v === 'ondemand' && isOD())); });
     document.body.classList.toggle('purchases', view === 'purchases');
     document.body.classList.toggle('vw-other', view !== 'guide');
+    document.body.classList.toggle('vw-od', view === 'ondemand');
     if (settings.guideStyle === 'ceefax') { var cf = document.getElementById('cfx'); if (cf) { var dn = new Date(); cf.textContent = 'P100  FREE TV 100  ' + dn.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' }).replace(',', '') + '  ' + dn.toLocaleTimeString('en-GB'); } }
     if (settings.shopStyle === 'vhs' && view === 'purchases' && render._cat !== odCat) { var og = document.getElementById('odGrid'); if (og && render._cat != null) { og.classList.remove('glitch'); void og.offsetWidth; og.classList.add('glitch'); } }
     render._cat = view === 'purchases' ? odCat : null;
