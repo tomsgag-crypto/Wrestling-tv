@@ -1,0 +1,18 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          cat > f.js <<'JS'
+          (async()=>{for(const t of ['Aliens (film)','Jurassic Park (film)','Home Alone','Backrooms (film)','The Bad Guys (film)']){
+          const j=await (await fetch('https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&format=json&origin=*&titles='+encodeURIComponent(t),{headers:{'User-Agent':'FreeTV-test'}})).json();
+          const pg=j.query.pages;const txt=pg[Object.keys(pg)[0]].extract||'';
+          const m=/\n==+\s*(Production|Development|Filming|Casting|Pre-production)\s*==+\n([\s\S]*?)(\n==\s[^=]|$)/i.exec(txt);
+          const part=(m?m[2]:'').replace(/\n=+[^=\n]+=+\n/g,'\n');
+          const sents=part.split(/(?<=[.!?])\s+(?=[A-Z])/).map(x=>x.replace(/\s+/g,' ').trim()).filter(x=>x.length>60&&x.length<230&&!/^(it|this|he|she|they|these|this was)\b/i.test(x)&&!/\[|\(born|ISBN/.test(x));
+          const good=sents.filter(x=>/originally|initially|turned down|improvis|first choice|was filmed|were filmed|shot in|real |actually|record|budget|inspired|cameo|almost|nearly|replaced|auditioned|wrote|days|weeks|months|insisted|refused|secret/i.test(x));
+          console.log('##',t,sents.length,good.length);good.slice(0,4).forEach(x=>console.log('  -',x));}})();
+          JS
+          node f.js
