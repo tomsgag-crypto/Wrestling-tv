@@ -3136,8 +3136,25 @@ var app = (function () {
     return upcoming.concat(other, gone);
   }
   /** The left-hand column: your lists, then Reminders, Watched and "+ New list". */
+  // ---------------------------------------------------------------- "1. Still to Watch" – Tom's YouTube playlist, copied into My Lists (kept in step with YouTube)
+  var STW_PL = 'PLvqSczg2hPAQVzESGmmjPbuxII3Ba2r0k', stw = load('stw') || null, stwAt = +(load('stwAt') || 0), stwBusy = false;
+  function stwFetch(force) {
+    if (stwBusy || (!force && stw && Date.now() - stwAt < 3 * 3600000)) return;
+    var key = buyKey(); if (!key) return;
+    stwBusy = true; var out = [], pages = 0;
+    (function page(tok) {
+      get('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=50&playlistId=' + STW_PL + '&key=' + encodeURIComponent(key) + (tok ? '&pageToken=' + tok : '')).then(function (t) {
+        var j = typeof t === 'string' ? JSON.parse(t) : t; pages++;
+        if (j.error) throw new Error(j.error.message);
+        (j.items || []).forEach(function (it) { var id = it.contentDetails && it.contentDetails.videoId, ti = it.snippet && it.snippet.title || ''; if (id && !/^(private|deleted) video$/i.test(ti)) out.push({ id: id, t: ti }); });
+        if (j.nextPageToken && pages < 30) return page(j.nextPageToken);
+        stw = out; stwAt = Date.now(); save('stw', stw); save('stwAt', stwAt); stwBusy = false; if (view === 'lists') render();
+      }).catch(function () { stwBusy = false; });
+    })('');
+  }
   function lsAll() {
     var out = lists.map(function (l, i) { return { kind: 'list', i: i, name: l.name, items: listItems(l) }; });
+    out.push({ kind: 'stw', name: '📌 Still to Watch (YouTube)', items: (stw || []).map(buyItem) });
     if (!BUYONLY) out.push({ kind: 'rem', name: '🔔 Reminders', items: reminders.slice().sort(function (a, b) { return a.item.s - b.item.s; }).map(function (r) { return r.item; }) });
     out.push({ kind: 'hist', name: '✓ Watched', items: history.map(function (h) { return h.item; }) });
     out.push({ kind: 'new', name: '+ New list', items: [] });
@@ -3150,6 +3167,7 @@ var app = (function () {
       return (l.kind === 'rem' ? catRow('Also', null, false, true) : '') + catRow(l.name, l.kind === 'new' ? null : l.items.length, act && lsSide === 'left' && i === lsCat, false, i === lsCat);
     }).join('');
     var L = all[lsCat];
+    if (L.kind === 'stw') stwFetch(false);
     if (L.kind === 'new') { $('lsGrid').innerHTML = '<div class="empty">Press OK to make a new list.<br>Then hold OK on anything in the guide, On Demand or Search to add it.</div>'; return; }
     if (lsRow >= L.items.length) lsRow = Math.max(0, L.items.length - 1);
     drawGrid($('lsGrid'), L.items, lsRow, L.kind === 'rem' ? 'No reminders.<br>Press OK on a programme that hasn\'t started yet (on any channel, including pay channels) to set one.'
