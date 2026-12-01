@@ -3167,6 +3167,7 @@ var app = (function () {
       }).catch(function () { stwBusy = false; });
     })('');
   }
+  setTimeout(function () { stwFetch(false); }, 15000);   // ready before you open My Lists
   function lsAll() {
     var out = lists.map(function (l, i) { return { kind: 'list', i: i, name: l.name, items: listItems(l) }; });
     out.push({ kind: 'stw', name: '📌 Still to Watch (YouTube)', items: (stw || []).map(buyItem) });
@@ -3176,16 +3177,16 @@ var app = (function () {
     return out;
   }
   function renderLists() {
+    if (lsAll()[Math.min(lsCat, lsAll().length - 1)].kind === 'stw') stwFetch(false);
     var all = lsAll(), act = zone === 'main';
     if (lsCat >= all.length) lsCat = all.length - 1;
     $('lsCats').innerHTML = all.map(function (l, i) {
       return (l.kind === 'rem' ? catRow('Also', null, false, true) : '') + catRow(l.name, l.kind === 'new' ? null : l.items.length, act && lsSide === 'left' && i === lsCat, false, i === lsCat);
     }).join('');
     var L = all[lsCat];
-    if (L.kind === 'stw') stwFetch(false);
     if (L.kind === 'new') { $('lsGrid').innerHTML = '<div class="empty">Press OK to make a new list.<br>Then hold OK on anything in the guide, On Demand or Search to add it.</div>'; return; }
     if (lsRow >= L.items.length) lsRow = Math.max(0, L.items.length - 1);
-    drawGrid($('lsGrid'), L.items, lsRow, L.kind === 'rem' ? 'No reminders.<br>Press OK on a programme that hasn\'t started yet (on any channel, including pay channels) to set one.'
+    drawGrid($('lsGrid'), L.items, lsRow, L.kind === 'stw' ? (stwBusy || !stw ? 'Loading your Still to Watch playlist from YouTube…' : 'Your Still to Watch playlist on YouTube is empty.') : L.kind === 'rem' ? 'No reminders.<br>Press OK on a programme that hasn\'t started yet (on any channel, including pay channels) to set one.'
       : L.kind === 'hist' ? 'Nothing yet.<br>Anything you open from Free TV is ticked off here. You can also hold OK on something and mark it as watched.'
       : 'This list is empty.<br>Hold OK (or press ▶❚❚) on a programme or film to add it here.', act && lsSide === 'right');
   }
