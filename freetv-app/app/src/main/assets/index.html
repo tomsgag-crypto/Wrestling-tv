@@ -33,9 +33,10 @@
   html[data-shop=vhs] body.purchases #odGrid .card .im { display: none; }
   html[data-shop=vhs] body.purchases #odGrid .card .tx { display: none; }
   html[data-shop=vhs] body.purchases #odGrid .card .spine { display: flex; }
-  .spine { display: none; height: 100%; align-items: center; justify-content: center; writing-mode: vertical-rl; transform: rotate(180deg); overflow: hidden;
+  .spine { display: none; width: 100%; box-sizing: border-box; height: 100%; align-items: center; justify-content: center; writing-mode: vertical-rl; transform: rotate(180deg); overflow: hidden;
     font: 800 1.45vh 'Arial Narrow', Arial, sans-serif; letter-spacing: .05em; text-transform: uppercase; color: #fff; padding: .6vh 0;
     background: linear-gradient(90deg, #000 0, #222 12%, #111 88%, #000 100%); border-top: .9vh solid hsl(var(--h), 70%, 45%); border-bottom: .9vh solid hsl(var(--h), 70%, 45%); white-space: nowrap; text-overflow: ellipsis; }
+  .spine span { max-height: 23vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   html[data-shop=vhs] body.purchases #odGrid .card.sel { z-index: 6; }
   html[data-shop=vhs] body.purchases #odGrid .card.sel .spine { background: linear-gradient(90deg, #000, hsl(var(--h), 60%, 30%), #000); }
   html[data-shop=vhs] body.purchases #odGrid .card.sel .im { display: block; position: absolute; width: 15vh; height: 21.6vh; left: 110%; top: 2vh; aspect-ratio: auto;

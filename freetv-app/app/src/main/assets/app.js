@@ -2639,7 +2639,7 @@ var app = (function () {
       var hasP = !!it.tposter || buyNoPoster[it.yt] === 2;   // the film database's English poster first, YouTube's if there isn't one
       return '<div class="card poster' + (hasP ? '' : ' still') + (sel ? ' sel' : '') + (w ? ' done' : '') + '" data-i="' + i + '" data-yt="' + it.yt + '"><div class="im" style="background-image:url(&quot;' + esc(hasP ? it.img : it.still) + '&quot;)">' +
         (hasP ? '' : '<div class="stt">' + esc(it.title) + '</div>') + '<div class="tags">' + tags + '</div></div>' + (sel ? '<div class="tx"><div class="t">' + esc(it.title) + '</div></div>' : '') +
-        (settings.shopStyle === 'vhs' ? '<div class="spine" style="--h:' + spineHue(it.yt) + '">' + esc(it.title) + '</div>' : '') + '</div>';
+        (settings.shopStyle === 'vhs' ? '<div class="spine" style="--h:' + spineHue(it.yt) + '"><span>' + esc(it.title) + '</span></div>' : '') + '</div>';
     }
     return '<div class="card' + (sel ? ' sel' : '') + (w ? ' done' : '') + '" data-i="' + i + '"><div class="im"' + (it.img ? ' style="background-image:url(&quot;' + esc(it.img) + '&quot;)"' : '') + '>' +
       (it.img ? '' : '<div class="ph">' + esc(it.title) + '</div>') + '<div class="tags">' + tags + '</div></div>' +
