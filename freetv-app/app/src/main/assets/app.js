@@ -225,7 +225,7 @@ var app = (function () {
   }
   function styleMenu(k, back) {
     var o = STYLE_OPTS[k], cur = settings[k] || '';
-    showPop({ title: o[0], row: Math.max(0, o[1].map(function (x) { return x[0]; }).indexOf(cur)), opts: o[1].map(function (x) {
+    showPop({ title: o[0], onBack: function () { stylesMenu(back); }, row: Math.max(0, o[1].map(function (x) { return x[0]; }).indexOf(cur)), opts: o[1].map(function (x) {
       return { label: x[1], tick: x[0] === cur, fn: function () { settings[k] = x[0]; saveSettings(); applyLooks(); gridVer++; render(); setTimeout(function () { stylesMenu(back); }, 0); } };
     }) });
   }
@@ -2999,7 +2999,7 @@ var app = (function () {
   function renderOD() {
     if (!od.length) buildOD();
     if (odCat >= curSrc().cats.length) odCat = 0;
-    if (odChip > 3 && !((odChip === 5 || odChip === 6) && view === 'ondemand')) odChip = 0;
+    if (odChip > 3 && !((odChip === 5 || odChip === 6) && view === 'ondemand') && !((odChip === 7 || odChip === 8 || (odChip === 4 && BUYONLY)) && view === 'purchases')) odChip = 0;
     var act = zone === 'main';
     var chip = function (n, txt) { return '<div class="chip gen' + (n === 0 ? ' on' : '') + (act && odZone === 'src' && odChip === n ? ' sel' : '') + '" data-s="' + ['a', 'g', 'o', 'z', 'u', 'q', 'k', 's', 'f'][n] + '">' + esc(txt) + '</div>'; };
     if (view === 'purchases') $('odSrc').innerHTML = chip(0, '🔍 Search my films' + (buyQ ? ': ' + buyQ : '')) + chip(3, '⇅ Sort: ' + (BUY_SORTS.filter(function (x) { return x[0] === buyCatSort(curCat() ? curCat().id : ''); })[0] || BUY_SORTS[0])[1]) + chip(7, '🎰 Spin the reel') + chip(8, '❓ Film quiz') + chip(1, '⟳ Refresh') + (BUYONLY ? chip(4, '⬆ Update app') : '') + '<div class="chip gen" style="opacity:.8">' + esc(buyInfo()) + '</div>';
@@ -3434,7 +3434,7 @@ var app = (function () {
     if (k === 'up') { if (pop.row === 0 && pop.input) { pop.inputFocus = true; $('popIn').focus(); } else pop.row = Math.max(0, pop.row - 1); }
     else if (k === 'down') pop.row = Math.min(pop.opts.length - 1, pop.row + 1);
     else if (k === 'ok') { var o = pop.opts[pop.row], p = pop; closePop(); if (o && o.fn) o.fn(p); render(); return; }
-    else if (k === 'back' || k === 'menu') { closePop(); return; }
+    else if (k === 'back' || k === 'menu') { var ob = pop.onBack; closePop(); if (ob) ob(); return; }   // a sub-menu goes back to its menu
     renderPop();
   }
   function addMenu(it) {
@@ -3707,7 +3707,7 @@ var app = (function () {
   function back() {
     if (fxThen) { fxEnd(); return true; }   // Back skips a full-screen moment
     gridVer++;
-    if (pop) { closePop(); return true; }
+    if (pop) { var ob2 = pop.onBack; closePop(); if (ob2) ob2(); return true; }
     if (view === 'search' && document.activeElement === $('q')) { $('q').blur(); zone = 'tabs'; render(); return true; }
     // in a franchise's films: Back goes to the Franchises list, on that franchise
     if (zone === 'main' && isOD() && (odZone === 'grid' || odZone === 'cats') && curCat() && curCat().id === 'buyfr1') {
