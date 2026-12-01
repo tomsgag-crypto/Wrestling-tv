@@ -3186,6 +3186,7 @@ var app = (function () {
     var L = all[lsCat];
     if (L.kind === 'new') { $('lsGrid').innerHTML = '<div class="empty">Press OK to make a new list.<br>Then hold OK on anything in the guide, On Demand or Search to add it.</div>'; return; }
     if (lsRow >= L.items.length) lsRow = Math.max(0, L.items.length - 1);
+    $('lsGrid').classList.toggle('posters', L.items.length > 0 && L.items.filter(function (x) { return x.src === 'yt'; }).length * 2 >= L.items.length);   // lists of films: poster size, like My Purchases
     drawGrid($('lsGrid'), L.items, lsRow, L.kind === 'stw' ? (stwBusy || !stw ? 'Loading your Still to Watch playlist from YouTube…' : 'Your Still to Watch playlist on YouTube is empty.') : L.kind === 'rem' ? 'No reminders.<br>Press OK on a programme that hasn\'t started yet (on any channel, including pay channels) to set one.'
       : L.kind === 'hist' ? 'Nothing yet.<br>Anything you open from Free TV is ticked off here. You can also hold OK on something and mark it as watched.'
       : 'This list is empty.<br>Hold OK (or press ▶❚❚) on a programme or film to add it here.', act && lsSide === 'right');
