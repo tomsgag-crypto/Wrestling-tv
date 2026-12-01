@@ -1346,8 +1346,11 @@ public class WebPlayerActivity extends Activity {
                 + "f.contentWindow.postMessage(JSON.stringify({event:'command',func:'unloadModule',args:['cc']}),'*');}catch(e){}}"
                 + "f.addEventListener('load',function(){f.contentWindow.postMessage(JSON.stringify({event:'listening',id:1}),'*');});setInterval(off,3000);"
                 + "addEventListener('message',function(m){try{var d=JSON.parse(m.data);if(d.event==='onStateChange'||(d.info&&d.info.playerState===1))off();"
-                + (start.contains("ftvend=") ? "var i=d.info||{};if(i.videoData&&i.videoData.video_id)window.__v=i.videoData.video_id;if(i.playerState===0){window.__done=window.__done||{};window.__done[window.__v||Object.keys(window.__done).length]=1;"
-                    + "if(Object.keys(window.__done).length>=" + ftvEnd(start) + ")location.href='ftvdone:end';}" : "")
+                // trailers: done when the last one ends, or when the player has sat finished for 4 s (nothing more to play)
+                + (start.contains("ftvend=") ? "var i=d.info||{};if(typeof i.playlistIndex==='number')window.__pi=i.playlistIndex;"
+                    + "if(typeof i.playerState==='number'){clearTimeout(window.__et);if(i.playerState===0){"
+                    + "if(window.__pi!=null&&window.__pi>=" + (ftvEnd(start) - 1) + ")location.href='ftvdone:end';"
+                    + "else window.__et=setTimeout(function(){location.href='ftvdone:end';},4000);}}" : "")
                 + "}catch(e){}});</script></body></html>";
             web.loadDataWithBaseURL(base, html, "text/html", "utf-8", null);
             ui.postDelayed(reveal, 2500);
