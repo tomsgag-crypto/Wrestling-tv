@@ -1832,7 +1832,7 @@ var app = (function () {
   function letterOf(t) { var c = sortTitle(t).charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : '#'; }
   function buyItem(x) {
     var md = buyMeta[x.id] || {}, gn = (md.g || []).map(function (g) { return tmdbGenres[g]; }).filter(Boolean).slice(0, 2).join(', ');
-    return { src: 'yt', yt: x.id, title: md.t && (md.f || !/[A-Za-z]/.test(x.t)) ? md.t : x.t, orig: x.t, sub: [md.y, gn, md.r ? '★ ' + md.r : ''].filter(Boolean).join(' · ') || 'Bought on YouTube', desc: md.o || '', kind: 'movie', k: 'yt:' + x.id, tposter: md.p ? 'https://image.tmdb.org/t/p/w342' + md.p : '', meta: md,
+    return { src: 'yt', yt: x.id, title: preferMeta(md, x.t) ? md.t : x.t, orig: x.t, sub: [md.y, gn, md.r ? '★ ' + md.r : ''].filter(Boolean).join(' · ') || 'Bought on YouTube', desc: md.o || '', kind: 'movie', k: 'yt:' + x.id, tposter: md.p ? 'https://image.tmdb.org/t/p/w342' + md.p : '', meta: md,
       img: md.p ? 'https://image.tmdb.org/t/p/w342' + md.p : 'https://i.ytimg.com/vi_webp/' + x.id + '/movieposter_en.webp', still: 'https://i.ytimg.com/vi/' + x.id + '/hqdefault.jpg', big: 'https://i.ytimg.com/vi/' + x.id + '/maxresdefault.jpg' };
   }
   /** Fetch every page of the playlist (50 a time), keep real films, sort A–Z ignoring The/A/An. */
@@ -1919,7 +1919,7 @@ var app = (function () {
   function movieChannels(sec) {
     if (!buy || !buy.length || !Object.keys(buyMeta).length) return [];
     var films = buy.filter(function (x) { var md = buyMeta[x.id] || {}; return !md.dup && !md.x && md.tm; }).map(function (x) {
-      var md = buyMeta[x.id] || {}, yt = String(x.t || x.title || ''); return { yt: x.id, t: (md.t && (md.f || !/[a-z]/i.test(yt))) ? md.t : (yt || md.t || 'Film'), mn: md.mn || 100, md: md };
+      var md = buyMeta[x.id] || {}, yt = String(x.t || x.title || ''); return { yt: x.id, t: preferMeta(md, yt) ? md.t : (yt || md.t || 'Film'), mn: md.mn || 100, md: md };
     });
     films.sort(function (a, b) { return a.yt < b.yt ? -1 : 1; });
     var now = nowSec(), from = now - 6 * 3600, to = now + 8 * 86400, E0 = 1767225600;   // 1 Jan 2026: the schedule's starting point
@@ -1996,7 +1996,8 @@ var app = (function () {
       var fr = buyFranchises(all);
       if (fr.length) {
         cats.push({ src: 'buyfr', id: 'buyfranchises', name: '🎬 Franchises', items: fr.map(function (f) {
-          return { src: 'fr', title: f.name, sub: f.items.length + ' films · ' + (f.items[0].sub.split(' · ')[0] || '') + '–' + (f.items[f.items.length - 1].sub.split(' · ')[0] || ''), desc: f.items.map(function (x) { return x.title; }).join(' · '), img: f.items[0].img, k: 'fr:' + f.key, frKey: f.key };
+          var f0 = f.items[0] || {};
+          return { src: 'fr', yt: f0.yt, tposter: f0.tposter, still: f0.still, title: f.name, sub: f.items.length + ' films · ' + (f.items[0].sub.split(' · ')[0] || '') + '–' + (f.items[f.items.length - 1].sub.split(' · ')[0] || ''), desc: f.items.map(function (x) { return x.title; }).join(' · '), img: f.items[0].img, k: 'fr:' + f.key, frKey: f.key };
         }) });
         var open1 = buyFr && fr.filter(function (f) { return f.key === buyFr; })[0];
         if (open1) cats.push({ src: 'buyfr', id: 'buyfr1', name: '🎬 ' + open1.name, items: open1.items });
@@ -2819,6 +2820,7 @@ var app = (function () {
     var w = isWatched(it);
     if (w) tags += '<span class="tag w">✓ WATCHED</span>';
     var sub = it.src === 'tv' ? (it.chName + (it.e <= now ? (it.url ? ' · catch up' : ' · was on ' + dayWord(it.s)) : '')) : [itemSvcName(it), it.sub].filter(Boolean).join(' · ');
+    if (it.src === 'fr') return '<div class="card poster still' + (sel ? ' sel' : '') + '" data-i="' + i + '"><div class="im" style="background-image:url(&quot;' + esc(it.img || it.still || '') + '&quot;)"><div class="stt">🎬 ' + esc(it.title) + '<br><small>' + esc(it.sub) + '</small></div></div></div>';
     if (it.src === 'yt') {
       var hasP = !!it.tposter || buyNoPoster[it.yt] === 2;   // the film database's English poster first, YouTube's if there isn't one
       return '<div class="card poster' + (hasP ? '' : ' still') + (sel ? ' sel' : '') + (w ? ' done' : '') + '" data-i="' + i + '" data-yt="' + it.yt + '"><div class="im" style="background-image:url(&quot;' + esc(hasP ? it.img : it.still) + '&quot;)">' +
@@ -2828,6 +2830,13 @@ var app = (function () {
     return '<div class="card' + (sel ? ' sel' : '') + (w ? ' done' : '') + '" data-i="' + i + '"><div class="im"' + (it.img ? ' style="background-image:url(&quot;' + esc(it.img) + '&quot;)"' : '') + '>' +
       (it.img ? '' : '<div class="ph">' + esc(it.title) + '</div>') + '<div class="tags">' + tags + '</div></div>' +
       '<div class="tx"><div class="t">' + esc(it.title) + '</div><div class="s">' + esc(sub) + '</div></div></div>';
+  }
+  /** Use the film database's (English) title unless YouTube's title already contains it (YouTube's can add "Director's Cut" and the like). */
+  function preferMeta(md, yt) {
+    if (!md || !md.t) return false;
+    if (md.f || !/[a-z]/i.test(yt || '')) return true;
+    var n = function (x) { return String(x || '').toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim(); };
+    return n(yt).indexOf(n(md.t)) < 0;
   }
   function spineHue(id) { var h = 0; String(id).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) % 360; }); return h; }
   function scrollInto(box, el) {
