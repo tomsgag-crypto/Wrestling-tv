@@ -254,10 +254,44 @@ var app = (function () {
   function filmNight(it, then) {
     if (!settings.filmIntro) { then(); return; }
     var leader = function (n) { return '<div class="leader"><div class="ring"></div><div class="sweep"></div><div class="num">' + n + '</div><div class="grain"></div></div>'; };
-    fxShow(leader(5), 'film', 7200, then, true);
+    var fact = '';
+    funFact(it).then(function (f) { fact = f || ''; }, function () {});   // looked up during the countdown
+    fxShow(leader(5), 'film', 7400, then, true);
     [4, 3, 2, 1].forEach(function (n, i) { fxStep(800 * (i + 1), function () { var f = document.getElementById('fx'); if (f) f.innerHTML = leader(n); }); });
-    fxStep(4000, function () { var f = document.getElementById('fx'); if (f) f.innerHTML = '<div class="phones"><div class="p1">🎬 FREE TV CINEMA</div><div class="p2">Please switch off your mobile phones</div><div class="p3">and enjoy ' + esc(it.title || 'the film') + '</div></div>'; });
+    fxStep(4000, function () {
+      var f = document.getElementById('fx'); if (!f) return;
+      f.innerHTML = '<div class="phones"><div class="p1">🎬 FREE TV CINEMA</div><div class="p2">Please switch off your mobile phones</div><div class="p3">and enjoy ' + esc(it.title || 'the film') + '</div>' +
+        (fact ? '<div class="p4"><b>DID YOU KNOW?</b>' + esc(fact) + '</div>' : '') + '</div>';
+      if (fact) { fxStop(); fxStep(Math.min(11000, 5000 + fact.length * 40), fxEnd); }   // time to read it
+    });
   }
+  /** A fun fact about a film: a sentence from the Production part of its Wikipedia article (found through TMDB and Wikidata). */
+  var factCache = load('facts') || {};
+  function funFact(it) {
+    var md = it.src === 'yt' ? (buyMeta[it.yt] || {}) : {}, id = String(it.tmdb || '').indexOf('movie/') === 0 ? it.tmdb.split('/')[1] : md.tm;
+    if (!id || !tmdbKey) return Promise.resolve('');
+    if (factCache[id] != null) return Promise.resolve(pickFact(factCache[id]));
+    var getJ = function (u) { return fetch(u).then(function (r) { if (!r.ok) throw r.status; return r.json(); }); };
+    return tmdb('/movie/' + id + '/external_ids').then(function (x) {
+      if (!x.wikidata_id) throw 'no wikidata';
+      return getJ('https://www.wikidata.org/wiki/Special:EntityData/' + x.wikidata_id + '.json');
+    }).then(function (w) {
+      var e = w.entities && w.entities[Object.keys(w.entities)[0]], t = e && e.sitelinks && e.sitelinks.enwiki && e.sitelinks.enwiki.title;
+      if (!t) throw 'no article';
+      return getJ('https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&format=json&origin=*&titles=' + encodeURIComponent(t));
+    }).then(function (j) {
+      var pg = j.query && j.query.pages, txt = pg ? (pg[Object.keys(pg)[0]].extract || '') : '';
+      var m = /\n==+\s*(Production|Development|Filming|Casting|Pre-production)\s*==+\n([\s\S]*?)(\n==\s[^=]|$)/i.exec(txt);
+      var part = (m ? m[2] : '').replace(/\n=+[^=\n]+=+\n/g, '\n');
+      if (part.length < 400) part = txt.replace(/\n==+\s*(Plot|Synopsis|Cast|Plot summary)\s*==+\n[\s\S]*?(?=\n==\s[^=])/gi, '').replace(/\n=+[^=\n]+=+\n/g, '\n');   // no Production part: the rest of the article
+      var sents = part.split(/(?<=[.!?])\s+(?=[A-Z])/).map(function (x) { return x.replace(/\s+/g, ' ').trim(); })
+        .filter(function (x) { return x.length > 60 && x.length < 230 && !/^(it|this|he|she|they|these|this was)\b/i.test(x) && !/\[|\(born|ISBN|"|“/.test(x); });
+      var good = sents.filter(function (x) { return /originally|initially|turned down|improvis|first choice|was filmed|were filmed|shot in|real |actually|record|budget|inspired|cameo|almost|nearly|replaced|auditioned|wrote|days|weeks|months|insisted|refused|secret/i.test(x); });
+      factCache[id] = (good.length ? good : sents).slice(0, 12); save('facts', factCache);
+      return pickFact(factCache[id]);
+    }).catch(function () { factCache[id] = []; return ''; });
+  }
+  function pickFact(list) { return list && list.length ? list[Math.floor(Math.random() * list.length)] : ''; }
   /** Opening a wrestling channel: a pyro flash, sweeping arena lights and the channel name slammed on screen. */
   function fxWrestle(name, then) {
     fxShow('<div class="pyro"></div><div class="beam b1"></div><div class="beam b2"></div><div class="beam b3"></div><div class="slam">' + esc(name) + '</div><div class="sparks"></div>', 'wrestle', 2700, then);
@@ -1628,7 +1662,6 @@ var app = (function () {
     var tr = pickTrailers(it);
     if (!tr.length) { toast('No new trailers to show – starting the film'); openItem(it); return; }
     afterTrailers = function () { filmNight(it, function () { openItem(it); }); };
-    toast('Coming soon: ' + tr.map(function (t) { return t[1]; }).join(', ') + ' · Back skips to the film');
     // every trailer in the playlist (the first too, so YouTube counts all three); closes after the last one ends
     Native.openWeb('https://www.youtube.com/embed/' + tr[0][0] + '?autoplay=1&rel=0&iv_load_policy=3&cc_load_policy=0&ftvend=' + tr.length + '&playlist=' + tr.map(function (t) { return t[0]; }).join(','), 'Trailers');
   }
