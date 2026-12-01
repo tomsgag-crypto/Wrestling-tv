@@ -3168,11 +3168,35 @@ var app = (function () {
     })('');
   }
   setTimeout(function () { stwFetch(false); }, 15000);   // ready before you open My Lists
+  // ---------------------------------------------------------------- sorting a list (remembered per list)
+  var LS_SORTS = [['', 'Your order'], ['recent', 'Most recently added first'], ['az', 'A–Z'], ['za', 'Z–A'], ['new', 'Newest films first'], ['old', 'Oldest films first'], ['top', 'Best rated']];
+  function lsSortKey(L) { return L.kind === 'list' ? 'l:' + L.name : L.kind; }
+  function lsSortOf(L) { return (settings.lsSort || {})[lsSortKey(L)] || ''; }
+  function lsSorted(items, mode) {
+    if (!mode) return items;
+    var a = items.slice();
+    if (mode === 'recent') return a.reverse();
+    var yr = function (it) { var md = it.yt && buyMeta[it.yt] || {}; return +md.y || +((/\b(19|20)\d\d\b/.exec(it.sub || '') || [])[0]) || 0; };
+    var rt = function (it) { var md = it.yt && buyMeta[it.yt] || {}; return +md.r || +((/★\s*([\d.]+)/.exec(it.sub || '') || [])[1]) || 0; };
+    var az = function (x, y) { return sortTitle(x.title).localeCompare(sortTitle(y.title), 'en', { numeric: true }); };
+    a.sort(az);
+    if (mode === 'za') a.reverse();
+    else if (mode === 'new' || mode === 'old') a.sort(function (x, y) { var d = yr(y) - yr(x); return (mode === 'new' ? d : -d) || az(x, y); });
+    else if (mode === 'top') a.sort(function (x, y) { return (rt(y) - rt(x)) || az(x, y); });
+    return a;
+  }
+  function lsSortMenu(L, back) {
+    var cur = lsSortOf(L);
+    showPop({ title: 'Sort ' + L.name, onBack: back, row: Math.max(0, LS_SORTS.map(function (x) { return x[0]; }).indexOf(cur)), opts: LS_SORTS.map(function (x) {
+      return { label: x[1], tick: x[0] === cur, fn: function () { settings.lsSort = settings.lsSort || {}; settings.lsSort[lsSortKey(L)] = x[0]; saveSettings(); lsRow = 0; render(); } };
+    }) });
+  }
   function lsAll() {
     var out = lists.map(function (l, i) { return { kind: 'list', i: i, name: l.name, items: listItems(l) }; });
     out.push({ kind: 'stw', name: '📌 Still to Watch (YouTube)', items: (stw || []).map(buyItem) });
+    out.forEach(function (L) { L.items = lsSorted(L.items, lsSortOf(L)); });
     if (!BUYONLY) out.push({ kind: 'rem', name: '🔔 Reminders', items: reminders.slice().sort(function (a, b) { return a.item.s - b.item.s; }).map(function (r) { return r.item; }) });
-    out.push({ kind: 'hist', name: '✓ Watched', items: history.map(function (h) { return h.item; }) });
+    out.push({ kind: 'hist', name: '✓ Watched', items: lsSorted(history.map(function (h) { return h.item; }), (settings.lsSort || {}).hist || '') });
     out.push({ kind: 'new', name: '+ New list', items: [] });
     return out;
   }
@@ -3196,7 +3220,13 @@ var app = (function () {
     if (lsSide === 'left') {
       if (k === 'up') { if (lsCat === 0) { zone = 'tabs'; render(); return; } lsCat--; lsRow = 0; }
       else if (k === 'down') { lsCat = Math.min(all.length - 1, lsCat + 1); lsRow = 0; }
-      else if (k === 'ok' && L.kind === 'list') { listMenu(L.i); return; }   // OK on a list: open, rename or delete it
+      else if (k === 'ok' && L.kind === 'list') { listMenu(L.i); return; }   // OK on a list: open, sort, rename or delete it
+      else if (k === 'ok' && (L.kind === 'stw' || L.kind === 'hist')) {
+        showPop({ title: L.name, opts: [{ label: '▶ Open the list (' + L.items.length + ')', fn: function () { if (L.items.length) { lsSide = 'right'; lsRow = 0; } } },
+          { label: '↕ Sort: ' + (LS_SORTS.filter(function (x) { return x[0] === lsSortOf(L); })[0] || LS_SORTS[0])[1], fn: function () { setTimeout(function () { lsSortMenu(L); }, 0); } }]
+          .concat(L.kind === 'hist' ? [{ label: 'Clear the watched list', fn: function () { history = []; watched = {}; saveWatched(); } }] : [], [{ label: 'Cancel' }]) });
+        return;
+      }
       else if (k === 'ok' || k === 'right') {
         if (L.kind === 'new') { if (k === 'ok') newList(null); return; }
         if (L.items.length) lsSide = 'right';
@@ -3580,7 +3610,9 @@ var app = (function () {
   }
   function listMenu(i) {
     var l = lists[i];
-    showPop({ title: l.name, opts: [].concat(l.items.length ? [{ label: '▶ Open the list (' + l.items.length + ')', fn: function () { lsSide = 'right'; lsRow = 0; } }] : [], [
+    var Ls = { kind: 'list', name: l.name };
+    showPop({ title: l.name, opts: [].concat(l.items.length ? [{ label: '▶ Open the list (' + l.items.length + ')', fn: function () { lsSide = 'right'; lsRow = 0; } },
+      { label: '↕ Sort: ' + (LS_SORTS.filter(function (x) { return x[0] === lsSortOf(Ls); })[0] || LS_SORTS[0])[1], fn: function () { setTimeout(function () { lsSortMenu(Ls, function () { listMenu(i); }); }, 0); } }] : [], [
       { label: 'Rename list', fn: function () {
         showPop({ title: 'New name for "' + l.name + '"', input: true, inputFocus: true, opts: [{ label: 'Save', fn: function () { l.name = $('popIn').value.trim() || l.name; saveLists(); } }, { label: 'Cancel' }] });
         $('popIn').value = l.name; setTimeout(function () { $('popIn').focus(); }, 30);
