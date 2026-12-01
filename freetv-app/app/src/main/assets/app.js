@@ -180,10 +180,116 @@ var app = (function () {
   var LAYOUTS = [['', 'Original'], ['compact', 'More per row (smaller pictures)'], ['large', 'Bigger pictures (fewer per row)'], ['square', 'Square corners'], ['flat', 'Flat (no glow)']];
   function themeName() { return (THEMES.filter(function (x) { return x[0] === (settings.theme || ''); })[0] || THEMES[0])[1]; }
   function layoutName() { return (LAYOUTS.filter(function (x) { return x[0] === (settings.layout || ''); })[0] || LAYOUTS[0])[1]; }
+  function isXmas() { var d = new Date(), m = d.getMonth(), dd = d.getDate(); return settings.xmas === 'on' || (settings.xmas !== 'off' && (m === 11 || (m === 0 && dd <= 5))); }
   function applyLooks() {
     var h = document.documentElement;
-    if (settings.theme) h.setAttribute('data-theme', settings.theme); else h.removeAttribute('data-theme');
-    if (settings.layout) h.setAttribute('data-layout', settings.layout); else h.removeAttribute('data-layout');
+    [['data-theme', 'theme'], ['data-layout', 'layout'], ['data-guide', 'guideStyle'], ['data-shop', 'shopStyle'], ['data-od', 'odStyle']].forEach(function (a) {
+      if (settings[a[1]]) h.setAttribute(a[0], settings[a[1]]); else h.removeAttribute(a[0]);
+    });
+    h.classList.toggle('xmas', isXmas());
+    h.classList.toggle('kids', !!settings.kids);
+    if (typeof snowStart === 'function') snowStart();
+    try { if (window.Native && Native.setLook) Native.setLook('oldtv', settings.oldTv ? '1' : ''); } catch (e) {}
+  }
+  // ---------------------------------------------------------------- Styles menu
+  var STYLE_OPTS = {
+    guideStyle: ['TV Guide style', [['', 'Original'], ['ceefax', 'Ceefax (teletext)'], ['sat', 'Satellite box (early 2000s)']]],
+    shopStyle: ['My Purchases style', [['', 'Posters'], ['vhs', 'Video shop (VHS boxes on shelves)']]],
+    odStyle: ['On Demand style', [['', 'Original'], ['cinema', 'Cinema (marquee lights and curtains)']]],
+    xmas: ['Christmas', [['', 'Automatic – 1 December to 5 January'], ['on', 'Always on'], ['off', 'Off']]],
+    saver: ['Screensaver', [['', 'Off'], ['10p', 'Your films\' posters after 10 minutes'], ['5p', 'Posters after 5 minutes'], ['10d', 'Bouncing logo after 10 minutes']]],
+    oldTv: ['Changing channel', [['', 'Normal'], ['1', 'Like an old TV (static and a big channel number)']]]
+  };
+  function styleName(k) { var o = STYLE_OPTS[k]; return ((o[1].filter(function (x) { return x[0] === (settings[k] || ''); })[0]) || o[1][0])[1]; }
+  function stylesMenu(row) {
+    var keys = Object.keys(STYLE_OPTS);
+    showPop({ title: 'Styles', row: row || 0, opts: keys.map(function (k, i) {
+      return { label: STYLE_OPTS[k][0] + ': ' + styleName(k), fn: function () { setTimeout(function () { styleMenu(k, i); }, 0); } };
+    }).concat([{ label: '🧸 Kids mode – only children\'s channels and films', fn: function () { setTimeout(kidsOn, 0); } }, { label: 'Done' }]) });
+  }
+  function styleMenu(k, back) {
+    var o = STYLE_OPTS[k], cur = settings[k] || '';
+    showPop({ title: o[0], row: Math.max(0, o[1].map(function (x) { return x[0]; }).indexOf(cur)), opts: o[1].map(function (x) {
+      return { label: x[1], tick: x[0] === cur, fn: function () { settings[k] = x[0]; saveSettings(); applyLooks(); gridVer++; render(); setTimeout(function () { stylesMenu(back); }, 0); } };
+    }) });
+  }
+  // ---------------------------------------------------------------- Christmas snow
+  var snowRun = 0;
+  function snowStart() {
+    var cv = document.getElementById('snow'); if (!cv) return;
+    if (!document.documentElement.classList.contains('xmas')) { snowRun++; return; }
+    if (cv._on) return; cv._on = 1;
+    var my = ++snowRun, ctx = cv.getContext('2d'), flakes = [], W, H;
+    function size() { W = cv.width = Math.round(innerWidth / 2); H = cv.height = Math.round(innerHeight / 2); cv.style.width = '100%'; cv.style.height = '100%'; }
+    size(); addEventListener('resize', size);
+    for (var i = 0; i < 70; i++) flakes.push({ x: Math.random() * W, y: Math.random() * H, r: .6 + Math.random() * 1.8, v: .25 + Math.random() * .6, d: Math.random() * 6 });
+    (function frame(t) {
+      if (my !== snowRun) { ctx.clearRect(0, 0, W, H); cv._on = 0; return; }
+      ctx.clearRect(0, 0, W, H); ctx.fillStyle = 'rgba(255,255,255,.85)';
+      flakes.forEach(function (f) { f.y += f.v; f.x += Math.sin((t / 1600) + f.d) * .3; if (f.y > H + 3) { f.y = -3; f.x = Math.random() * W; } ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.3); ctx.fill(); });
+      setTimeout(function () { requestAnimationFrame(frame); }, 40);   // gentle on the Chromecast: about 25 frames a second
+    })(0);
+  }
+  // ---------------------------------------------------------------- curtains (Cinema style) before a film opens
+  function curtains(then) {
+    var c = document.getElementById('curtains');
+    if (!c || settings.odStyle !== 'cinema' || view !== 'ondemand') { then(); return; }
+    c.style.display = 'block'; requestAnimationFrame(function () { c.classList.add('shut'); });
+    setTimeout(function () { then(); setTimeout(function () { c.classList.remove('shut'); setTimeout(function () { c.style.display = 'none'; }, 1000); }, 1500); }, 950);
+  }
+  // ---------------------------------------------------------------- screensaver
+  var idleAt = Date.now(), saverOn = false, saverTimer = 0;
+  function saverWake() { idleAt = Date.now(); if (!saverOn) return false; saverOn = false; clearInterval(saverTimer); var sv = document.getElementById('saver'); sv.className = ''; sv.innerHTML = ''; return true; }
+  function saverCheck() {
+    var m = /^(\d+)([pd])$/.exec(settings.saver || ''); if (!m || saverOn) return;
+    if (Date.now() - idleAt < +m[1] * 60000) return;
+    if (window.Native && Native.pipActive && Native.pipActive()) return;   // a channel is playing in the corner or the guide's picture box
+    saverOn = true;
+    var sv = document.getElementById('saver'); sv.className = 'on';
+    if (m[2] === 'd') {   // a bouncing logo that changes colour at each wall
+      sv.innerHTML = '<div class="dvd">FREE TV</div>';
+      var d = sv.firstChild, x = 50, y = 50, dx = 2, dy = 1.6, hue = 160;
+      d.style.background = 'hsl(' + hue + ',90%,60%)';
+      saverTimer = setInterval(function () {
+        var W = innerWidth - d.offsetWidth, H = innerHeight - d.offsetHeight; x += dx; y += dy;
+        if (x <= 0 || x >= W) { dx = -dx; hue = (hue + 67) % 360; d.style.background = 'hsl(' + hue + ',90%,60%)'; }
+        if (y <= 0 || y >= H) { dy = -dy; hue = (hue + 67) % 360; d.style.background = 'hsl(' + hue + ',90%,60%)'; }
+        d.style.transform = 'translate(' + Math.max(0, Math.min(W, x)) + 'px,' + Math.max(0, Math.min(H, y)) + 'px)';
+      }, 33);
+      return;
+    }
+    // your films' posters and backdrops, slowly drifting
+    var pics = Object.keys(buyMeta).map(function (k) { var md = buyMeta[k]; return md.p && !md.dup && !md.x ? { img: 'https://image.tmdb.org/t/p/w780' + md.p, t: (md.t || '') + (md.y ? ' (' + md.y + ')' : '') } : null; }).filter(Boolean);
+    if (!pics.length) pics = [{ img: '', t: 'Free TV' }];
+    sv.innerHTML = '<div class="sv1"></div><div class="sv1"></div><div class="svt"></div><div class="svc"></div>';
+    var a = sv.children, n = 0;
+    function next() {
+      var p = pics[Math.floor(Math.random() * pics.length)], el = a[n % 2], old = a[(n + 1) % 2];
+      el.style.backgroundImage = p.img ? 'url("' + p.img + '")' : ''; el.classList.add('on'); old.classList.remove('on');
+      a[2].textContent = p.t; a[3].textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); n++;
+    }
+    next(); saverTimer = setInterval(next, 9000);
+  }
+  setInterval(function () { try { saverCheck(); } catch (e) {} }, 20000);
+  // ---------------------------------------------------------------- Kids mode
+  var KIDS_RE = /cbeebies|cbbc|\bpop\b|tiny pop|pop max|nick|cartoon|boomerang|disney (jr|junior|channel)|\bkids?\b|baby|kidz|toon|pbs kids|ninja|spongebob|paw patrol|pok[eé]mon|sonic|lego|teletubbies|peppa|bluey|mr bean|duggee|in the night garden|fireman sam|thomas/i;
+  function kidsFilm(md) { md = md || {}; return /^(GB:(U|PG)|US:(G|PG))$/.test(md.cr || '') && (md.g || []).some(function (g) { return g === 10751 || g === 16; }) && (md.g || []).indexOf(27) < 0; }
+  function kidsOn() {
+    showPop({ title: 'Kids mode shows only children\'s channels and films. To leave it, press on the remote: ▲ ▲ ▼ ▼ ◀ ▶ ◀ ▶', opts: [
+      { label: '🧸 Start Kids mode', fn: function () { settings.kids = true; saveSettings(); kidsApply(); } }, { label: 'Cancel' }] });
+  }
+  function kidsApply() {
+    applyLooks();
+    [].forEach.call(document.querySelectorAll('.tab'), function (t) { var v = t.getAttribute('data-v'); if (!BUYONLY && !SPORTS) t.style.display = !settings.kids || /^(guide|purchases)$/.test(v) ? '' : 'none'; });
+    if (settings.kids && !/^(guide|purchases)$/.test(view)) setView('guide');
+    buildChans(); gridVer++; render();
+  }
+  var kidsKeys = [];
+  function kidsExitKey(k) {
+    if (!settings.kids) return false;
+    kidsKeys.push(k); if (kidsKeys.length > 8) kidsKeys.shift();
+    if (kidsKeys.join(',') === 'up,up,down,down,left,right,left,right') { kidsKeys = []; settings.kids = false; saveSettings(); kidsApply(); toast('Kids mode is off'); return true; }
+    return false;
   }
   function looksMenu(list, key, title) {
     var cur = settings[key] || '';
@@ -640,6 +746,7 @@ var app = (function () {
       if (j.getv) { getvList = j.getv; save('getv', getvList); }
       if (j.goat) { goatList = j.goat; save('goat', goatList); }
       if (j.ytch && Object.keys(j.ytch).length) { ytChans = j.ytch; save('ytch', ytChans); }
+      if (j.rtt && j.rtt.length) { rtTrailers = j.rtt; save('rtt', rtTrailers); }
       if (j.sling && Object.keys(j.sling).length) { slingIds = j.sling; save('slingIds', slingIds); }
     }).catch(function () {});
   }
@@ -1076,7 +1183,7 @@ var app = (function () {
     var title = x.title || x.name, year = (x.release_date || x.first_air_date || '').slice(0, 4);
     var gen = (x.genre_ids || []).slice(0, 2).map(function (g) { return tmdbGenres[g]; }).filter(Boolean).join(', ');
     return { src: 'tmdb', svc: cat && cat.svcKey || '', title: title, tmdb: kind + '/' + x.id, kind: kind,
-      sub: [year, gen].filter(Boolean).join(' · '), desc: x.overview || '',   // the IMDb rating is added when it's looked up
+      sub: [year, gen].filter(Boolean).join(' · '), desc: x.overview || '', g: x.genre_ids || [],   // the IMDb rating is added when it's looked up
       date: x.release_date || x.first_air_date || '', pop: x.popularity || 0, vote: x.vote_count > 20 ? x.vote_average || 0 : 0,
       img: x.backdrop_path ? 'https://image.tmdb.org/t/p/w300' + x.backdrop_path : x.poster_path ? 'https://image.tmdb.org/t/p/w185' + x.poster_path : '',
       big: x.backdrop_path ? 'https://image.tmdb.org/t/p/w780' + x.backdrop_path : '',
@@ -1316,10 +1423,39 @@ var app = (function () {
     if (!film || !window.Native || !Native.openYouTube) { openItem(it); return; }
     if (it.src === 'tmdb' && it.tmdb && tmdbKey) lookUp(it).catch(function () {});
     showPop({ title: it.title, opts: [
-      { label: it.src === 'yt' ? '▶ Watch' : '▶ Watch / open', fn: function () { setTimeout(function () { openItem(it); render(); }, 0); } },
+      { label: it.src === 'yt' ? '▶ Watch' : '▶ Watch / open', fn: function () { setTimeout(function () { curtains(function () { openItem(it); render(); }); }, 0); } },
+      (it.kind === 'movie' || it.src === 'yt') && rtTrailers.length ? { label: '🍿 Watch with 3 new trailers first', fn: function () { setTimeout(function () { withTrailers(it); }, 0); } } : null,
       { label: '🎬 Watch the trailer (YouTube)', fn: function () { playTrailer(it); } },
       { label: '➕ Add to My Lists', fn: function () { setTimeout(function () { addMenu(it); }, 0); } },
-      { label: 'Cancel' }] });
+      { label: 'Cancel' }].filter(Boolean) });
+  }
+  // ---------------------------------------------------------------- trailers before a film: three new ones from Rotten Tomatoes Trailers that suit it
+  var rtTrailers = load('rtt') || [], afterTrailers = null;
+  function pickTrailers(it) {
+    var md = it.src === 'yt' ? (buyMeta[it.yt] || {}) : {}, g = it.g && it.g.length ? it.g : (md.g || []);
+    var mine = String(it.tmdb || '').split('/')[1] || md.tm || 0;
+    var kids = g.indexOf(16) >= 0 || g.indexOf(10751) >= 0 || /^GB:(U|PG)$/.test(md.cr || '');
+    var soon = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10);
+    var list = rtTrailers.filter(function (t) {
+      if (String(t[5]) === String(mine)) return false;
+      if ((t[3] || '0') < soon) return false;   // only new and coming soon
+      var tg = t[2] || [], tk = tg.indexOf(16) >= 0 || tg.indexOf(10751) >= 0 || /^(U|PG)$/.test(t[4] || '');
+      if (kids) return tk && tg.indexOf(27) < 0 && !/^(15|18)$/.test(t[4] || '');
+      return true;
+    }).map(function (t) {
+      var same = (t[2] || []).filter(function (x) { return g.indexOf(x) >= 0; }).length;
+      return { t: t, score: same * 2 + Math.random() * 1.6 };
+    }).sort(function (a, b) { return b.score - a.score; });
+    var out = [], names = {};
+    list.forEach(function (x) { if (out.length < 3 && !names[x.t[1]]) { names[x.t[1]] = 1; out.push(x.t); } });   // one trailer per film
+    return out;
+  }
+  function withTrailers(it) {
+    var tr = pickTrailers(it);
+    if (!tr.length) { toast('No new trailers to show – starting the film'); openItem(it); return; }
+    afterTrailers = function () { openItem(it); };
+    toast('Coming soon: ' + tr.map(function (t) { return t[1]; }).join(', ') + ' · Back skips to the film');
+    Native.openWeb('https://www.youtube.com/embed/' + tr[0][0] + '?autoplay=1&rel=0&iv_load_policy=3&ftvend=1' + (tr.length > 1 ? '&playlist=' + tr.slice(1).map(function (t) { return t[0]; }).join(',') : ''), 'Trailers');
   }
   function playTrailer(it) {
     if (!tmdbKey) { toast('Trailers need the film details service'); return; }
@@ -1671,7 +1807,7 @@ var app = (function () {
     if (Date.now() - (buySources.metaAt || 0) > 3600000) { buySources.metaAt = Date.now(); buyMetaLoad(); }
     if (buy && Date.now() - buyAt > 12 * 3600000 && !buyBusy) buyFetch(false);
     // one copy of each film: the details job marks extra copies (lower picture quality) and short clips to hide
-    var all = (buy || []).filter(function (x) { var md = buyMeta[x.id] || {}; return !md.dup && !md.x; }).map(buyItem), cats = [];
+    var all = (buy || []).filter(function (x) { var md = buyMeta[x.id] || {}; return !md.dup && !md.x && (!settings.kids || kidsFilm(md)); }).map(buyItem), cats = [];
     all.sort(function (a, b) { var A = letterOf(a.title), B = letterOf(b.title); if (A !== B) return A === '#' ? -1 : B === '#' ? 1 : (A < B ? -1 : 1); return sortTitle(a.title).localeCompare(sortTitle(b.title), 'en', { numeric: true }); });
     if (!buy) cats.push({ src: 'msg', name: buyErr || 'Loading your films from YouTube…', items: [] });
     else {
@@ -2100,7 +2236,8 @@ var app = (function () {
     }).concat([{ label: 'Close' }]) });
   }
   var buildChans0 = buildChans;
-  buildChans = function () { buildChans0.apply(this, arguments); setTimeout(applyRemRules, 0); };
+  var buildChansK = function () { if (!settings.kids) return; chans = chans.filter(function (c) { return KIDS_RE.test(c.name || '') || /^mc/.test(c.id || '') && /kids|family/i.test(c.name || ''); }); };
+  buildChans = function () { buildChans0.apply(this, arguments); buildChansK(); setTimeout(applyRemRules, 0); };
   /** Set reminders for every upcoming programme a rule matches (runs whenever the guide is built). */
   function applyRemRules() {
     if (!remRules.length || !chans || !chans.length) return 0;
@@ -2227,6 +2364,10 @@ var app = (function () {
     document.body.classList.toggle('zone-tabs', zone === 'tabs');
     VIEWS.forEach(function (v) { if (v !== 'popular' && v !== 'purchases') $('v-' + v).classList.toggle('show', v === view || (v === 'ondemand' && isOD())); });
     document.body.classList.toggle('purchases', view === 'purchases');
+    document.body.classList.toggle('vw-other', view !== 'guide');
+    if (settings.guideStyle === 'ceefax') { var cf = document.getElementById('cfx'); if (cf) { var dn = new Date(); cf.textContent = 'P100  FREE TV 100  ' + dn.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' }).replace(',', '') + '  ' + dn.toLocaleTimeString('en-GB'); } }
+    if (settings.shopStyle === 'vhs' && view === 'purchases' && render._cat !== odCat) { var og = document.getElementById('odGrid'); if (og && render._cat != null) { og.classList.remove('glitch'); void og.offsetWidth; og.classList.add('glitch'); } }
+    render._cat = view === 'purchases' ? odCat : null;
     var d = new Date();
     $('clock').textContent = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate() + '  ·  ' + clock(nowSec());
     if (view === 'guide') renderGuide();
@@ -2497,12 +2638,14 @@ var app = (function () {
     if (it.src === 'yt') {
       var hasP = !!it.tposter || buyNoPoster[it.yt] === 2;   // the film database's English poster first, YouTube's if there isn't one
       return '<div class="card poster' + (hasP ? '' : ' still') + (sel ? ' sel' : '') + (w ? ' done' : '') + '" data-i="' + i + '" data-yt="' + it.yt + '"><div class="im" style="background-image:url(&quot;' + esc(hasP ? it.img : it.still) + '&quot;)">' +
-        (hasP ? '' : '<div class="stt">' + esc(it.title) + '</div>') + '<div class="tags">' + tags + '</div></div>' + (sel ? '<div class="tx"><div class="t">' + esc(it.title) + '</div></div>' : '') + '</div>';
+        (hasP ? '' : '<div class="stt">' + esc(it.title) + '</div>') + '<div class="tags">' + tags + '</div></div>' + (sel ? '<div class="tx"><div class="t">' + esc(it.title) + '</div></div>' : '') +
+        (settings.shopStyle === 'vhs' ? '<div class="spine" style="--h:' + spineHue(it.yt) + '">' + esc(it.title) + '</div>' : '') + '</div>';
     }
     return '<div class="card' + (sel ? ' sel' : '') + (w ? ' done' : '') + '" data-i="' + i + '"><div class="im"' + (it.img ? ' style="background-image:url(&quot;' + esc(it.img) + '&quot;)"' : '') + '>' +
       (it.img ? '' : '<div class="ph">' + esc(it.title) + '</div>') + '<div class="tags">' + tags + '</div></div>' +
       '<div class="tx"><div class="t">' + esc(it.title) + '</div><div class="s">' + esc(sub) + '</div></div></div>';
   }
+  function spineHue(id) { var h = 0; String(id).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) % 360; }); return h; }
   function scrollInto(box, el) {
     if (!el || !box) return;
     if (el.offsetTop + el.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = el.offsetTop + el.offsetHeight - box.clientHeight + 16;
@@ -2917,6 +3060,7 @@ var app = (function () {
     if (window.Native && Native.updateSelf) t.unshift({ kind: 'upd', k: 'update', name: '⟳ Update Free TV', desc: 'You have version ' + (Native.version ? Native.version() : '?') + '. OK to get the newest' });
     t.push({ kind: 'set', k: 'theme', name: '🎨 Colours', desc: themeName() + ' – OK to change' });
     t.push({ kind: 'set', k: 'layout', name: '▦ Layout', desc: layoutName() + ' – OK to change' });
+    t.push({ kind: 'set', k: 'styles', name: '✨ Styles', desc: 'Ceefax or satellite-box guide, video shop, cinema, Christmas, screensaver, kids mode' });
     t.push({ kind: 'set', k: 'bbc1', name: 'BBC One region', desc: settings.bbc1.replace('BBC One ', '') + ' – OK to change' });
     t.push({ kind: 'set', k: 'plus1', name: '+1 channels', desc: (settings.plus1 ? 'Shown' : 'Hidden') + ' – OK to change' });
     t.push({ kind: 'set', k: 'other', name: 'Channels with no app', desc: (settings.other ? 'Shown' : 'Hidden') + ' – Freeview channels you can only watch with an aerial' });
@@ -3031,6 +3175,7 @@ var app = (function () {
       if (x.k === 'gmovies') { googleMovies(false); return; }
       if (x.k === 'theme') { themeMenu(); return; }
       if (x.k === 'layout') { layoutMenu(); return; }
+      if (x.k === 'styles') { stylesMenu(); return; }
       if (x.k === 'webNoAds') { Native.setPlayerPref('webNoAds', !Native.playerPref('webNoAds', false)); render(); return; }
       if (x.k === 'itvWeb') { settings.itvWeb = !itvWeb(); saveSettings(); render(); return; }
       if (x.k === 'disneyWeb') { settings.disneyWeb2 = !disneyWeb(); saveSettings(); render(); return; }
@@ -3368,7 +3513,8 @@ var app = (function () {
     if (!/^(up|down|left|right|pageup|pagedown)$/.test(k)) gridVer++;
     var ae = document.activeElement;
     if (k === 'ok' && ae && ae.tagName === 'INPUT') { ae.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); return true; }
-    if (k === 'resume') { refreshInstalled(); if (!SPORTS && !BUYONLY) { syncApply(); if (window.Native && Native.syncNow) Native.syncNow(); } var oraw = window.Native && Native.virginOwned ? Native.virginOwned() : ''; if (oraw !== ownedRaw) { buildChans(); buildFilmsOnTV(); } if (Date.now() - guideAt > 3 * 3600 * 1000) loadGuide(); render(); return true; }
+    if (k === 'resume') { if (afterTrailers) { var at = afterTrailers; afterTrailers = null; setTimeout(at, 400); }   // the trailers are over (or skipped): now the film
+      refreshInstalled(); if (!SPORTS && !BUYONLY) { syncApply(); if (window.Native && Native.syncNow) Native.syncNow(); } var oraw = window.Native && Native.virginOwned ? Native.virginOwned() : ''; if (oraw !== ownedRaw) { buildChans(); buildFilmsOnTV(); } if (Date.now() - guideAt > 3 * 3600 * 1000) loadGuide(); render(); return true; }
     if (pop) { popKey(k); return true; }
     if (zone === 'tabs') {
       var VV = BUYONLY ? ['purchases', 'lists'] : SPORTS ? ['guide', 'apps'] : VIEWS, i = VV.indexOf(view);   // Sky Sports TV has just the guide and Apps
@@ -3561,6 +3707,7 @@ var app = (function () {
     view = 'purchases'; zone = 'main';
     var lb2 = document.querySelector('#logo b'); if (lb2) lb2.textContent = 'MY PURCHASES';
   }
+  if (settings.kids) setTimeout(kidsApply, 0);
   refreshInstalled();
   tidyReminders();
   buildOD();
@@ -3571,5 +3718,11 @@ var app = (function () {
   setInterval(function () { if (!pop) render(); }, 30000);
   setInterval(function () { if (!BUYONLY && Date.now() - guideAt > 2 * 3600 * 1000) loadGuide(); }, 10 * 60 * 1000);
 
+  var key0 = key;
+  key = function (k) {
+    if (k === 'resume' || k === 'tick') saverWake(); else if (saverWake()) return true;   // a press only wakes the screensaver
+    if (/^(up|down|left|right)$/.test(k) && kidsExitKey(k)) return true;
+    return key0.apply(this, arguments);
+  };
   return { syncApply: syncApply, showPairCode: showPairCode, zap: zap, zapRemind: zapRemind, primeOpened: primeOpened, key: key, back: back, _cb: _cb, updateMsg: updateMsg, miniStarted: miniStarted, pipStarted: pipStarted, miniStopped: miniStopped, reminderDue: reminderDue, openReminder: openReminder, _dbg: { chans: function () { return chans; }, lists: function () { return lists; }, od: function () { return od; } } };
 })();

@@ -23,6 +23,113 @@
     --acc-rgb: 125,220,90; --bg-rgb: 5,13,8; --glow1: #12321c; --glow2: #26300a; --blk: #0e1e14; --blkb: #234a30; --blkn: #132a1b; --blknb: #2f6640; --card: #11241a; --pop1: #142c1d; --pop2: #08120b; --popb: #2f6640; }
   html[data-theme=slate] { --bg: #101214; --panel: #181b1f; --panel2: #20242a; --line: #2e333b; --dim: #a3a9b3; --faint: #6c737e; --accent: #e8eaed; --accent2: #b5bac2; --accent3: #8ab4f8;
     --acc-rgb: 232,234,237; --bg-rgb: 16,18,20; --glow1: #1f242b; --glow2: #1a1f24; --blk: #1a1d21; --blkb: #333941; --blkn: #23282e; --blknb: #48505b; --card: #1e2227; --pop1: #23272d; --pop2: #131518; --popb: #48505b; }
+
+  /* ============ STYLES (Apps → Styles) ============ */
+  /* Video shop: My Purchases as VHS spines on shelves; the highlighted one slides out to show its cover */
+  html[data-shop=vhs] body.purchases #odGrid { grid-template-columns: repeat(16, 1fr) !important; grid-auto-rows: 27vh; gap: 2.6vh .35vw; padding-top: 3vh;
+    background: repeating-linear-gradient(to bottom, transparent 0, transparent 29.2vh, #6b4423 29.2vh, #4a2d14 30.6vh, rgba(0,0,0,.55) 30.6vh, transparent 31.6vh);
+    background-attachment: local; }
+  html[data-shop=vhs] body.purchases #odGrid .card { overflow: visible; border: 0; border-radius: 2px; background: #101010; transform: none; box-shadow: inset 0 0 0 1px #000; }
+  html[data-shop=vhs] body.purchases #odGrid .card .im { display: none; }
+  html[data-shop=vhs] body.purchases #odGrid .card .tx { display: none; }
+  html[data-shop=vhs] body.purchases #odGrid .card .spine { display: flex; }
+  .spine { display: none; height: 100%; align-items: center; justify-content: center; writing-mode: vertical-rl; transform: rotate(180deg); overflow: hidden;
+    font: 800 1.45vh 'Arial Narrow', Arial, sans-serif; letter-spacing: .05em; text-transform: uppercase; color: #fff; padding: .6vh 0;
+    background: linear-gradient(90deg, #000 0, #222 12%, #111 88%, #000 100%); border-top: .9vh solid hsl(var(--h), 70%, 45%); border-bottom: .9vh solid hsl(var(--h), 70%, 45%); white-space: nowrap; text-overflow: ellipsis; }
+  html[data-shop=vhs] body.purchases #odGrid .card.sel { z-index: 6; }
+  html[data-shop=vhs] body.purchases #odGrid .card.sel .spine { background: linear-gradient(90deg, #000, hsl(var(--h), 60%, 30%), #000); }
+  html[data-shop=vhs] body.purchases #odGrid .card.sel .im { display: block; position: absolute; width: 15vh; height: 21.6vh; left: 110%; top: 2vh; aspect-ratio: auto;
+    border: .35vh solid #ddd; border-radius: .4vh; box-shadow: 0 2vh 5vh rgba(0,0,0,.8); animation: vhsOut .22s ease-out; }
+  html[data-shop=vhs] body.purchases #odGrid .card.sel:nth-child(16n+14) .im, html[data-shop=vhs] body.purchases #odGrid .card.sel:nth-child(16n+15) .im,
+  html[data-shop=vhs] body.purchases #odGrid .card.sel:nth-child(16n) .im { left: auto; right: 110%; }
+  @keyframes vhsOut { from { transform: translateX(-60%) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+  html[data-shop=vhs] body.purchases::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 40;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,.16) 0, rgba(0,0,0,.16) 1px, transparent 1px, transparent 3px); }
+  html[data-shop=vhs] body.purchases #hero .ht { font-family: 'Courier New', monospace; color: #8dff8d; text-shadow: 0 0 .8vh rgba(120,255,120,.6); letter-spacing: .05em; }
+  html[data-shop=vhs] body.purchases #hero .ht::before { content: '▶ PLAY  '; color: #8dff8d; }
+  html[data-shop=vhs] body.purchases #hero { filter: saturate(1.25) contrast(1.05); }
+  html[data-shop=vhs] body.purchases #odGrid.glitch { animation: vhsGlitch .38s steps(2); }
+  @keyframes vhsGlitch { 0% { transform: skewX(6deg) translateX(-1vw); filter: hue-rotate(90deg) saturate(3); } 40% { transform: skewX(-4deg) translateX(1vw); filter: hue-rotate(-60deg); clip-path: inset(10% 0 30% 0); }
+    70% { transform: translateY(.6vh); filter: contrast(2); clip-path: inset(40% 0 5% 0); } 100% { transform: none; filter: none; clip-path: none; } }
+  html[data-shop=vhs] body.purchases #odCats .cat.sel { font-family: 'Courier New', monospace; }
+
+  /* Ceefax: the TV guide in teletext colours */
+  html[data-guide=ceefax] #v-guide, html[data-guide=ceefax] #v-guide * { font-family: 'Courier New', 'Lucida Console', monospace !important; letter-spacing: 0; }
+  html[data-guide=ceefax] body { background: #000 !important; }
+  html[data-guide=ceefax] #v-guide { background: #000; }
+  html[data-guide=ceefax] #gInfo { background: #0000c8; border-radius: 0; }
+  html[data-guide=ceefax] #gImg { display: none; }
+  html[data-guide=ceefax] #gChan { color: #00ffff !important; } html[data-guide=ceefax] #gTitle { color: #ffff00 !important; } html[data-guide=ceefax] #gWhen { color: #00ff00 !important; } html[data-guide=ceefax] #gDesc { color: #fff !important; }
+  html[data-guide=ceefax] .blk { background: #000 !important; border: 0 !important; border-left: .3vw solid #0000c8 !important; border-radius: 0 !important; color: #fff; }
+  html[data-guide=ceefax] .blk.now { color: #ffff00; } html[data-guide=ceefax] .blk .bl { color: #00ffff !important; }
+  html[data-guide=ceefax] .blk.sel { background: #ff00ff !important; color: #fff !important; box-shadow: none !important; }
+  html[data-guide=ceefax] .blk.sel .bl { color: #fff !important; }
+  html[data-guide=ceefax] .gch { background: #000 !important; color: #00ff00 !important; }
+  html[data-guide=ceefax] .grow.selrow .gch { background: #ff0000 !important; color: #fff !important; }
+  html[data-guide=ceefax] .day { border-radius: 0 !important; background: #000 !important; color: #00ffff !important; }
+  html[data-guide=ceefax] .day.on, html[data-guide=ceefax] .day.sec.on { background: #0000c8 !important; color: #fff !important; }
+  html[data-guide=ceefax] .day.sel { background: #ffff00 !important; color: #000 !important; }
+  html[data-guide=ceefax] .gsec { background: #00a000 !important; color: #fff !important; border-radius: 0 !important; }
+  #cfx, #fastext { display: none; }
+  html[data-guide=ceefax] body:not(.vw-other) #cfx { display: block; position: fixed; top: 8.4vh; right: 2vw; z-index: 6; font: 700 2vh 'Courier New', monospace; color: #fff; background: #000; padding: .2vh .6vw; }
+  html[data-guide=ceefax] body:not(.vw-other) #fastext { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; height: 3.6vh; background: #000; font: 700 2vh 'Courier New', monospace; }
+  #fastext span { flex: 1; text-align: center; line-height: 3.6vh; }
+
+  /* Satellite box: the guide in the blue boxes of an early-2000s digital box */
+  html[data-guide=sat] #v-guide, html[data-guide=sat] #v-guide * { font-family: Verdana, Tahoma, Arial, sans-serif !important; }
+  html[data-guide=sat] body { background: linear-gradient(180deg, #0a2a6b, #04123a 60%, #020a24) !important; }
+  html[data-guide=sat] #gInfo { background: linear-gradient(180deg, #2b6fd6, #123f94); border: .25vh solid #8fb8ff; border-radius: .6vh; box-shadow: 0 .6vh 2vh rgba(0,0,0,.6); }
+  html[data-guide=sat] #gTitle { color: #fff !important; text-shadow: 0 .2vh 0 #000; } html[data-guide=sat] #gChan, html[data-guide=sat] #gWhen { color: #ffd34a !important; }
+  html[data-guide=sat] .blk { background: linear-gradient(180deg, #2a5fc2, #173f8e) !important; border: 1px solid #7aa6f5 !important; border-radius: .3vh !important; color: #fff; }
+  html[data-guide=sat] .blk.now { background: linear-gradient(180deg, #3d7ae0, #1d4fae) !important; }
+  html[data-guide=sat] .blk .bl { color: #cfe0ff !important; }
+  html[data-guide=sat] .blk.sel { background: linear-gradient(180deg, #ffe27a, #f2b300) !important; color: #102040 !important; border-color: #fff !important; }
+  html[data-guide=sat] .gch { background: linear-gradient(180deg, #123a85, #0a2662) !important; color: #fff !important; border-right: .2vh solid #7aa6f5; }
+  html[data-guide=sat] .grow.selrow .gch { background: linear-gradient(180deg, #ffe27a, #f2b300) !important; color: #102040 !important; }
+  html[data-guide=sat] .day.sel { background: #f2b300 !important; color: #102040 !important; }
+
+  /* Cinema: On Demand under a marquee of lights, curtains when a film starts */
+  html[data-od=cinema] body:not(.purchases) #hero { border: .5vh solid #3a0b0b; border-radius: 1vh;
+    box-shadow: inset 0 0 0 .6vh #7a0d14, 0 0 3vh rgba(255,200,80,.25); }
+  html[data-od=cinema] body:not(.purchases) #hero::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: .8vh;
+    background: radial-gradient(circle, #ffe9a8 0 32%, #e8a400 42%, transparent 48%) 0 0 / 2.2vh 2.2vh;
+    -webkit-mask: linear-gradient(#000 0 0) top/100% 2.2vh no-repeat, linear-gradient(#000 0 0) bottom/100% 2.2vh no-repeat, linear-gradient(#000 0 0) left/2.2vh 100% no-repeat, linear-gradient(#000 0 0) right/2.2vh 100% no-repeat;
+    animation: bulbs 1.2s steps(2) infinite; }
+  @keyframes bulbs { 50% { filter: brightness(.55); } }
+  html[data-od=cinema] body:not(.purchases) #hero .hx { left: 3.4vw; top: 3.4vh; }
+  html[data-od=cinema] body:not(.purchases) #hero .ht { font-family: Impact, 'Arial Black', sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #ffe9a8; text-shadow: 0 0 1.2vh rgba(255,190,60,.7); }
+  html[data-od=cinema] body:not(.purchases) #hero .hs::before { content: 'NOW SHOWING · '; color: #ff5a5a; font-weight: 900; }
+  html[data-od=cinema] body:not(.purchases) #odGrid .card { border-color: #2a0c0c; background: #120607; }
+  html[data-od=cinema] body:not(.purchases) #odGrid .card.sel { border-color: #ffd34a; box-shadow: 0 0 2.4vh rgba(255,200,80,.55); }
+  html[data-od=cinema] body:not(.purchases) { background: radial-gradient(ellipse at 50% -20%, #3a0a10, #0c0405 60%) !important; }
+  #curtains { position: fixed; inset: 0; z-index: 60; pointer-events: none; display: none; }
+  #curtains i { position: absolute; top: 0; bottom: 0; width: 51%; background: repeating-linear-gradient(90deg, #6e0a14 0 2.5vw, #9b1422 3.2vw, #6e0a14 4vw); box-shadow: inset 0 -4vh 6vh rgba(0,0,0,.6); transition: transform .9s ease-in-out; }
+  #curtains i:first-child { left: 0; transform: translateX(-100%); } #curtains i:last-child { right: 0; transform: translateX(100%); }
+  #curtains.shut i { transform: none !important; }
+
+  /* Christmas: snow and a festive logo */
+  #snow { position: fixed; inset: 0; pointer-events: none; z-index: 35; display: none; }
+  html.xmas #snow { display: block; }
+  html.xmas #logo b::after { content: ' 🎄'; -webkit-text-fill-color: initial; }
+
+  /* Screensaver */
+  #saver { position: fixed; inset: 0; z-index: 90; background: #000; display: none; overflow: hidden; }
+  #saver.on { display: block; }
+  #saver .sv1 { position: absolute; inset: -6%; background: center/cover no-repeat; opacity: 0; transition: opacity 2s; animation: kb 14s linear infinite alternate; }
+  #saver .sv1.on { opacity: .9; }
+  @keyframes kb { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.12) translate(-2%, -1%); } }
+  #saver .svt { position: absolute; left: 4vw; bottom: 6vh; font: 900 4vh Arial, sans-serif; color: #fff; text-shadow: 0 .4vh 2vh #000; max-width: 60vw; }
+  #saver .svc { position: absolute; right: 4vw; bottom: 6vh; font: 700 6vh Arial, sans-serif; color: rgba(255,255,255,.85); text-shadow: 0 .4vh 2vh #000; }
+  #saver .dvd { position: absolute; left: 0; top: 0; font: 900 6vh Arial, sans-serif; padding: 1vh 2vw; border-radius: 1vh; color: #000; }
+
+  /* Kids mode: big friendly tiles, only children's things */
+  html.kids body { background: radial-gradient(circle at 20% 10%, #3b8cff, #1d3fb8 50%, #12236e) !important; }
+  html.kids #logo b::before { content: '🧸 '; -webkit-text-fill-color: initial; }
+  html.kids .tab { font-size: 2.6vh; }
+  html.kids .card { border-radius: 2.4vh !important; border-width: .5vh; }
+  html.kids .card.sel { border-color: #ffd400 !important; transform: scale(1.08) rotate(-1deg); }
+  html.kids body.purchases #odGrid { grid-template-columns: repeat(5, 1fr) !important; }
+  html.kids .blk { border-radius: 1.6vh !important; }
   /* layouts (Apps → Layout) */
   html[data-layout=compact] .grid { grid-template-columns: repeat(5, 1fr); } html[data-layout=compact] body.purchases #odGrid { grid-template-columns: repeat(8, 1fr); }
   html[data-layout=compact] #v-search .grid { grid-template-columns: repeat(6, 1fr); }
@@ -229,6 +336,7 @@
 </style>
 </head>
 <body>
+  <canvas id="snow"></canvas><div id="curtains"><i></i><i></i></div><div id="saver"></div><div id="cfx"></div><div id="fastext"><span style="background:#e00;color:#fff">NOW</span><span style="background:#0c0;color:#000">TONIGHT</span><span style="background:#ee0;color:#000">FILMS</span><span style="background:#0ff;color:#000">SPORT</span></div>
   <div id="top">
     <div id="logo"><span class="mk"></span><b>FREE TV</b></div>
     <div class="tab" data-v="guide">TV Guide</div>

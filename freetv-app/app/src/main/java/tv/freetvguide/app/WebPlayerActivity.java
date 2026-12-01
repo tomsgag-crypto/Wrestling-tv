@@ -1208,6 +1208,10 @@ public class WebPlayerActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
         web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest req) {
+                if (String.valueOf(req.getUrl()).startsWith("ftvdone:")) { finish(); return true; }   // the trailers have finished
+                return super.shouldOverrideUrlLoading(v, req);
+            }
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v, android.webkit.WebResourceRequest req) {
                 String h = req.getUrl().getHost();
                 // Sky: Free TV downloads the video pieces itself and retries any that stall, so Sky's player never waits on a hung download
@@ -1301,6 +1305,11 @@ public class WebPlayerActivity extends Activity {
         }
         if (find != null) { cover.setVisibility(View.VISIBLE); ui.postDelayed(step, 1500); }
         pick = getIntent().getStringExtra("pick");
+        // a guide channel (it's in the guide's channel list): show it arriving like an old TV, if that style is on
+        if (OldTv.on(this)) { final String nm0 = getIntent().getStringExtra("title"); try {
+            org.json.JSONArray za = new org.json.JSONArray(MainActivity.zapList == null ? "[]" : MainActivity.zapList);
+            for (int i = 0; i < za.length(); i++) if (nm0 != null && nm0.equals(za.optJSONObject(i).optString("name"))) { final int num = i + 1; ui.postDelayed(() -> OldTv.show(this, nm0, num), 300); break; }
+        } catch (Exception ignored) { } }
         if (pick != null && pick.length() > 0) { fiveBusy = fiveSite(start); ui.postDelayed(pickStep, fiveBusy ? 2000 : 4000); } else pick = null;
         vod = getIntent().getStringExtra("vod");
         if (vod != null) { cover.setText("Searching Virgin TV Go for \"" + vod + "\"…"); cover.setVisibility(View.VISIBLE); ui.postDelayed(vodStep, 4000); }
@@ -1329,7 +1338,9 @@ public class WebPlayerActivity extends Activity {
                 + "f.src=f.getAttribute('data-src');function off(){if(SUBS)return;try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:'unloadModule',args:['captions']}),'*');"
                 + "f.contentWindow.postMessage(JSON.stringify({event:'command',func:'unloadModule',args:['cc']}),'*');}catch(e){}}"
                 + "f.addEventListener('load',function(){f.contentWindow.postMessage(JSON.stringify({event:'listening',id:1}),'*');});setInterval(off,3000);"
-                + "addEventListener('message',function(m){try{var d=JSON.parse(m.data);if(d.event==='onStateChange'||(d.info&&d.info.playerState===1))off();}catch(e){}});</script></body></html>";
+                + "addEventListener('message',function(m){try{var d=JSON.parse(m.data);if(d.event==='onStateChange'||(d.info&&d.info.playerState===1))off();"
+                + (start.contains("ftvend=1") ? "var i=d.info||{};if(i.playerState===0&&(!i.playlist||i.playlistIndex>=i.playlist.length-1))location.href='ftvdone:end';" : "")
+                + "}catch(e){}});</script></body></html>";
             web.loadDataWithBaseURL(base, html, "text/html", "utf-8", null);
             ui.postDelayed(reveal, 2500);
         } else web.loadUrl(start);

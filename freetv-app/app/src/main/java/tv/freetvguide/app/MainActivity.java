@@ -892,6 +892,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean helperOn() { return HelperService.isOn(); }
         @JavascriptInterface
+        public void setLook(String k, String v) { getSharedPreferences("player", MODE_PRIVATE).edit().putString(k, v == null ? "" : v).apply(); }
+        @JavascriptInterface
         public String diag() { return Diag.text(MainActivity.this); }
         @JavascriptInterface
         public void diagClear() { Diag.clear(MainActivity.this); }

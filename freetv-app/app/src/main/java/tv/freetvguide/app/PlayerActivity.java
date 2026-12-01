@@ -210,6 +210,7 @@ public class PlayerActivity extends Activity {
         retries = 0;
         player.stop();
         play();
+        { JSONObject c0 = chans.optJSONObject(idx); if (c0 != null) OldTv.show(this, c0.optString("name"), c0.optInt("num") > 0 ? c0.optInt("num") : idx + 1); }
         getSharedPreferences("pluto", MODE_PRIVATE).edit().putString("last", chans.optJSONObject(idx).optString("id")).apply();
     }
 
