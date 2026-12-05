@@ -213,7 +213,7 @@ var app = (function () {
     filmIntro: ['Before a film', [['', 'Nothing'], ['1', 'Film-night countdown and "switch off your phones"']]],
     wrestleIntro: ['Wrestling channels', [['', 'Straight in'], ['1', 'Entrance – pyro, lights and the channel name']]],
     movieIdent: ['Movie channels', [['', 'Straight in'], ['1', 'Free TV ident and "Coming up next" card']]],
-    matchday: ['Football on now', [['', 'Nothing'], ['1', 'Matchday banner across the TV Guide']]],
+    ticker: ['Football scores', [['', 'Scores ticker along the bottom of the TV Guide'], ['off', 'Off']]],
     dog: ['Channel logo', [['', 'None'], ['1', 'Channel name in the corner of Free TV\'s players']]],
     saver: ['Screensaver', [['', 'Off'], ['10p', 'Your films\' posters after 10 minutes'], ['5p', 'Posters after 5 minutes'], ['10d', 'Bouncing logo after 10 minutes']]],
     oldTv: ['Changing channel', [['', 'Normal'], ['1', 'Like an old TV (static and a big channel number)']]]
@@ -417,6 +417,50 @@ var app = (function () {
     b.style.display = 'flex';
     b.innerHTML = '<span class="mlive">LIVE</span><span class="mt">' + esc(m.t) + '</span><span class="mch">' + esc(m.ch) + '</span><span class="mball">⚽</span>';
   }
+  // ---------------------------------------------------------------- scores ticker: Premier League, Champions, Europa and Conference League (ESPN's public scoreboard)
+  var TK_LEAGUES = [['eng.1', 'PREMIER LEAGUE'], ['uefa.champions', 'CHAMPIONS LEAGUE'], ['uefa.europa', 'EUROPA LEAGUE'], ['uefa.europa.conf', 'CONFERENCE LEAGUE']];
+  var tkData = {}, tkAt = 0, tkHtml = '';
+  function tickerFetch() {
+    if (settings.ticker === 'off') return;
+    tkAt = Date.now();
+    TK_LEAGUES.forEach(function (L) {
+      getJSON('https://site.api.espn.com/apis/site/v2/sports/soccer/' + L[0] + '/scoreboard').then(function (j) { tkData[L[0]] = j.events || []; drawTicker(); }, function () {});
+    });
+  }
+  function tickerHtml() {
+    var now = Date.now(), out = '';
+    TK_LEAGUES.forEach(function (L) {
+      var ev = tkData[L[0]] || [], items = [];
+      var rows = ev.map(function (e) {
+        var c = e.competitions && e.competitions[0] || {}, t = c.competitors || [], h = t.filter(function (x) { return x.homeAway === 'home'; })[0], a = t.filter(function (x) { return x.homeAway === 'away'; })[0];
+        if (!h || !a) return null;
+        var st = e.status && e.status.type || {}, when = Date.parse(e.date);
+        return { st: st.state, det: st.shortDetail || '', when: when, h: h.team.shortDisplayName || h.team.displayName, a: a.team.shortDisplayName || a.team.displayName, hs: h.score, as: a.score };
+      }).filter(Boolean);
+      var live = rows.filter(function (r) { return r.st === 'in'; }), done = rows.filter(function (r) { return r.st === 'post' && now - r.when < 40 * 3600000; });
+      var next = rows.filter(function (r) { return r.st === 'pre' && r.when - now < 8 * 86400000; }).sort(function (x, y) { return x.when - y.when; }).slice(0, 8);
+      live.forEach(function (r) { items.push('<span class="m">' + esc(r.h) + '<span class="sc">' + esc(r.hs) + ' – ' + esc(r.as) + '</span>' + esc(r.a) + '<span class="lv">' + esc(r.det.replace(/^\s*/, '')) + '</span></span>'); });
+      done.forEach(function (r) { items.push('<span class="m">' + esc(r.h) + '<span class="sc">' + esc(r.hs) + ' – ' + esc(r.as) + '</span>' + esc(r.a) + '<span class="ft">FT</span></span>'); });
+      if (!live.length && !done.length) next.forEach(function (r) {
+        var d = new Date(r.when), day = new Date(now).toDateString() === d.toDateString() ? 'Today' : d.toLocaleDateString('en-GB', { weekday: 'short' });
+        items.push('<span class="m"><span class="ko">' + day + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + '</span>' + esc(r.h) + ' v ' + esc(r.a) + '</span>');
+      });
+      if (items.length) out += '<span class="lg">' + L[1] + '</span>' + items.join('');
+    });
+    return out;
+  }
+  function drawTicker() {
+    var on = settings.ticker !== 'off' && view === 'guide' && !settings.kids;
+    if (on && Date.now() - tkAt > 90000) tickerFetch();   // fresh scores every minute and a half while the guide is up
+    var html = on ? tickerHtml() : '';
+    document.body.classList.toggle('tk-on', !!html);
+    if (html === tkHtml) return;   // unchanged: leave it scrolling smoothly
+    tkHtml = html;
+    var tks = document.querySelector('#ticker .tks'); if (!tks) return;
+    tks.innerHTML = html;
+    tks.style.animationDuration = Math.max(30, Math.round(tks.textContent.length * .22)) + 's';
+  }
+  setInterval(function () { try { if (view === 'guide') drawTicker(); } catch (e) {} }, 30000);
   // ---------------------------------------------------------------- Bonfire Night fireworks
   var fwRun = 0;
   function fireworks() {
@@ -2601,7 +2645,7 @@ var app = (function () {
     document.body.classList.toggle('purchases', view === 'purchases');
     document.body.classList.toggle('vw-other', view !== 'guide');
     document.body.classList.toggle('vw-od', view === 'ondemand');
-    try { drawMatchday(); } catch (e) {}
+    try { drawTicker(); } catch (e) {}
     if (settings.guideStyle === 'ceefax') { var cf = document.getElementById('cfx'); if (cf) { var dn = new Date(); cf.textContent = 'P100  FREE TV 100  ' + dn.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' }).replace(',', '') + '  ' + dn.toLocaleTimeString('en-GB'); } }
     if (settings.shopStyle === 'vhs' && view === 'purchases' && render._cat !== odCat) { var og = document.getElementById('odGrid'); if (og && render._cat != null) { og.classList.remove('glitch'); void og.offsetWidth; og.classList.add('glitch'); } }
     render._cat = view === 'purchases' ? odCat : null;
