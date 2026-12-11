@@ -542,7 +542,10 @@ public class MainActivity extends Activity {
                             HelperService h = HelperService.running;
                             // with the remote helper on, only carry on while YouTube is the app on screen
                             if (h != null && HelperService.lastPkgAt > 0 && !HelperService.lastPkg.contains("youtube")) { followGen++; return; }
-                            Toast.makeText(MainActivity.this, "Next on the channel: " + x.optString(3), Toast.LENGTH_LONG).show();
+                            String msg = x.optString(4, "");
+                            Toast.makeText(MainActivity.this, msg.length() > 0 ? msg : "Next on the channel: " + x.optString(3), Toast.LENGTH_LONG).show();
+                            // no video: come back to Free TV (to start a film that isn't on YouTube, after its trailers)
+                            if (x.optString(0).length() == 0) { startActivity(new Intent(MainActivity.this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NEW_TASK)); return; }
                             openYouTubeAt(x.optString(0), 0);
                         }, at);
                     }

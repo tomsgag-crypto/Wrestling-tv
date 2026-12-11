@@ -1732,10 +1732,30 @@ var app = (function () {
   function withTrailers(it) {
     var tr = pickTrailers(it);
     if (!tr.length) { toast('No new trailers to show – starting the film'); openItem(it); return; }
-    afterTrailers = function () { filmNight(it, function () { openItem(it); }); };
     tr.forEach(function (t) { seenTr[t[0]] = Date.now(); }); save('seenTr', seenTr);
-    // every trailer in the playlist (the first too, so YouTube counts all three); closes after the last one ends
-    Native.openWeb('https://www.youtube.com/embed/' + tr[0][0] + '?autoplay=1&rel=0&iv_load_policy=3&cc_load_policy=0&ftvend=' + tr.length + '&playlist=' + tr.map(function (t) { return t[0]; }).join(','), 'Trailers');
+    // In the YouTube app (Premium, so no adverts), one after another without coming back to Free TV in between.
+    // Each trailer's length comes from YouTube, so the next one (then the film) opens as the last one ends.
+    // A YouTube film carries straight on in YouTube; any other film needs Free TV to open it, so Free TV comes back once for that.
+    toast('🍿 Trailers in YouTube – then ' + it.title);
+    var ids = tr.map(function (t) { return t[0]; }), key = buyKey();
+    var lens = key ? get('https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=' + ids.join(',') + '&key=' + encodeURIComponent(key)).then(function (t) {
+      var r = {}; ((typeof t === 'string' ? JSON.parse(t) : t).items || []).forEach(function (v) {
+        var m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec((v.contentDetails || {}).duration || '') || [];
+        r[v.id] = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+      }); return r; }, function () { return {}; }) : Promise.resolve({});
+    lens.then(function (len) {
+      var at = Date.now() / 1000, seq = [];
+      tr.forEach(function (t, i) {
+        seq.push([t[0], Math.round(at), 0, t[1], i ? '🍿 Trailer ' + (i + 1) + ' of ' + tr.length + ': ' + t[1] : '']);
+        at += (len[t[0]] || 150) + 3;   // a few seconds for YouTube to load each one
+      });
+      var yt = it.src === 'yt' && it.yt;
+      seq.push([yt ? it.yt : '', Math.round(at), 0, it.title, yt ? '🎬 Now showing: ' + it.title : '🎬 Starting ' + it.title + '…']);
+      // Back to Free TV part-way through the trailers: straight to the film (but not once the film is already on)
+      afterTrailers = function () { if (Date.now() / 1000 < at - 5 || !yt) openItem(it); };
+      Native.openYouTube(ids[0]);
+      if (Native.followYouTube) Native.followYouTube(JSON.stringify(seq));
+    });
   }
   function playTrailer(it) {
     if (!tmdbKey) { toast('Trailers need the film details service'); return; }
