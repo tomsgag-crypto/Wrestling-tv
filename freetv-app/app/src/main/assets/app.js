@@ -338,7 +338,9 @@ var app = (function () {
     var cell = function (x) { return '<div class="rc" style="background-image:url(&quot;' + esc(x.img || x.still || '') + '&quot;)"><span>' + esc(x.title) + '</span></div>'; };
     var won = pool[pickI];
     fxShow('<div class="reel"><div class="rtitle">🎰 SPIN THE REEL' + (c && c.name ? ' · ' + esc(c.name) : '') + '</div><div class="rwin"><div class="rstrip">' + strip.map(cell).join('') + '</div></div><div class="rlever"></div></div>', 'spin', 6000, function () {
-      showPop({ title: '🎰 ' + won.title + (won.sub ? ' · ' + won.sub : ''), opts: [
+      var syn = String(won.desc || (won.meta && won.meta.o) || '').trim();
+      if (syn.length > 420) syn = syn.slice(0, 400).replace(/\s+\S*$/, '') + '…';
+      showPop({ title: '🎰 ' + won.title + (won.sub ? ' · ' + won.sub : '') + '\n' + (syn || 'No synopsis for this one yet.'), opts: [
         { label: '▶ Watch it', fn: function () { setTimeout(function () { odOpen(won); }, 0); } },
         { label: '🔄 Spin again (' + label + ')', fn: function () { setTimeout(function () { spinGo(items, label); }, 0); } },
         { label: '🎰 Choose a different kind', fn: function () { setTimeout(spinReel, 0); } }, { label: 'Close' }] });
@@ -1464,6 +1466,7 @@ var app = (function () {
     ['Comedy', '35', '35', /comedy|sitcom|stand-?up|comedies/i],
     ['Drama', '18', '18', /drama|soaps?\b/i],
     ['Horror', '27', '9648', /horror|scary|terror/i],
+    ['Horror – PG-13 & under', '27', '', { test: function (s) { return /horror|scary|terror/i.test(s) && !/\b(R|15|18|NC-17|TV-MA)\b/.test(s); } }, null, 'PG-13'],
     ['Thriller & Crime', '53|80|9648', '80|9648', /thriller|crime|mystery|detective|suspense/i],
     ['Sci-Fi & Fantasy', '878|14', '10765', /sci-?fi|science fiction|fantasy/i],
     ['Family & Kids', '10751|16', '10751|10762|16', /family|kids|children|animat|cartoon|cbbc|cbeebies/i],
@@ -1507,6 +1510,7 @@ var app = (function () {
     var g = c.genres ? OD_GENRES[0] : OD_GENRES[odGenre], gids = c.kind === 'movie' ? g[1] : g[2];
     if (!c.genres && odGenre && !gids && !g[4]) { c.items = []; c.done = true; c.loading = false; return Promise.resolve(); }
     if (g[4] || c.origin) q += '&with_origin_country=' + (g[4] || c.origin);
+    if (g[5] && c.kind === 'movie') q += '&certification_country=US&certification.gte=G&certification.lte=' + g[5];   // rated G to PG-13 (unrated left out)
     if (gids || c.genres) q += '&with_genres=' + encodeURIComponent(c.genres ? (gids ? gids.split('|')[0] + ',' + c.genres : c.genres) : gids);   // TMDB: comma = both
     // "newest first": first things out recently (TV with episodes in the last 2 months, films from the last year), then the rest by popularity
     if (fresh && !c.phase) { c.phase = 'new'; c.npage = 0; c.seen = {}; }
@@ -1887,7 +1891,7 @@ var app = (function () {
     famCache = [];
     // every genre, films and TV, down the side (no drop-down needed); family has its own tab
     OD_GENRES.forEach(function (g, i) {
-      if (!i || /family/i.test(g[0]) || g[4]) return;
+      if (!i || /family/i.test(g[0]) || g[4] || g[5]) return;
       if (g[1]) famCache.push(mk(g[0] + ' films', 'movie', 'popularity.desc', g[1]));
       if (g[2]) famCache.push(mk(g[0] + ' TV', 'tv', 'popularity.desc', g[2]));
     });
@@ -2106,6 +2110,10 @@ var app = (function () {
       if (Object.keys(buyMeta).length) BUY_GENRES.forEach(function (g) {
         var its = all.filter(function (it) { var gg = (buyMeta[it.yt] || {}).g || []; return g[1].some(function (x) { return gg.indexOf(x) >= 0; }); });
         if (its.length) cats.push({ src: 'buy', id: 'buyg' + g[0], name: g[0], items: its });
+        if (g[0] === 'Horror') {   // horror rated PG-13 and below (UK 12A/12 and below); films with no rating are left out
+          var soft = its.filter(function (it) { return /^(US:(G|PG|PG-13)|GB:(U|PG|12A|12))$/.test((buyMeta[it.yt] || {}).cr || ''); });
+          if (soft.length) cats.push({ src: 'buy', id: 'buyghorror13', name: 'Horror – PG-13 & under', items: soft });
+        }
       });
       var by = {}; all.forEach(function (it) { var L = letterOf(it.title); (by[L] = by[L] || []).push(it); });
       ['#'].concat('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')).forEach(function (L) { if (by[L]) cats.push({ src: 'buy', id: 'buy' + L, name: 'Starts with ' + L, items: by[L] }); });
