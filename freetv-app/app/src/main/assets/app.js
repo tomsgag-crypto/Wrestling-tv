@@ -1467,6 +1467,7 @@ var app = (function () {
     ['Drama', '18', '18', /drama|soaps?\b/i],
     ['Horror', '27', '9648', /horror|scary|terror/i],
     ['Horror – PG-13 & under', '27', '', { test: function (s) { return /horror|scary|terror/i.test(s) && !/\b(R|15|18|NC-17|TV-MA)\b/.test(s); } }, null, 'PG-13'],
+    ['🎄 Christmas', '', '', /christmas|xmas|santa|festive|noel/i, null, null, 'christmas'],
     ['Thriller & Crime', '53|80|9648', '80|9648', /thriller|crime|mystery|detective|suspense/i],
     ['Sci-Fi & Fantasy', '878|14', '10765', /sci-?fi|science fiction|fantasy/i],
     ['Family & Kids', '10751|16', '10751|10762|16', /family|kids|children|animat|cartoon|cbbc|cbeebies/i],
@@ -1483,14 +1484,18 @@ var app = (function () {
   ];
   var odGenre = 0;
   function setGenre(i) {
-    odGenre = i; odRow = 0;
+    odGenre = i; odRow = 0; odRowsCache = {}; if (rowsSt) rowsSt.ck = null;
     streamCats.concat(popCats || [], popAll).forEach(function (c) { c.items = null; c.page = 0; c.done = false; c.loading = false; c.phase = null; });
     if (famCache) famCache.forEach(function (c) { c.items = null; c.page = 0; c.done = false; c.loading = false; c.phase = null; });
     if (recCache) recCache.forEach(function (c) { if (c.src === 'tmdbrec') { c.items = null; c.loading = false; } });
     ensureODItems(); render();
   }
   function genreMenu() {
-    showPop({ title: 'Show only…', row: odGenre, opts: OD_GENRES.map(function (g, i) { return { label: g[0], tick: i === odGenre, fn: function () { setGenre(i); } }; }) });
+    showPop({ title: 'Show only…', row: odGenre, opts: OD_GENRES.map(function (g, i) { return { label: g[0], tick: i === odGenre, fn: function () {
+      setGenre(i);
+      // then: sub-genre rows or the usual grid
+      if (view === 'ondemand' && (!i || odSubKey())) setTimeout(function () { showPop({ title: g[0] + ' – show as…', opts: viewOpts(!i) }); }, 0);
+    } }; }) });
   }
   function loadStreamPage(c) {
     if (c.loading || c.done) return Promise.resolve();
@@ -1508,9 +1513,17 @@ var app = (function () {
       (mode === 'trend' ? (mv ? '&primary_release_date.gte=' : '&air_date.gte=') + new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10) + (mv ? '&primary_release_date.lte=' : '&air_date.lte=') + today : '') +
       (c.prov ? '&with_watch_providers=' + c.prov : '') + (c.kind === 'movie' ? '&with_original_language=en' : '');
     var g = c.genres ? OD_GENRES[0] : OD_GENRES[odGenre], gids = c.kind === 'movie' ? g[1] : g[2];
-    if (!c.genres && odGenre && !gids && !g[4]) { c.items = []; c.done = true; c.loading = false; return Promise.resolve(); }
+    if (!c.genres && odGenre && !gids && !g[4] && !g[6]) { c.items = []; c.done = true; c.loading = false; return Promise.resolve(); }
+    // keywords (Christmas, zombies…): looked up by name the first time; comma = all of these groups
+    var kgs = (c.kwn || []).concat(!c.genres && g[6] ? [g[6]] : []);
+    if (kgs.length) {
+      var kids2 = kgs.map(kwNow);
+      if (kids2.some(function (x) { return x == null; })) { c.loading = false; return Promise.all(kgs.map(kwLoad)).then(function () { return loadStreamPage(c); }); }
+      if (kids2.some(function (x) { return !x; })) { c.items = c.items || []; c.done = true; c.loading = false; return Promise.resolve(); }
+      q += '&with_keywords=' + encodeURIComponent(kids2.join(','));
+    }
     if (g[4] || c.origin) q += '&with_origin_country=' + (g[4] || c.origin);
-    if (g[5] && c.kind === 'movie') q += '&certification_country=US&certification.gte=G&certification.lte=' + g[5];   // rated G to PG-13 (unrated left out)
+    if ((g[5] || c.cert) && c.kind === 'movie') q += '&certification_country=US&certification.gte=G&certification.lte=' + (g[5] || c.cert);   // rated G to PG-13 (unrated left out)
     if (gids || c.genres) q += '&with_genres=' + encodeURIComponent(c.genres ? (gids ? gids.split('|')[0] + ',' + c.genres : c.genres) : gids);   // TMDB: comma = both
     // "newest first": first things out recently (TV with episodes in the last 2 months, films from the last year), then the rest by popularity
     if (fresh && !c.phase) { c.phase = 'new'; c.npage = 0; c.seen = {}; }
@@ -1946,7 +1959,7 @@ var app = (function () {
   function buySortMenu(c) {
     c = c || curCat(); if (!c) return;
     var cur = buyCatSort(c.id);
-    showPop({ title: c.name, opts: [{ label: '▶ Show ' + c.name, fn: function () { if (c.items && c.items.length) { odZone = 'grid'; odRow = 0; } } }].concat(BUY_SORTS.map(function (x) {
+    showPop({ title: c.name, opts: [{ label: '▶ Show ' + c.name, fn: function () { if (c.items && c.items.length) { odZone = 'grid'; odRow = 0; } } }].concat(c.id === 'buyall' || c.subKey ? viewOpts(c.id === 'buyall') : [], BUY_SORTS.map(function (x) {
       return { label: 'Sort: ' + x[1], tick: x[0] === cur, fn: function () {
         settings.buyCatSort = settings.buyCatSort || {}; settings.buyCatSort[c.id] = x[0]; saveSettings();
         c.items = buySorted(c.items, x[0]); odRow = 0; odZone = 'grid'; render(); } };
@@ -2127,12 +2140,15 @@ var app = (function () {
         var open1 = buyFr && fr.filter(function (f) { return f.key === buyFr; })[0];
         if (open1) cats.push({ src: 'buyfr', id: 'buyfr1', name: '🎬 ' + open1.name, items: open1.items });
       }
+      // Christmas films: by the film database's keywords, or Christmas in the title
+      var xm = all.filter(function (it) { var md = buyMeta[it.yt] || {}; return (md.k || []).some(function (w) { return /christmas|santa claus|xmas/i.test(w); }) || /christmas|xmas/i.test(it.title); });
+      if (xm.length) cats.push({ src: 'buy', id: 'buyxmas', name: '🎄 Christmas', items: xm, subKey: 'xmas' });
       if (Object.keys(buyMeta).length) BUY_GENRES.forEach(function (g) {
         var its = all.filter(function (it) { var gg = (buyMeta[it.yt] || {}).g || []; return g[1].some(function (x) { return gg.indexOf(x) >= 0; }); });
-        if (its.length) cats.push({ src: 'buy', id: 'buyg' + g[0], name: g[0], items: its });
+        if (its.length) cats.push({ src: 'buy', id: 'buyg' + g[0], name: g[0], items: its, subKey: SUB_OF[g[1][0]] });
         if (g[0] === 'Horror') {   // horror rated PG-13 and below (UK 12A/12 and below); films with no rating are left out
           var soft = its.filter(function (it) { return /^(US:(G|PG|PG-13)|GB:(U|PG|12A|12))$/.test((buyMeta[it.yt] || {}).cr || ''); });
-          if (soft.length) cats.push({ src: 'buy', id: 'buyghorror13', name: 'Horror – PG-13 & under', items: soft });
+          if (soft.length) cats.push({ src: 'buy', id: 'buyghorror13', name: 'Horror – PG-13 & under', items: soft, subKey: 'horror' });
         }
       });
       var by = {}; all.forEach(function (it) { var L = letterOf(it.title); (by[L] = by[L] || []).push(it); });
@@ -2193,12 +2209,12 @@ var app = (function () {
   var SORTS = [['', 'Each list\'s own order'], ['mine', '⭐ My lists first'], ['pop', 'Most popular'], ['trend', 'Trending (popular lately)'], ['new', 'Newest first'], ['top', 'Top rated'], ['az', 'A–Z']];
   /** Each list on the side remembers its own order. */
   function catKey(c) { return (c.svcKey || '') + '|' + c.name; }
-  function catSort(c) { var m = settings.catSort || {}; return c && m[catKey(c)] != null ? m[catKey(c)] : (settings.odSort || ''); }
+  function catSort(c) { if (c && c.rowOf) c = c.rowOf; var m = settings.catSort || {}; return c && m[catKey(c)] != null ? m[catKey(c)] : (settings.odSort || ''); }
   function inMyLists(it) { return lists.some(function (l) { return l.items.some(function (x) { return (x.tmdb && x.tmdb === it.tmdb) || (x.title === it.title && x.src === it.src); }); }); }
   /** OK on a list at the side: show it, or choose how this list is sorted. */
   function catMenu(c) {
     var cur = catSort(c);
-    showPop({ title: c.name, opts: [{ label: '▶ Show ' + c.name, fn: function () { if (odItems().length) odZone = 'grid'; } }].concat(c.src === 'tmdb' || true ? SORTS.map(function (x) {
+    showPop({ title: c.name, opts: [{ label: '▶ Show ' + c.name, fn: function () { if (odItems().length || rowsOn()) odZone = 'grid'; } }].concat(view === 'ondemand' && !odQ && (!odGenre || odSubKey()) ? viewOpts(!odGenre) : [], c.src === 'tmdb' || true ? SORTS.map(function (x) {
       return { label: 'Sort: ' + x[1], tick: x[0] === cur, fn: function () {
         settings.catSort = settings.catSort || {}; settings.catSort[catKey(c)] = x[0]; saveSettings();
         if (c.src === 'tmdb') { c.items = null; c.page = 0; c.done = false; c.loading = false; c.phase = null; ensureODItems(); }
@@ -3027,6 +3043,197 @@ var app = (function () {
     hero.querySelector('.hd').textContent = it.desc || '';
   }
 
+  // ---------------------------------------------------------------- Sub-genre rows: a genre shown as rows (a heading, then its films left to right)
+  // [name, TMDB film genres it must also have, TMDB keywords (any of, "a|b")]
+  var SUBS = {
+    action: [['Action comedies', [35]], ['Action thrillers', [53]], ['Sci-fi action', [878]], ['Superheroes', 0, 'superhero'], ['Martial arts', 0, 'martial arts|kung fu'], ['Spies & secret agents', 0, 'spy|secret agent'], ['Heists', 0, 'heist'], ['Disaster', 0, 'disaster|natural disaster'], ['Crime action', [80]], ['Fantasy action', [14]], ['War action', [10752]]],
+    adventure: [['Fantasy adventures', [14]], ['Sci-fi adventures', [878]], ['Family adventures', [10751]], ['Animated adventures', [16]], ['Treasure hunts', 0, 'treasure hunt|treasure'], ['Pirates', 0, 'pirate'], ['Jungle & survival', 0, 'jungle|survival'], ['Swashbucklers', 0, 'swashbuckler|sword fight']],
+    comedy: [['Romantic comedies', [10749]], ['Family comedies', [10751]], ['Animated comedies', [16]], ['Action comedies', [28]], ['Crime comedies', [80]], ['Horror comedies', [27]], ['Comedy dramas', [18]], ['Spoofs & parodies', 0, 'parody|spoof|satire'], ['Buddy comedies', 0, 'buddy comedy|buddy'], ['Teen comedies', 0, 'teen comedy|high school']],
+    drama: [['Crime dramas', [80]], ['Romantic dramas', [10749]], ['War dramas', [10752]], ['Period & history', [36]], ['True stories', 0, 'based on true story|biography'], ['Sports dramas', 0, 'sports|boxing|football (soccer)|baseball'], ['Family dramas', [10751]], ['Musical dramas', [10402]], ['Courtroom', 0, 'courtroom|lawyer|trial']],
+    horror: [['PG-13 & under', 0, '', 'PG-13'], ['Slashers', 0, 'slasher'], ['Supernatural', 0, 'supernatural|paranormal'], ['Ghosts & haunted houses', 0, 'ghost|haunted house|haunting'], ['Possession & demons', 0, 'demonic possession|possession|demon|exorcism'], ['Zombies', 0, 'zombie'], ['Vampires & werewolves', 0, 'vampire|werewolf'], ['Creature features', 0, 'monster|creature|creature feature'], ['Found footage', 0, 'found footage'], ['Horror comedies', [35]], ['Sci-fi horror', [878]], ['Christmas horror', 0, 'christmas']],
+    thriller: [['Psychological thrillers', 0, 'psychological thriller'], ['Mysteries', [9648]], ['Action thrillers', [28]], ['Serial killers', 0, 'serial killer'], ['Conspiracy', 0, 'conspiracy'], ['Erotic & obsession', 0, 'obsession|stalker'], ['Heists', 0, 'heist'], ['Spies', 0, 'spy|espionage']],
+    crime: [['Gangsters & mafia', 0, 'mafia|gangster|organized crime'], ['Heists', 0, 'heist'], ['Detectives', 0, 'detective|police detective|investigation'], ['Serial killers', 0, 'serial killer'], ['Crime comedies', [35]], ['Crime thrillers', [53]], ['Courtroom', 0, 'courtroom|lawyer|trial'], ['Drugs', 0, 'drug cartel|drug dealer|drugs']],
+    scifi: [['Space', 0, 'space|outer space|spacecraft'], ['Aliens', 0, 'alien|alien invasion|extraterrestrial'], ['Time travel', 0, 'time travel'], ['Dystopia & apocalypse', 0, 'dystopia|post-apocalyptic future|apocalypse'], ['Robots & AI', 0, 'robot|artificial intelligence (a.i.)|android|cyborg'], ['Superheroes', 0, 'superhero'], ['Sci-fi action', [28]], ['Sci-fi horror', [27]], ['Sci-fi comedy', [35]]],
+    fantasy: [['Magic & wizards', 0, 'magic|wizard|witch'], ['Sword & sorcery', 0, 'sword and sorcery|medieval|knight'], ['Fairy tales', 0, 'fairy tale|princess'], ['Dragons & myths', 0, 'dragon|mythology|greek mythology'], ['Superheroes', 0, 'superhero'], ['Fantasy adventures', [12]], ['Family fantasy', [10751]], ['Animated fantasy', [16]]],
+    family: [['Animated', [16]], ['Family comedies', [35]], ['Family adventures', [12]], ['Fantasy', [14]], ['Christmas', 0, 'christmas'], ['Animals', 0, 'dog|animal|talking animal|cat'], ['Musicals', [10402]], ['Superheroes', 0, 'superhero']],
+    romance: [['Romantic comedies', [35]], ['Romantic dramas', [18]], ['Period romance', [36]], ['Christmas romance', 0, 'christmas'], ['Weddings', 0, 'wedding'], ['First love & teens', 0, 'first love|teenage romance|high school']],
+    doc: [['Music documentaries', [10402]], ['True crime', [80]], ['History', [36]], ['Nature & animals', 0, 'nature|wildlife|animal'], ['Sport', 0, 'sports|football (soccer)|boxing'], ['Film & TV', 0, 'filmmaking|making of|behind the scenes']],
+    war: [['World War II', 0, 'world war ii'], ['World War I', 0, 'world war i'], ['Vietnam', 0, 'vietnam war'], ['War dramas', [18]], ['War action', [28]], ['True stories', 0, 'based on true story']],
+    western: [['Spaghetti westerns', 0, 'spaghetti western'], ['Revenge', 0, 'revenge'], ['Outlaws', 0, 'outlaw|bounty hunter'], ['Western comedies', [35]], ['Western action', [28]]],
+    history: [['War', [10752]], ['Biographies', 0, 'biography|based on true story'], ['Royalty', 0, 'royalty|king|queen'], ['Ancient world', 0, 'ancient rome|ancient greece|ancient egypt'], ['Romance', [10749]]],
+    music: [['Musicals', 0, 'musical'], ['Music biographies', 0, 'biography|musician'], ['Concerts & documentaries', [99]], ['Dance', 0, 'dance|dancing']],
+    xmas: [['Christmas comedies', [35]], ['Family Christmas', [10751]], ['Animated Christmas', [16]], ['Christmas romance', [10749]], ['Christmas horror', [27]], ['Christmas action', [28]], ['Santa Claus', 0, 'santa claus'], ['Christmas dramas', [18]]]
+  };
+  var SUB_OF = { 28: 'action', 12: 'adventure', 35: 'comedy', 18: 'drama', 27: 'horror', 53: 'thriller', 9648: 'thriller', 80: 'crime', 878: 'scifi', 14: 'fantasy', 10751: 'family', 16: 'family', 10749: 'romance', 99: 'doc', 10752: 'war', 37: 'western', 36: 'history', 10402: 'music' };
+  var TVG = { 28: 10759, 12: 10759, 878: 10765, 14: 10765, 10752: 10768, 37: 37, 35: 35, 18: 18, 80: 80, 9648: 9648, 99: 99, 16: 16, 10751: 10751 };   // film genre → TV genre (none for horror, thriller, romance…)
+  var KW = load('kwIds') || {}, KWTRY = {};   // TMDB keyword name → id (0 = none), looked up once
+  function kwNow(names) { var ids = [], miss = false; names.split('|').forEach(function (n) { var v = KW[n] != null ? KW[n] : KWTRY[n]; if (v == null) miss = true; else if (v) ids.push(v); }); return miss ? null : ids.join('|'); }
+  function kwLoad(names) {
+    return Promise.all(names.split('|').filter(function (n) { return KW[n] == null && KWTRY[n] == null; }).map(function (n) {
+      return tmdb('/search/keyword', 'query=' + encodeURIComponent(n)).then(function (j) {
+        var r = (j.results || []).filter(function (x) { return String(x.name).toLowerCase() === n; })[0]; KW[n] = r ? r.id : 0;
+      }, function () { KWTRY[n] = 0; });
+    })).then(function () { save('kwIds', KW); });
+  }
+  function subRe(s) { return s._re || (s._re = new RegExp('\\b(' + s[2].replace(/[.*+?^${}()[\]\\]/g, '\\$&').replace(/\\\|/g, '|') + ')s?\\b', 'i')); }
+  /** Does one of your films (its details) fit this sub-genre? */
+  function subFits(md, s) {
+    var g = md.g || [];
+    if (s[1] && !s[1].every(function (x) { return g.indexOf(x) >= 0; })) return false;
+    if (s[2]) { var re = subRe(s); if (!(md.k || []).some(function (w) { return re.test(w); })) return false; }
+    if (s[3] && !/^(US:(G|PG|PG-13)|GB:(U|PG|12A|12))$/.test(md.cr || '')) return false;
+    return true;
+  }
+  /** The same for an On Demand item that isn't from the film database (iPlayer, Pluto…): by the words in its listing. */
+  function subText(s) {
+    var tests = [];
+    (s[1] || []).forEach(function (id) { var e = OD_GENRES.filter(function (g, i) { return i && !g[4] && String(g[1]).split('|').indexOf(String(id)) >= 0 && g[3]; })[0]; if (e) tests.push(e[3]); });
+    if (s[2]) tests.push(subRe(s));
+    if (s[3]) tests.push({ test: function (t) { return !/\b(R|15|18|NC-17|TV-MA)\b/.test(t); } });
+    return function (t) { return tests.every(function (re) { return re.test(t); }); };
+  }
+  function rowsOn() {
+    var c = curCat(); if (!c) return false;
+    if (view === 'purchases') return c.src === 'buy' && (c.id === 'buyall' ? !!settings.rowsAll : !!c.subKey && settings.rowsGenre !== false);
+    if (view !== 'ondemand' || odQ || c.src === 'msg' || c.src === 'fr' || c.src === 'buyfr') return false;
+    if (!odGenre) return !!settings.rowsAll;
+    return settings.rowsGenre !== false && odSubKey() !== '';
+  }
+  function odSubKey() {
+    var g = OD_GENRES[odGenre]; if (!odGenre) return 'genres';
+    if (g[6]) return 'xmas';
+    var id = String(g[1] || '').split('|')[0];
+    return id ? (SUB_OF[id] || '') : g[4] ? 'genres' : '';
+  }
+  /** OK on a genre: rows or the grid. */
+  function viewOpts(isAll, after) {
+    var key = isAll ? 'rowsAll' : 'rowsGenre', on = isAll ? !!settings.rowsAll : settings.rowsGenre !== false;
+    var set = function (v) { settings[key] = v; saveSettings(); odRowsCache = {}; rowsSt.ck = null; odZone = 'grid'; if (after) after(); render(); };
+    return [{ label: '▤ View: ' + (isAll ? 'genre' : 'sub-genre') + ' rows', tick: on, fn: function () { set(true); } }, { label: '▦ View: grid', tick: !on, fn: function () { set(false); } }];
+  }
+  var odRowsCache = {}, rowsSt = { ck: null, r: 0 };
+  /** The rows for the list on screen: [{ name, c (its own film-database list, if any), items() }] */
+  function rowsFor() {
+    var c = curCat(); if (!c) return [];
+    if (view === 'purchases') {
+      var all = c.items || [], md = function (it) { return buyMeta[it.yt] || {}; };
+      var defs = c.id === 'buyall' ? BUY_GENRES.map(function (g) { return [g[0], g[1]]; }) : SUBS[c.subKey] || [];
+      var ck = 'p|' + c.id + '|' + all.length;
+      if (rowsSt.ck !== ck) { rowsSt = { ck: ck, r: 0, cols: {} }; }
+      var out = c.id === 'buyall' ? [] : [{ name: 'All – ' + c.name.replace(/^\S+\s+(?=Christmas)/, ''), items: all }];
+      defs.forEach(function (s) {
+        var its = c.id === 'buyall' ? all.filter(function (it) { var g = md(it).g || []; return s[1].some(function (x) { return g.indexOf(x) >= 0; }); }) : all.filter(function (it) { return subFits(md(it), s); });
+        if (its.length) out.push({ name: s[0], items: its });
+      });
+      return out;
+    }
+    var g = OD_GENRES[odGenre], key = odSubKey(), mv = c.kind === 'movie', tm = c.src === 'tmdb';
+    var ck2 = catKey(c) + '|' + odGenre + '|' + (c.kind || '') + '|' + catSort(c) + '|' + !!settings.hideWatched;
+    var rows = odRowsCache[ck2];
+    if (!rows) {
+      rows = [];
+      if (odGenre) rows.push({ name: 'All – ' + g[0], all: true });
+      var defs2 = key === 'genres' ? OD_GENRES.map(function (e, i) { return i && !e[4] ? e : null; }).filter(Boolean).map(function (e) { return { name: e[0], gids: mv ? e[1] : e[2], re: e[3], cert: e[5], kw: e[6] }; })
+        : (SUBS[key] || []).map(function (s) { return { name: s[0], s: s }; });
+      defs2.forEach(function (d) {
+        var r = { name: d.name };
+        if (tm) {
+          var gs = [], kw = [], ok = true;
+          if (c.genres) gs.push(c.genres);
+          if (d.s) {
+            var base = String((mv ? g[1] : g[2]) || '').split('|')[0]; if (base) gs.push(base);
+            (d.s[1] || []).forEach(function (id) { var t = mv ? id : TVG[id]; if (!t) ok = false; else gs.push(t); });
+            if (d.s[3] && !mv) ok = false;   // TV has no age ratings to go by
+            if (d.s[2]) kw.push(d.s[2]);
+            if (g[6]) kw.push(g[6]);
+          } else { if (d.gids) gs.push(String(d.gids)); if (d.kw) kw.push(d.kw); if (!d.gids && !d.kw) ok = false; }
+          if (!ok) return;
+          r.c = { src: 'tmdb', name: d.name, kind: c.kind, sort: c.sort, prov: c.prov, mon: c.mon, region: c.region, svcKey: c.svcKey, rowOf: c, origin: (g && g[4]) || c.origin,
+            genres: gs.join(','), kwn: kw, cert: d.s ? (d.s[3] || g[5]) : d.cert, items: null, page: 0 };
+        } else r.test = d.s ? subText(d.s) : (d.re ? function (re) { return function (t) { return re.test(t); }; }(d.re) : null);
+        if (r.c || r.test) rows.push(r);
+      });
+      odRowsCache[ck2] = rows;
+    }
+    if (rowsSt.ck !== ck2) rowsSt = { ck: ck2, r: 0, cols: {} };
+    var base0 = odItems(), hw = function (l) { return settings.hideWatched ? l.filter(function (it) { return !isWatched(it); }) : l; };
+    return rows.map(function (r) {
+      var its = r.all ? base0 : r.c ? (r.c.items ? hw(r.c.items) : null) : base0.filter(function (it) { return r.test((it.sub || '') + ' ' + (it.title || '') + ' ' + (it.desc || '')); });
+      return { name: r.name, c: r.all && tm ? c : r.c, items: its };
+    }).filter(function (r) { return !(r.items && !r.items.length && (!r.c || r.c.done || r.c.items)); });
+  }
+  /** Load the rows near the one you're on, and more of a row as you get near its end. */
+  function rowsLoad(rows) {
+    rows.forEach(function (r, i) {
+      if (!r.c || r.c.loading) return;
+      var near = i >= rowsSt.r - 1 && i <= rowsSt.r + 4, col = (rowsSt.cols || {})[r.name] || 0;
+      if ((near && !r.c.items) || (i === rowsSt.r && r.c.items && !r.c.done && col > r.c.items.length - 8)) loadStreamPage(r.c).then(function () { if (isOD()) render(); });
+    });
+  }
+  function drawRows(box, rows, active) {
+    box.classList.add('rows');
+    if (rowsSt.r >= rows.length) rowsSt.r = Math.max(0, rows.length - 1);
+    var cols = rowsSt.cols || (rowsSt.cols = {}), cur = rows[rowsSt.r];
+    if (cur && cur.items) cols[cur.name] = Math.min(cols[cur.name] || 0, Math.max(0, cur.items.length - 1));
+    var sig = rows.map(function (r) { return r.name + ':' + (r.items ? r.items.length + ':' + ((r.items[0] || {}).k || (r.items[0] || {}).title || '') : 'x'); }).join('|') + '|' + view + '|' + gridVer;
+    var selR = active ? rowsSt.r : -1, selC = cur ? cols[cur.name] || 0 : 0;
+    var shown = function (r) { return Math.min(r.items.length, Math.max(30, ((cols[r.name] || 0) + 20))); };
+    var g = box._rows;
+    if (g && g.sig === sig && rows.every(function (r, i) { return !r.items || g.shown[i] === shown(r); })) {
+      // only moving: redraw the card you left and the one you're on
+      if (g.selR !== selR || g.selC !== selC) {
+        [[g.selR, g.selC, false], [selR, selC, true]].forEach(function (p) {
+          var r = rows[p[0]]; if (!r || !r.items || !r.items[p[1]]) return;
+          var el = box.querySelector('.srow[data-r="' + p[0] + '"] .card[data-i="' + p[1] + '"]'); if (!el) return;
+          var t = document.createElement('div'); t.innerHTML = card(r.items[p[1]], p[2], p[1]); if (t.firstChild) el.replaceWith(t.firstChild);
+        });
+        g.selR = selR; g.selC = selC;
+      }
+    } else {
+      var keep = box.scrollTop, h = '';
+      if (!rows.length) h = '<div class="empty">' + (rowsSt.ck ? 'Nothing here right now.' : '') + '</div>';
+      rows.forEach(function (r, ri) {
+        h += '<div class="srow" data-r="' + ri + '"><div class="srh">' + esc(r.name) + (r.items ? '<small>' + r.items.length + (r.c && !r.c.done ? '+' : '') + '</small>' : '') + '</div><div class="srs">';
+        if (!r.items) h += '<div class="sload"><span class="spinner"></span>Loading…</div>';
+        else for (var ci = 0, n = shown(r); ci < n; ci++) h += card(r.items[ci], ri === selR && ci === selC, ci);
+        h += '</div></div>';
+      });
+      var olds = [].map.call(box.querySelectorAll('.srs'), function (s) { return s.scrollLeft; });
+      box.innerHTML = h; box.scrollTop = keep;
+      [].forEach.call(box.querySelectorAll('.srs'), function (s, i) { if (olds[i]) s.scrollLeft = olds[i]; });
+      box._rows = { sig: sig, shown: rows.map(function (r) { return r.items ? shown(r) : 0; }), selR: selR, selC: selC };
+      if (view === 'purchases') [].forEach.call(box.querySelectorAll('.srow'), function (sr) {
+        var r = rows[+sr.getAttribute('data-r')];
+        [].forEach.call(sr.querySelectorAll('.card.poster.still'), function (el) { var it = r && r.items && r.items[+el.getAttribute('data-i')]; if (it && buyNoPoster[it.yt] == null) buyPoster(it, el.querySelector('.im')); });
+      });
+    }
+    var srow = box.querySelector('.srow[data-r="' + rowsSt.r + '"]');
+    if (active && srow) {
+      scrollInto(box, srow);
+      var strip = srow.querySelector('.srs'), sc = strip && strip.querySelector('.card.sel');
+      if (sc) {
+        if (sc.offsetLeft + sc.offsetWidth > strip.scrollLeft + strip.clientWidth - 8) strip.scrollLeft = sc.offsetLeft + sc.offsetWidth - strip.clientWidth + 16;
+        if (sc.offsetLeft < strip.scrollLeft + 8) strip.scrollLeft = Math.max(0, sc.offsetLeft - 16);
+      }
+    } else if (!active) box.scrollTop = box.scrollTop;
+    rowsLoad(rows);
+    return cur && cur.items ? cur.items[selC] : null;
+  }
+  /** The remote in rows: up/down between rows, left/right along one. */
+  function rowsKey(k) {
+    var rows = rowsFor(), r = rows[rowsSt.r], cols = rowsSt.cols || (rowsSt.cols = {}), col = r ? cols[r.name] || 0 : 0, n = r && r.items ? r.items.length : 0;
+    if (k === 'ok') { if (r && r.items && r.items[col]) odOpen(r.items[col]); render(); return; }
+    if (k === 'hold' || k === 'add') { if (r && r.items && r.items[col]) addMenu(r.items[col]); return; }
+    if (k === 'menu') { optionsMenu(); return; }
+    if (k === 'left') { if (col === 0) odZone = 'cats'; else cols[r.name] = col - 1; }
+    else if (k === 'right') { if (col < n - 1) cols[r.name] = col + 1; }
+    else if (k === 'up') { if (rowsSt.r === 0) { odZone = 'src'; odChip = 0; } else rowsSt.r--; }
+    else if (k === 'down') { if (rowsSt.r < rows.length - 1) rowsSt.r++; }
+    else if (k === 'pagedown') rowsSt.r = Math.min(rows.length - 1, rowsSt.r + 3);
+    else if (k === 'pageup') rowsSt.r = Math.max(0, rowsSt.r - 3);
+    render();
+  }
+
   // ---------------------------------------------------------------- on demand
   // On Demand search: while a search is showing, its results stand in for the chosen app's rows
   var odQ = '', odQSrc = null, odQSeq = 0;
@@ -3163,7 +3370,9 @@ var app = (function () {
       return catRow(c.name, c.src === 'msg' ? null : n, act && odZone === 'cats' && i === odCat, false, i === odCat);
     }).join('');
     scrollInto($('odCats'), $('odCats').querySelectorAll('.cat')[odCat]);
-    var c = curCat(), items = odItems();
+    var c = curCat(), items = odItems(), gbox = $('odGrid');
+    if (rowsOn()) { gbox._g = null; var rws = rowsFor(), hit = drawRows(gbox, rws, act && odZone === 'grid'); setHero(hit || (rws[0] && rws[0].items && rws[0].items[0])); return; }
+    if (gbox._rows || gbox.classList.contains('rows')) { gbox._rows = null; gbox.classList.remove('rows'); gbox.innerHTML = ''; }
     if (odRow >= items.length) odRow = Math.max(0, items.length - 1);
     setHero(items[odZone === 'grid' ? odRow : 0]);
     drawGrid($('odGrid'), items, odRow, !c ? '' : c.src === 'msg' ? esc(c.name) : (c.src === 'bbc' || c.src === 'tmdb' || c.src === 'tmdbrec' || c.src === 'bbcpop') && !c.items ? '<span class="spinner"></span>Loading ' + esc(c.name) + '…'
@@ -3199,7 +3408,7 @@ var app = (function () {
       else if (k === 'ok' && odChip === 0) { if (odQ) { odSearchRun(''); return; } appMenu(); return; }
       else if (k === 'ok' && odChip === 1) { genreMenu(); return; }
       else if (k === 'ok' && odChip === 2) { optionsMenu(); return; }
-      else if (k === 'down') { if (items.length) { odZone = 'grid'; if (odRow >= items.length) odRow = 0; } else odZone = 'cats'; }
+      else if (k === 'down') { if (rowsOn()) odZone = 'grid'; else if (items.length) { odZone = 'grid'; if (odRow >= items.length) odRow = 0; } else odZone = 'cats'; }
       else if (k === 'menu') { optionsMenu(); return; }
     } else if (odZone === 'cats') {
       if (k === 'up') { if (odCat === 0) { odZone = 'src'; odChip = 0; } else { odCat--; odRow = 0; ensureODItems(); } }
@@ -3208,9 +3417,10 @@ var app = (function () {
       else if (k === 'pageup') { odCat = Math.max(0, odCat - 6); odRow = 0; ensureODItems(); }
       else if (k === 'ok' && view === 'purchases') { var bc = curCat(); if (bc && bc.src === 'buy') { buySortMenu(bc); return; } }
       else if (k === 'ok') { var cc = curCat(); if (cc) { catMenu(cc); return; } }
-      else if (k === 'right') { if (items.length) odZone = 'grid'; }
+      else if (k === 'right') { if (items.length || rowsOn()) odZone = 'grid'; }
       else if (k === 'menu') { optionsMenu(); return; }
-    } else {
+    } else if (rowsOn()) { rowsKey(k); return; }
+    else {
       if (k === 'ok') { if (items[odRow]) odOpen(items[odRow]); render(); return; }
       if (k === 'hold' || k === 'add') { if (items[odRow]) addMenu(items[odRow]); return; }
       if (k === 'menu') { optionsMenu(); return; }
@@ -4045,7 +4255,12 @@ var app = (function () {
       render(); return;
     }
     if (t.classList.contains('card')) {
-      var n = +t.getAttribute('data-i');
+      var n = +t.getAttribute('data-i'), srw = t.closest && t.closest('.srow');
+      if (isOD() && srw) {
+        var rr = +srw.getAttribute('data-r'), rl = rowsFor()[rr], wasR = odZone === 'grid' && rowsSt.r === rr && rl && (rowsSt.cols || {})[rl.name] === n;
+        odZone = 'grid'; rowsSt.r = rr; if (rl) (rowsSt.cols = rowsSt.cols || {})[rl.name] = n;
+        if (wasR || TOUCH) rowsKey('ok'); else render(); return;
+      }
       if (isOD()) { var was = odZone === 'grid' && odRow === n; odZone = 'grid'; odRow = n; if (was || TOUCH) odKey('ok'); else render(); }
       else if (view === 'lists') { var was2 = lsSide === 'right' && lsRow === n; lsSide = 'right'; lsRow = n; if (was2 || TOUCH) lsKey('ok'); else render(); }
       else if (view === 'search') { var was3 = sZone === 'results' && sRow === n; sZone = 'results'; sRow = n; if (was3 || TOUCH) searchKey('ok'); else render(); }

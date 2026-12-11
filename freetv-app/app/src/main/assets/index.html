@@ -373,6 +373,22 @@
   #v-search .odBody { top: 8vh; }
   #v-search .grid { padding-left: 2.4vw; grid-template-columns: repeat(5, 1fr); }
   body.purchases #odGrid { grid-template-columns: repeat(6, 1fr); }
+  /* sub-genre rows: a heading, then that sub-genre's films in a line you move along left and right */
+  #odGrid.rows { display: block !important; background: none !important; padding-top: .6vh !important; }
+  #odGrid.rows .srow { margin-bottom: .6vh; }
+  #odGrid.rows .srh { font-size: 2.3vh; font-weight: 900; padding: .4vh .6vw 0; color: #fff; }
+  #odGrid.rows .srh small { color: var(--dim); font-weight: 700; font-size: 1.6vh; margin-left: .7vw; }
+  #odGrid.rows .srs { display: flex; gap: 1.2vw; overflow: hidden; padding: 1.4vh .8vw 1.6vh; }
+  #odGrid.rows .srs .card { flex: 0 0 calc((100% - 3.3 * 1.2vw) / 4.3); }
+  body.purchases #odGrid.rows .srs .card { flex-basis: calc((100% - 5.3 * 1.2vw) / 6.3); }
+  html[data-layout=compact] #odGrid.rows .srs .card { flex-basis: calc((100% - 4.3 * 1.2vw) / 5.3); } html[data-layout=compact] body.purchases #odGrid.rows .srs .card { flex-basis: calc((100% - 7.3 * 1.2vw) / 8.3); }
+  #odGrid.rows .sload { color: var(--dim); font-size: 1.8vh; padding: 3vh 1vw; }
+  /* the video-shop shelf look: covers rather than spines in rows */
+  html[data-shop=vhs] body.purchases #odGrid.rows .card { border: 2px solid transparent; border-radius: .6vh; height: auto; }
+  html[data-shop=vhs] body.purchases #odGrid.rows .card .spine { display: none !important; }
+  html[data-shop=vhs] body.purchases #odGrid.rows .card .im { display: block !important; position: relative !important; left: auto !important; right: auto !important; top: auto !important; width: 100% !important; height: auto !important; aspect-ratio: 279 / 402 !important; border: 0 !important; box-shadow: none !important; animation: none !important; }
+  html[data-shop=vhs] body.purchases #odGrid.rows .card .tx { display: block !important; }
+  html[data-shop=vhs] body.purchases #odGrid.rows .card.sel { border-color: var(--focus); }
   #lsGrid.posters { grid-template-columns: repeat(6, 1fr); } html[data-layout=compact] #lsGrid.posters { grid-template-columns: repeat(8, 1fr); } html[data-layout=large] #lsGrid.posters { grid-template-columns: repeat(4, 1fr); }
   .card.poster .im { aspect-ratio: 279 / 402; background-size: cover; }
   .card.poster.still .im { background-size: cover; background-position: center; }
