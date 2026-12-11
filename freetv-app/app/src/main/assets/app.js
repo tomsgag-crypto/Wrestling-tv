@@ -543,6 +543,8 @@ var app = (function () {
   setInterval(function () { try { saverCheck(); } catch (e) {} }, 20000);
   // ---------------------------------------------------------------- Kids mode
   var KIDS_RE = /cbeebies|cbbc|\bpop\b|tiny pop|pop max|nick|cartoon|boomerang|disney (jr|junior|channel)|\bkids?\b|baby|kidz|toon|pbs kids|ninja|spongebob|paw patrol|pok[eé]mon|sonic|lego|teletubbies|peppa|bluey|mr bean|duggee|in the night garden|fireman sam|thomas/i;
+  /** PG-13 and below: US G, PG or PG-13, or UK U, PG, 12A or 12 (either country is enough: plenty of UK 15s are PG-13 in the US). */
+  function softRated(md) { md = md || {}; return (md.ca && md.ca.length ? md.ca : [md.cr || '']).some(function (r) { return /^(US:(G|PG|PG-13)|GB:(U|PG|12A|12))$/.test(r); }); }
   function kidsFilm(md) { md = md || {}; return /^(GB:(U|PG)|US:(G|PG))$/.test(md.cr || '') && (md.g || []).some(function (g) { return g === 10751 || g === 16; }) && (md.g || []).indexOf(27) < 0; }
   function kidsOn() {
     showPop({ title: 'Kids mode shows only children\'s channels and films. To leave it, press on the remote: ▲ ▲ ▼ ▼ ◀ ▶ ◀ ▶', opts: [
@@ -2147,7 +2149,7 @@ var app = (function () {
         var its = all.filter(function (it) { var gg = (buyMeta[it.yt] || {}).g || []; return g[1].some(function (x) { return gg.indexOf(x) >= 0; }); });
         if (its.length) cats.push({ src: 'buy', id: 'buyg' + g[0], name: g[0], items: its, subKey: SUB_OF[g[1][0]] });
         if (g[0] === 'Horror') {   // horror rated PG-13 and below (UK 12A/12 and below); films with no rating are left out
-          var soft = its.filter(function (it) { return /^(US:(G|PG|PG-13)|GB:(U|PG|12A|12))$/.test((buyMeta[it.yt] || {}).cr || ''); });
+          var soft = its.filter(function (it) { return softRated(buyMeta[it.yt]); });
           if (soft.length) cats.push({ src: 'buy', id: 'buyghorror13', name: 'Horror – PG-13 & under', items: soft, subKey: 'horror' });
         }
       });
@@ -3081,7 +3083,7 @@ var app = (function () {
     var g = md.g || [];
     if (s[1] && !s[1].every(function (x) { return g.indexOf(x) >= 0; })) return false;
     if (s[2]) { var re = subRe(s); if (!(md.k || []).some(function (w) { return re.test(w); })) return false; }
-    if (s[3] && !/^(US:(G|PG|PG-13)|GB:(U|PG|12A|12))$/.test(md.cr || '')) return false;
+    if (s[3] && !softRated(md)) return false;
     return true;
   }
   /** The same for an On Demand item that isn't from the film database (iPlayer, Pluto…): by the words in its listing. */
