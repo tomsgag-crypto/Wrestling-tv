@@ -3653,6 +3653,9 @@ var app = (function () {
     t.push({ kind: 'set', k: 'plus1', name: '+1 channels', desc: (settings.plus1 ? 'Shown' : 'Hidden') + ' – OK to change' });
     t.push({ kind: 'set', k: 'other', name: 'Channels with no app', desc: (settings.other ? 'Shown' : 'Hidden') + ' – Freeview channels you can only watch with an aerial' });
     if (settings.virgin && window.Native && Native.hasVirginPin) t.push({ kind: 'set', k: 'vpin', name: 'Virgin TV Go PIN', desc: Native.hasVirginPin() ? 'Saved on this TV – typed in for you on 12+ programmes. OK to change or remove' : 'Not saved – OK to type your parental PIN once, so 12+ programmes start without asking' });
+    t.push({ kind: 'set', k: 'sign5', name: '🔑 Sign in to Channel 5', desc: 'Channel 5 and its sister channels play on the 5 website inside Free TV, which needs signing in once (and again after reinstalling). Opens channel5.com – sign in, then press Back' });
+    t.push({ kind: 'set', k: 'signBBC', name: '🔑 Sign in to BBC iPlayer', desc: 'Opens the iPlayer website – sign in with your BBC account, then press Back' });
+    t.push({ kind: 'set', k: 'signITV', name: '🔑 Sign in to ITVX', desc: 'Opens the ITVX website – sign in, then press Back' });
     if (settings.virgin) t.push({ kind: 'set', k: 'signVirgin', name: '🔑 Sign in to Virgin TV Go', desc: 'Opens Virgin TV Go – sign in with your My Virgin Media details, then press Back. It stays signed in' });
     if (settings.virgin) t.push({ kind: 'set', k: 'signSky', name: '🔑 Sign in to Sky Sports', desc: 'Sky Sports channels need this once (and again after reinstalling Free TV). Opens Sky Sports – if it asks, choose Virgin Media as your TV provider and sign in, then press Back' });
     t.push({ kind: 'set', k: 'virgin', name: 'Virgin TV Go', desc: settings.virgin ? 'On – U and pay channels open on the Virgin TV Go website (sign in once). OK to switch off' : 'Off – OK to open U and pay channels with your Virgin TV account' });
@@ -3737,6 +3740,9 @@ var app = (function () {
     else if (k === 'ok') {
       var x = t[apRow];
       if (x.k === 'signVirgin' && window.Native && Native.openWeb) { Native.openWeb('https://virgintvgo.virginmedia.com/en/watchtv', 'Virgin TV Go – sign in'); return; }
+      if (x.k === 'sign5' && window.Native && Native.openWeb) { Native.openWeb('https://www.channel5.com/', 'Channel 5 – sign in'); return; }
+      if (x.k === 'signBBC' && window.Native && Native.openWeb) { Native.openWeb('https://www.bbc.co.uk/iplayer', 'BBC iPlayer – sign in'); return; }
+      if (x.k === 'signITV' && window.Native && Native.openWeb) { Native.openWeb('https://www.itv.com/watch', 'ITVX – sign in'); return; }
       if (x.k === 'signSky' && window.Native && Native.openWeb) { Native.openWeb('https://www.skysports.com/watch/sky-sports-main-event', 'Sky Sports – sign in'); return; }
       if (x.k === 'update' && !(window.Native && Native.updateSelf)) return;
       if (x.k === 'update') { doUpdate(); return; }
