@@ -4043,6 +4043,7 @@ var app = (function () {
     var sub = function (f) { return function () { setTimeout(f, 0); }; };
     var opts = [];
     if (view === 'guide') {
+      opts.push({ label: '⚽ Football today  ▸', fn: sub(footballMenu) });
       opts.push({ label: 'Jump to a channel  ▸', fn: sub(channelMenu) });
       opts.push({ label: '🔁 Auto reminders (' + remRules.length + ')  ▸', fn: sub(rulesMenu) });
     }
@@ -4053,6 +4054,60 @@ var app = (function () {
     opts.push({ label: 'More settings  ▸', fn: sub(function () { moreMenu(c); }) });
     opts.push({ label: 'Cancel' });
     showPop({ title: c ? c.name : 'Options', opts: opts });
+  }
+  // ---------------------------------------------------------------- Football today: the live games on channels you can watch
+  var FB_NOT = /rugby|cricket|darts|\bnfl\b|\bnba\b|\bnhl\b|\bmlb\b|ice hockey|basketball|baseball|boxing|netball|tennis|snooker|\bufc\b|\bwwe\b|\bncaa\b|college|t20|test match|golf|horse|racing|handball|volleyball|futsal|esports?/i;
+  var FB_SKIP = /re-?play|re-?live|classic|highlights|preview|review|magazine|best of|greatest|archive|rewind|build-?up|analysis|pre-?match|post-?match|match of the day|\bmotd\b|soccer saturday|football daily|\bshow\b|\bgoals\b/i;
+  var FB_COMP = /women'?s super league|\bwsl\b|swpl|scottish (league|championship|cup|premiership)|league (one|two|1|2)\b|national league|\bmls\b|\bliga\b|brasileir|paulist|carioca|copa|s[eé]rie [ab]|eredivisie|primeira|super lig|saudi|afcon|africa cup|nations league|qualif|friendl|intercontinental|club world|supercopa|supercoppa|dfb|coupe|ligue|calcio|gol\b|futebol|campeonato/i;
+  var FB_CHAN = /sky sports (football|premier|main)|caz[eé]|ge tv|goat|golazo|premier sports|bbc alba|sportv|espn|football/i;
+  var FB_VS = /\s(v|vs\.?|x|versus)\s/i;
+  /** Today's football (live now or still to come) on the channels in your guide: [{s, e, t, live, list:[{c, e}]}], earliest first. */
+  function footballToday() {
+    var keep = [settings.guideType, settings.guideSec, settings.favOnly];
+    settings.guideType = ''; settings.guideSec = ''; settings.favOnly = false; buildChans();
+    var all = chans.slice();
+    settings.guideType = keep[0]; settings.guideSec = keep[1]; settings.favOnly = keep[2]; buildChans();
+    var now = nowSec(), mid = new Date(); mid.setHours(24, 0, 0, 0); var end = mid.getTime() / 1000, groups = {}, out = [];
+    all.forEach(function (c) {
+      if (c.sec === 'Favourites' || c.movieCh || /^(yc|mc)/.test(c.id || '') || c.sec === 'My Movie Channels' || c.sec === 'Football on YouTube') return;
+      (c.events || []).forEach(function (e) {
+        if (e.e <= now || e.s >= end) return;
+        var t = String(e.t || '').replace(/^(live:?\s*|ao vivo:?\s*)/i, ''), all2 = t + ' ' + (e.sub || '') + ' ' + (e.desc || '');
+        if (!FB_VS.test(' ' + t + ' ') || FB_NOT.test(all2) || FB_SKIP.test(t) || /re-?play|highlights|classic/i.test(e.sub || '')) return;
+        if (!(FOOT_RE.test(all2) || FB_COMP.test(all2) || FB_CHAN.test(c.name + ' ' + (c.sec || '')))) return;
+        var core = t.indexOf(':') >= 0 && FB_VS.test(' ' + t.slice(t.lastIndexOf(':') + 1) + ' ') ? t.slice(t.lastIndexOf(':') + 1) : t;
+        var key = core.toLowerCase().replace(/[^a-z0-9]+/g, '') + '|' + Math.round(e.s / 900);
+        var g = groups[key];
+        if (!g) { g = groups[key] = { s: e.s, e: e.e, t: core.trim(), live: e.s <= now, list: [] }; out.push(g); }
+        if (!g.list.some(function (x) { return x.c.id === c.id || x.c.name === c.name; })) g.list.push({ c: c, e: e });
+      });
+    });
+    out.sort(function (a, b) { return a.s - b.s; });
+    return out;
+  }
+  /** Take the guide to this channel and open it (works for Sky, Sling, free-to-air and YouTube channels alike). */
+  function footballWatch(id) {
+    if (!chans.some(function (x) { return x.id === id; })) { settings.guideType = ''; settings.guideSec = ''; settings.favOnly = false; saveSettings(); buildChans(); }
+    zap(id);
+  }
+  function footballMenu() {
+    var games = footballToday(), sub = function (f) { return function () { setTimeout(f, 0); }; }, opts = [];
+    games.forEach(function (g) {
+      var names = g.list.map(function (x) { return x.c.name; }), where = names.slice(0, 2).join(' / ') + (names.length > 2 ? ' +' + (names.length - 2) : '');
+      opts.push({ label: (g.live ? '🔴 LIVE  ' : clock(g.s) + '  ') + g.t + '   · ' + where, fn: sub(function () { footballGame(g); }) });
+    });
+    if (!opts.length) opts.push({ label: 'No live football on your channels for the rest of today' });
+    opts.push({ label: 'Back' });
+    showPop({ title: '⚽ Football today (' + games.length + ')', opts: opts });
+  }
+  function footballGame(g) {
+    var sub = function (f) { return function () { setTimeout(f, 0); }; }, opts = [];
+    g.list.forEach(function (x) {
+      if (!g.live) remindOpts(progItem(x.c, x.e)).forEach(function (o) { opts.push(o); });
+      opts.push({ label: (g.live ? '▶ Watch on ' : '▶ Open ') + x.c.name + (g.live ? '' : ' now'), fn: function () { footballWatch(x.c.id); } });
+    });
+    opts.push({ label: 'Back to football today', fn: sub(footballMenu) });
+    showPop({ title: g.t + ' · ' + (g.live ? 'live now' : clock(g.s)), opts: opts, onBack: footballMenu });
   }
   /** Genres for the guide (counts are for the place you've picked under "Channels from"). */
   function genreGuideMenu() {
