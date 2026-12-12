@@ -92,6 +92,8 @@ public class MainActivity extends Activity {
                 if (!f.exists()) continue;
                 try (FileInputStream in = new FileInputStream(f)) { all.put(n, readAll(in)); }
             }
+            String pin = getSharedPreferences("player", MODE_PRIVATE).getString("vpin", "");
+            if (pin.length() == 4) all.put("_vpin", pin);
             if (all.length() == 0) return;
             File tmp = new File(out.getParentFile(), "settings-backup.tmp");
             try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(all.toString().getBytes(StandardCharsets.UTF_8)); }
@@ -100,6 +102,7 @@ public class MainActivity extends Activity {
     }
 
     private void restoreBackup() {
+        boolean restored = false;
         try {
             File b = backupFile();
             if (b == null || !b.exists()) return;
@@ -109,7 +112,11 @@ public class MainActivity extends Activity {
                 File f = new File(getFilesDir(), n + ".json");
                 if (f.exists() || !all.has(n)) continue;   // only fills in what is missing: never overwrites what's here
                 try (FileOutputStream o = new FileOutputStream(f)) { o.write(all.getString(n).getBytes(StandardCharsets.UTF_8)); }
+                restored = true;
             }
+            android.content.SharedPreferences pp = getSharedPreferences("player", MODE_PRIVATE);
+            if (pp.getString("vpin", "").isEmpty() && all.optString("_vpin", "").length() == 4) { pp.edit().putString("vpin", all.getString("_vpin")).apply(); restored = true; }
+            if (restored) ui.postDelayed(() -> android.widget.Toast.makeText(this, "Your settings and Virgin PIN are back. Sign in to Sky Sports and Virgin TV Go again (Settings)", android.widget.Toast.LENGTH_LONG).show(), 5000);
         } catch (Exception ignored) { }
     }
 
@@ -906,6 +913,7 @@ public class MainActivity extends Activity {
                     .setPositiveButton("Save", (d, w) -> {
                         String v = in.getText().toString().replaceAll("[^0-9]", "");
                         getSharedPreferences("player", MODE_PRIVATE).edit().putString("vpin", v.length() == 4 ? v : "").apply();
+                        ui.removeCallbacks(doBackup); ui.postDelayed(doBackup, 1500);
                         android.widget.Toast.makeText(MainActivity.this, v.length() == 4 ? "PIN saved" : "PIN removed", android.widget.Toast.LENGTH_SHORT).show();
                     })
                     .setNegativeButton("Cancel", null)
