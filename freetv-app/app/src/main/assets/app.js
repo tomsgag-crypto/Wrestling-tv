@@ -1615,7 +1615,14 @@ var app = (function () {
         var d = r.data || {}, t = d.programmeTitle || d.specialTitle || d.filmTitle || d.title || '', id = d.programmeCCId || d.specialCCId || d.filmCCId || '';
         return { t: t, id: id };
       }).filter(function (r) { return r.id && r.t; });
-      var want = slugify(title), best = rs.filter(function (r) { return slugify(r.t) === want; })[0] || rs[0];
+      // the exact title, or the closest one sharing most of its words – never just "the first result" (that opened a Prince Harry programme for Harry Potter)
+      var want = slugify(title), words = function (x) { return String(x).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean); };
+      var ww = words(title), best = rs.filter(function (r) { return slugify(r.t) === want; })[0], top = 0;
+      if (!best) rs.forEach(function (r) {
+        var rw = words(r.t), both = ww.filter(function (w) { return rw.indexOf(w) >= 0; }).length, sc = both / (ww.length + rw.length - both);
+        if (sc > top) { top = sc; best = r; }
+      });
+      if (best && top && top < 0.6) best = null;
       return best ? 'https://www.itv.com/watch/' + slugify(best.t) + '/' + best.id : '';
     }).catch(function () { return ''; });
   }
