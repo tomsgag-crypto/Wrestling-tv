@@ -68,6 +68,51 @@ public class MainActivity extends Activity {
         if (a != null && a.visible) a.js("app.reminderDue(" + JSONObject.quote(id) + "," + JSONObject.quote(title) + "," + JSONObject.quote(text) + ")");
     }
 
+    // ---- settings backup: a copy of your own settings and lists in Android/media/<this app>/, which Android keeps when the app is
+    // uninstalled; restored on the next start if the files are missing (a fresh install). Never includes the Virgin PIN or any sign-in.
+    private static final java.util.Set<String> KEEP = new java.util.HashSet<>(java.util.Arrays.asList(
+        "settings", "lists", "remrules", "epprog", "wmlinks", "watched", "seentr", "reminders", "remskip", "history", "buynoposter"));
+    private final Runnable doBackup = this::backupWrite;
+
+    private File backupFile() {
+        try {
+            File[] d = getExternalMediaDirs();
+            if (d == null || d.length == 0 || d[0] == null) return null;
+            d[0].mkdirs();
+            return new File(d[0], "settings-backup.json");
+        } catch (Exception e) { return null; }
+    }
+
+    private void backupWrite() {
+        File out = backupFile(); if (out == null) return;
+        try {
+            JSONObject all = new JSONObject();
+            for (String n : KEEP) {
+                File f = new File(getFilesDir(), n + ".json");
+                if (!f.exists()) continue;
+                try (FileInputStream in = new FileInputStream(f)) { all.put(n, readAll(in)); }
+            }
+            if (all.length() == 0) return;
+            File tmp = new File(out.getParentFile(), "settings-backup.tmp");
+            try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(all.toString().getBytes(StandardCharsets.UTF_8)); }
+            if (!tmp.renameTo(out)) { out.delete(); tmp.renameTo(out); }
+        } catch (Exception ignored) { }
+    }
+
+    private void restoreBackup() {
+        try {
+            File b = backupFile();
+            if (b == null || !b.exists()) return;
+            JSONObject all;
+            try (FileInputStream in = new FileInputStream(b)) { all = new JSONObject(readAll(in)); }
+            for (String n : KEEP) {
+                File f = new File(getFilesDir(), n + ".json");
+                if (f.exists() || !all.has(n)) continue;   // only fills in what is missing: never overwrites what's here
+                try (FileOutputStream o = new FileOutputStream(f)) { o.write(all.getString(n).getBytes(StandardCharsets.UTF_8)); }
+            }
+        } catch (Exception ignored) { }
+    }
+
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -96,6 +141,7 @@ public class MainActivity extends Activity {
                 @Override public void onLinkPropertiesChanged(android.net.Network n, android.net.LinkProperties l) { ui.post(() -> { if (web != null) js("window.app && app.key('net')"); }); }
             });
         } catch (Exception ignored) { }
+        restoreBackup();
         web.loadUrl("file:///android_asset/index.html");
         web.requestFocus();
         SyncService.start(this);
@@ -449,7 +495,18 @@ public class MainActivity extends Activity {
             try (FileOutputStream o = new FileOutputStream(new File(getFilesDir(), name + ".json"))) {
                 o.write(data.getBytes(StandardCharsets.UTF_8));
             } catch (Exception ignored) { }
+            if (KEEP.contains(name)) { ui.removeCallbacks(doBackup); ui.postDelayed(doBackup, 4000); }
         }
+
+        /** "21 Dec 2026 18:30", or "" if never backed up. */
+        @JavascriptInterface
+        public String backupInfo() {
+            File f = backupFile();
+            return f == null || !f.exists() ? "" : new java.text.SimpleDateFormat("d MMM yyyy HH:mm", java.util.Locale.UK).format(new java.util.Date(f.lastModified()));
+        }
+
+        @JavascriptInterface
+        public String backupNow() { backupWrite(); return backupInfo(); }
 
         @JavascriptInterface
         public String load(String name) {

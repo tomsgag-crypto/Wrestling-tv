@@ -3670,6 +3670,7 @@ var app = (function () {
     t.push({ kind: 'set', k: 'showhide', name: 'Show or hide', desc: (Object.keys(settings.hide).length ? Object.keys(settings.hide).length + ' hidden' : 'Everything shown') + ' – choose which channels and apps appear (e.g. hide Pluto TV)' });
     t.push({ kind: 'set', k: 'pay', name: 'Pay TV channels in the guide', desc: payDesc() + ' – OK to change' });
     if (settings.virgin) t.push({ kind: 'set', k: 'vsync', name: 'Check which channels I have', desc: (owned() ? 'Last checked ' + new Date(owned().at || Date.now()).toLocaleDateString('en-GB') + '. ' : 'Not checked yet. ') + 'OK to open Virgin TV Go for a moment and read your package (it also updates whenever you watch a Virgin channel)' });
+    if (window.Native && Native.backupInfo) t.push({ kind: 'set', k: 'backup', name: 'Settings backup', desc: (Native.backupInfo() ? 'Last saved ' + Native.backupInfo() + '. ' : 'Not saved yet. ') + 'Kept on this TV and put back by itself if you uninstall and reinstall Free TV (not your Virgin PIN or sign-ins). OK to save now' });
     t.push({ kind: 'set', k: 'remindMins', name: 'Reminder time', desc: settings.remindMins + ' minutes before – OK to change' });
     t.push({ kind: 'set', k: 'hideWatched', name: 'Watched things in On Demand', desc: (settings.hideWatched ? 'Hidden' : 'Shown with a ✓') + ' – OK to change' });
     t.push({ kind: 'set', k: 'tmdb', name: 'Streaming apps catalogue', desc: tmdbKey ? 'On – using your TMDB key' : 'Off – OK to enter a TMDB API key' });
@@ -3769,6 +3770,7 @@ var app = (function () {
       if (x.k === 'disneyWeb') { settings.disneyWeb2 = !disneyWeb(); saveSettings(); render(); return; }
       if (x.k === 'primeWeb') { settings.primeWeb2 = !primeWeb(); saveSettings(); render(); return; }
       if (x.k === 'vsync') { Native.virginSync(); return; }
+      if (x.k === 'backup') { toast(Native.backupNow() ? 'Settings saved' : 'Could not save the backup on this TV'); return; }
       if (x.k === 'pay') { cyclePay(); return; }
       if (x.k === 'payOld') { settings.pay = !settings.pay; saveSettings(); if (settings.pay && !sky.list.length) loadSkyServices().then(function () { buildChans(); render(); loadSkyDay(0).then(render); }); buildChans(); buildFilmsOnTV(); }
       else if (x.k === 'remindMins') { var M = [30, 15, 10, 5, 60]; settings.remindMins = M[(M.indexOf(settings.remindMins) + 1) % M.length]; saveSettings(); }
