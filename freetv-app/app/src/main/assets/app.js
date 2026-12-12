@@ -1927,8 +1927,9 @@ var app = (function () {
     // every genre, films and TV, down the side (no drop-down needed); family has its own tab
     OD_GENRES.forEach(function (g, i) {
       if (!i || /family/i.test(g[0]) || g[4] || g[5]) return;
-      if (g[1]) famCache.push(mk(g[0] + ' films', 'movie', 'popularity.desc', g[1]));
-      if (g[2]) famCache.push(mk(g[0] + ' TV', 'tv', 'popularity.desc', g[2]));
+      var sk = SUB_OF[String(g[1] || '').split('|')[0]] || '';   // each genre has its own sub-genres, like My Purchases
+      if (g[1]) { var cf = mk(g[0] + ' films', 'movie', 'popularity.desc', g[1]); cf.subKey = sk; famCache.push(cf); }
+      if (g[2]) { var ct = mk(g[0] + ' TV', 'tv', 'popularity.desc', g[2]); ct.subKey = sk; famCache.push(ct); }
     });
     return famCache;
   }
@@ -2216,7 +2217,7 @@ var app = (function () {
   /** OK on a list at the side: show it, or choose how this list is sorted. */
   function catMenu(c) {
     var cur = catSort(c);
-    showPop({ title: c.name, opts: [{ label: '▶ Show ' + c.name, fn: function () { if (odItems().length || rowsOn()) odZone = 'grid'; } }].concat(view === 'ondemand' && !odQ && (!odGenre || odSubKey()) ? viewOpts(!odGenre) : [], c.src === 'tmdb' || true ? SORTS.map(function (x) {
+    showPop({ title: c.name, opts: [{ label: '▶ Show ' + c.name, fn: function () { if (odItems().length || rowsOn()) odZone = 'grid'; } }].concat(view === 'ondemand' && !odQ && (!odGenre || odSubKey()) ? viewOpts(!odGenre && !c.subKey) : [], c.src === 'tmdb' || true ? SORTS.map(function (x) {
       return { label: 'Sort: ' + x[1], tick: x[0] === cur, fn: function () {
         settings.catSort = settings.catSort || {}; settings.catSort[catKey(c)] = x[0]; saveSettings();
         if (c.src === 'tmdb') { c.items = null; c.page = 0; c.done = false; c.loading = false; c.phase = null; ensureODItems(); }
@@ -3101,11 +3102,11 @@ var app = (function () {
     var c = curCat(); if (!c) return false;
     if (view === 'purchases') return c.src === 'buy' && (c.id === 'buyall' ? !!settings.rowsAll : !!c.subKey && settings.rowsGenre !== false);
     if (view !== 'ondemand' || odQ || c.src === 'msg' || c.src === 'fr' || c.src === 'buyfr') return false;
-    if (!odGenre) return !!settings.rowsAll;
+    if (!odGenre) return c.subKey ? settings.rowsGenre !== false : !!settings.rowsAll;
     return settings.rowsGenre !== false && odSubKey() !== '';
   }
   function odSubKey() {
-    var g = OD_GENRES[odGenre]; if (!odGenre) return 'genres';
+    var g = OD_GENRES[odGenre]; if (!odGenre) { var cc = null; try { cc = curCat(); } catch (x) {} return cc && cc.subKey ? cc.subKey : 'genres'; }
     if (g[6]) return 'xmas';
     var id = String(g[1] || '').split('|')[0];
     return id ? (SUB_OF[id] || '') : g[4] ? 'genres' : '';
@@ -3137,7 +3138,7 @@ var app = (function () {
     var rows = odRowsCache[ck2];
     if (!rows) {
       rows = [];
-      if (odGenre) rows.push({ name: 'All – ' + g[0], all: true });
+      if (odGenre || c.subKey) rows.push({ name: 'All – ' + (odGenre ? g[0] : c.name), all: true });
       var defs2 = key === 'genres' ? OD_GENRES.map(function (e, i) { return i && !e[4] ? e : null; }).filter(Boolean).map(function (e) { return { name: e[0], gids: mv ? e[1] : e[2], re: e[3], cert: e[5], kw: e[6] }; })
         : (SUBS[key] || []).map(function (s) { return { name: s[0], s: s }; });
       defs2.forEach(function (d) {
