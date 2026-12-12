@@ -1514,6 +1514,7 @@ var app = (function () {
       (mode === 'az' ? '&vote_count.gte=' + (mv ? 50 : 20) : '') +
       (mode === 'trend' ? (mv ? '&primary_release_date.gte=' : '&air_date.gte=') + new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10) + (mv ? '&primary_release_date.lte=' : '&air_date.lte=') + today : '') +
       (c.prov ? '&with_watch_providers=' + c.prov : '') + (c.kind === 'movie' ? '&with_original_language=en' : '');
+    if (c.rel365) { var yAgo = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10); q += '&primary_release_date.gte=' + yAgo + '&primary_release_date.lte=' + today + '&vote_count.gte=150'; }   // New Releases: last 12 months, well-known films only
     var g = c.genres ? OD_GENRES[0] : OD_GENRES[odGenre], gids = c.kind === 'movie' ? g[1] : g[2];
     if (!c.genres && odGenre && !gids && !g[4] && !g[6]) { c.items = []; c.done = true; c.loading = false; return Promise.resolve(); }
     // keywords (Christmas, zombies…): looked up by name the first time; comma = all of these groups
@@ -1909,6 +1910,7 @@ var app = (function () {
     if (view === 'popular') return familySources();   // the tab is now Family
     if (view === 'purchases') return buySources();
     var out = [];
+    out.push({ id: 'newrel', name: '🆕 New Releases', cats: newRelCats() });
     if (streamCats.length) out.push({ id: 'family', name: 'Genres', cats: familyCats() });
     if (streamCats.some(function (c) { return c.origin; })) out.push({ id: 'british', name: 'British', cats: streamCats.filter(function (c) { return c.origin; }) });
     out.push({ id: 'rec', name: 'Recommended', cats: recCats() }, { id: 'tv', name: 'On TV', cats: [filmsOnTV] });
@@ -1922,6 +1924,18 @@ var app = (function () {
       order.forEach(function (k) { if (k !== 'bbc' && k !== 'pluto') out.push({ id: k, name: SVC[k].name, cats: bySvc[k] }); });
     } else if (!tmdbKey) out.push({ id: 'free', name: 'Streaming apps', cats: [{ src: 'msg', name: 'Needs a TMDB key (see Apps)', items: [] }] });
     return out;
+  }
+  /** New Releases: big films from the last 12 months, most popular first (on your apps, then anywhere you can watch or rent). */
+  var newRelCache = null;
+  function newRelCats() {
+    if (newRelCache && newRelCache[0].prov === myProvIds().join('|')) return newRelCache;   // rebuilt if your apps change
+    var ids = myProvIds().join('|');
+    if (!ids) return [{ src: 'msg', name: tmdbKey ? 'Loading…' : 'Needs a TMDB key (see Apps)', items: [] }];
+    var mk = function (name, prov, mon) { var c = { src: 'tmdb', name: name, kind: 'movie', sort: 'popularity.desc', rel365: true, prov: prov, mon: mon, items: null, page: 0 }; popAll.push(c); return c; };
+    var mine = mk('🆕 Big new films – on your apps', ids, 'flatrate|free|ads');
+    newRelCache = [mine, mk('🆕 Big new films – to rent or buy', '', 'flatrate|free|ads|rent|buy')];
+    newRelCache[0].prov = ids;
+    return newRelCache;
   }
   /** Family films and TV on your apps. */
   var famCache = null;
@@ -2137,6 +2151,11 @@ var app = (function () {
       if (buyQ) { var q = buyQ.toLowerCase().trim().replace(/\s+(films?|movies?)$/, ''), kq = q.replace(/(ies)$/, 'y').replace(/([^s])s$/, '$1'), gq = BUY_GENRES.filter(function (g) { return g[0].toLowerCase() === q || (q.length > 3 && g[0].toLowerCase().indexOf(q) === 0) || (q === 'animated' && g[0] === 'Animation') || (q === 'scifi' || q === 'sci fi' ? g[0] === 'Sci-Fi' : false); })[0];
         cats.push({ src: 'buy', id: 'buyq', name: '🔍 "' + buyQ + '"', items: all.filter(function (it) { var md = buyMeta[it.yt] || {};
           return it.title.toLowerCase().indexOf(q) >= 0 || it.orig.toLowerCase().indexOf(q) >= 0 || (md.t && md.t.toLowerCase().indexOf(q) >= 0) || (kq.length > 2 && (md.k || []).some(function (w) { w = w.toLowerCase(); return w === kq || w === q || w.indexOf(kq + ' ') === 0 || w.indexOf(' ' + kq) >= 0; })) || (gq && (md.g || []).some(function (x) { return gq[1].indexOf(x) >= 0; })) || (/^(19|20)\d\d$/.test(q) && md.y === q); }) }); }
+      // New releases: films of yours released in the last 12 months, newest first
+      var yrAgo = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10), nowD = new Date().toISOString().slice(0, 10);
+      var newRel = all.filter(function (it) { var rd = (buyMeta[it.yt] || {}).rd || ''; return rd >= yrAgo && rd <= nowD; });
+      newRel.sort(function (x, y) { var X = buyMeta[x.yt].rd, Y = buyMeta[y.yt].rd; return X < Y ? 1 : X > Y ? -1 : 0; });
+      cats.push({ src: 'buy', id: 'buynew', name: '🆕 New releases', items: newRel });
       cats.push({ src: 'buy', id: 'buyall', name: 'All films', items: all });
       var dbl = doubleBill(all);
       if (dbl) cats.push({ src: 'buyfr', id: 'buydouble', name: '🎟 Tonight\'s double bill', items: dbl.items, hero: dbl.name });
@@ -2163,7 +2182,7 @@ var app = (function () {
       });
       var by = {}; all.forEach(function (it) { var L = letterOf(it.title); (by[L] = by[L] || []).push(it); });
       ['#'].concat('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')).forEach(function (L) { if (by[L]) cats.push({ src: 'buy', id: 'buy' + L, name: 'Starts with ' + L, items: by[L] }); });
-      cats.forEach(function (c) { if (c.src === 'buyfr') return; var m = buyCatSort(c.id); if (m !== 'az') c.items = buySorted(c.items, m); });   // each list in its own saved order
+      cats.forEach(function (c) { if (c.src === 'buyfr' || c.id === 'buynew') return; var m = buyCatSort(c.id); if (m !== 'az') c.items = buySorted(c.items, m); });   // each list in its own saved order
     }
     return [{ id: 'buy', name: 'My Purchases', cats: cats }];
   }
