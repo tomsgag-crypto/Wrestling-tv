@@ -1603,7 +1603,7 @@ var app = (function () {
     }, function () { return {}; });
   }
   // ITVX and Prime Video programmes: play the programme's own web page in Free TV (their TV apps only open at the home screen)
-  function itvWeb() { return window.Native && Native.openWeb && (settings.itvWeb == null ? !TOUCH : settings.itvWeb); }
+  function itvWeb() { return window.Native && Native.openWeb && (settings.itvWeb == null ? false : settings.itvWeb); }   // the ITVX app by default (its website only if switched on in Settings)
   function disneyWeb() { return window.Native && Native.openWeb && (settings.disneyWeb2 == null ? false : settings.disneyWeb2); }
   function primeWeb() { return window.Native && Native.openWeb && (settings.primeWeb2 == null ? false : settings.primeWeb2); }
   function slugify(t) { return String(t).toLowerCase().replace(/&/g, 'and').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
