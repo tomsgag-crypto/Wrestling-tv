@@ -4059,10 +4059,12 @@ var app = (function () {
     showPop({ title: c ? c.name : 'Options', opts: opts });
   }
   // ---------------------------------------------------------------- Football today: the live games on channels you can watch
-  var FB_NOT = /rugby|cricket|darts|\bnfl\b|\bnba\b|\bnhl\b|\bmlb\b|ice hockey|basketball|baseball|boxing|netball|tennis|snooker|\bufc\b|\bwwe\b|\bncaa\b|college|t20|test match|golf|horse|racing|handball|volleyball|futsal|esports?/i;
-  var FB_SKIP = /re-?play|re-?live|classic|highlights|preview|review|magazine|best of|greatest|archive|rewind|build-?up|analysis|pre-?match|post-?match|match of the day|\bmotd\b|soccer saturday|football daily|\bshow\b|\bgoals\b/i;
-  var FB_COMP = /women'?s super league|\bwsl\b|swpl|scottish (league|championship|cup|premiership)|league (one|two|1|2)\b|national league|\bmls\b|\bliga\b|brasileir|paulist|carioca|copa|s[eé]rie [ab]|eredivisie|primeira|super lig|saudi|afcon|africa cup|nations league|qualif|friendl|intercontinental|club world|supercopa|supercoppa|dfb|coupe|ligue|calcio|gol\b|futebol|campeonato/i;
-  var FB_CHAN = /sky sports (football|premier|main)|caz[eé]|ge tv|goat|golazo|premier sports|bbc alba|sportv|espn|football/i;
+  var FB_NOT = /rugby|cricket|darts|\bnfl\b|\bnba\b|\bnhl\b|\bmlb\b|ice hockey|basketball|baseball|boxing|netball|tennis|snooker|\bufc\b|\bmma\b|\bwwe\b|\baew\b|wrestl|nitro|smackdown|\braw\b|title match|\bncaa\b|college|t20|test match|golf|horse|racing|handball|volleyball|futsal|esports?/i;
+  var FB_OFF = /\bfood\b|cooking|\bdrive\b|quiz|\bnews\b|podcast|phone-?in|\bdebate\b|\btalk\b|panel|\bring\b/i;
+  var FB_TALK = /press conference|news conference|interview|reaction|\blive blog\b|\bpundits?\b|\bshow\b|magazine|re-?play|re-?live|classic|highlights|preview|review|best of|greatest|archive|rewind|build-?up|analysis|pre-?match|post-?match|match of the day|\bmotd\b|soccer saturday|football daily|\bgoals\b|\bhour\b|\bbehind\b|documentary|story of|\bhistory\b/i;
+  var FB_TEXT = /premier league|champions league|europa league|conference league|fa cup|carabao|\befl\b|sky bet|la ?liga|serie a|bundesliga|ligue 1|scottish (league|championship|cup|premiership)|league (one|two|1|2)\b|national league|\bfootball\b|soccer|brasileir|copa|libertadores|world cup|euro 20|women'?s super league|\bwsl\b|swpl|\bmls\b|paulist|carioca|s[eé]rie [ab]|eredivisie|primeira|super lig|saudi|afcon|africa cup|nations league|qualif|friendl|intercontinental|club world|supercopa|supercoppa|dfb|coupe de|campeonato|futebol/i;
+  var FB_STRONG = /premier league|champions league|europa league|conference league|fa cup|carabao|bundesliga|serie a|la ?liga|ligue 1|scottish premiership|women'?s super league|\bwsl\b|world cup|nations league|\bfootball\b|soccer/i;
+  var FB_CHAN = /sky sports (football|premier)|caz[eé]|ge tv|\bgoat\b|golazo|sportv/i;
   var FB_VS = /\s(v|vs\.?|x|versus)\s/i;
   /** Today's football (live now or still to come) on the channels in your guide: [{s, e, t, live, list:[{c, e}]}], earliest first. */
   function footballToday() {
@@ -4075,9 +4077,10 @@ var app = (function () {
       if (c.sec === 'Favourites' || c.movieCh || /^(yc|mc)/.test(c.id || '') || c.sec === 'My Movie Channels' || c.sec === 'Football on YouTube') return;
       (c.events || []).forEach(function (e) {
         if (e.e <= now || e.s >= end) return;
-        var t = String(e.t || '').replace(/^(live:?\s*|ao vivo:?\s*)/i, ''), all2 = t + ' ' + (e.sub || '') + ' ' + (e.desc || '');
-        if (!FB_VS.test(' ' + t + ' ') || FB_NOT.test(all2) || FB_SKIP.test(t) || /re-?play|highlights|classic/i.test(e.sub || '')) return;
-        if (!(FOOT_RE.test(all2) || FB_COMP.test(all2) || FB_CHAN.test(c.name + ' ' + (c.sec || '')))) return;
+        var t = String(e.t || '').replace(/^(live:?\s*|ao vivo:?\s*)/i, ''), ts = t + ' ' + (e.sub || ''), all2 = ts + ' ' + (e.desc || '');
+        if (e.e - e.s < 4500) return;   // a match slot is at least 75 minutes
+        if (!FB_VS.test(' ' + t + ' ') || FB_NOT.test(all2) || FB_OFF.test(ts) || FB_TALK.test(ts)) return;
+        if (!(FB_TEXT.test(ts) || FB_STRONG.test(e.desc || '') || FB_CHAN.test(c.name + ' ' + (c.sec || '')))) return;
         var core = t.indexOf(':') >= 0 && FB_VS.test(' ' + t.slice(t.lastIndexOf(':') + 1) + ' ') ? t.slice(t.lastIndexOf(':') + 1) : t;
         var key = core.toLowerCase().replace(/[^a-z0-9]+/g, '') + '|' + Math.round(e.s / 900);
         var g = groups[key];
