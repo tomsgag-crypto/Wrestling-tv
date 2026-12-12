@@ -4061,11 +4061,28 @@ var app = (function () {
   // ---------------------------------------------------------------- Football today: the live games on channels you can watch
   var FB_NOT = /rugby|cricket|darts|\bnfl\b|\bnba\b|\bnhl\b|\bmlb\b|ice hockey|basketball|baseball|boxing|netball|tennis|snooker|\bufc\b|\bmma\b|\bwwe\b|\baew\b|wrestl|nitro|smackdown|\braw\b|title match|\bncaa\b|college|t20|test match|golf|horse|racing|handball|volleyball|futsal|esports?/i;
   var FB_OFF = /\bfood\b|cooking|\bdrive\b|quiz|\bnews\b|podcast|phone-?in|\bdebate\b|\btalk\b|panel|\bring\b/i;
-  var FB_TALK = /press conference|news conference|interview|reaction|\blive blog\b|\bpundits?\b|\bshow\b|magazine|re-?play|re-?live|classic|highlights|preview|review|best of|greatest|archive|rewind|build-?up|analysis|pre-?match|post-?match|match of the day|\bmotd\b|soccer saturday|football daily|\bgoals\b|\bhour\b|\bbehind\b|documentary|story of|\bhistory\b/i;
+  var FB_TALK = /press conference|news conference|interview|reaction|\blive blog\b|\bpundits?\b|\bshow\b|magazine|re-?play|re-?live|classic|highlights|preview|review|best of|greatest|archive|rewind|build-?up|analysis|pre-?match|post-?match|pr[eé]-?jogo|p[oó]s-?jogo|esquenta|resenha|match of the day|\bmotd\b|soccer saturday|football daily|\bgoals\b|\bhour\b|\bbehind\b|documentary|story of|\bhistory\b/i;
   var FB_TEXT = /premier league|champions league|europa league|conference league|fa cup|carabao|\befl\b|sky bet|la ?liga|serie a|bundesliga|ligue 1|scottish (league|championship|cup|premiership)|league (one|two|1|2)\b|national league|\bfootball\b|soccer|brasileir|copa|libertadores|world cup|euro 20|women'?s super league|\bwsl\b|swpl|\bmls\b|paulist|carioca|s[eé]rie [ab]|eredivisie|primeira|super lig|saudi|afcon|africa cup|nations league|qualif|friendl|intercontinental|club world|supercopa|supercoppa|dfb|coupe de|campeonato|futebol/i;
   var FB_STRONG = /premier league|champions league|europa league|conference league|fa cup|carabao|bundesliga|serie a|la ?liga|ligue 1|scottish premiership|women'?s super league|\bwsl\b|world cup|nations league|\bfootball\b|soccer/i;
   var FB_CHAN = /sky sports (football|premier)|caz[eé]|ge tv|\bgoat\b|golazo|sportv/i;
   var FB_VS = /\s(v|vs\.?|x|versus)\s/i;
+  /** Tidy a fixture name: no emoji, [tags] or LIVE: labels, ALL CAPS to Title Case, one separator ("A v B"). */
+  function fbClean(x) {
+    x = String(x || '').replace(/[☀-➿\u{1F300}-\u{1FAFF}️]/gu, '').replace(/\[[^\]]*\]/g, '').replace(/^\s*(live|ao vivo)(:\s*|\s+)/i, '').split(' | ')[0].replace(/\s+/g, ' ').trim();
+    if (x === x.toUpperCase()) x = x.toLowerCase().replace(/(^|[\s'(-])([a-zà-ÿ])/g, function (m, a, b) { return a + b.toUpperCase(); });
+    return x;
+  }
+  /** The "A v B" of an event: from its title, else its episode line, else (for clear football listings) the description. */
+  function fbMatch(e) {
+    var t = fbClean(e.t), sb = fbClean(e.sub);
+    if (FB_VS.test(' ' + t + ' ')) return t;
+    if (FB_VS.test(' ' + sb + ' ')) return sb;
+    if (FB_TEXT.test(String(e.t || '') + ' ' + String(e.sub || ''))) {
+      var m = /([A-Z][\w.'’&-]*(?: [A-Z][\w.'’&-]*){0,3}) (?:v|vs\.?|x) ([A-Z][\w.'’&-]*(?: [A-Z][\w.'’&-]*){0,3})/.exec(fbClean(e.desc));
+      if (m) return m[1] + ' v ' + m[2];
+    }
+    return '';
+  }
   /** Today's football (live now or still to come) on the channels in your guide: [{s, e, t, live, list:[{c, e}]}], earliest first. */
   function footballToday() {
     var keep = [settings.guideType, settings.guideSec, settings.favOnly];
@@ -4077,20 +4094,19 @@ var app = (function () {
       if (c.sec === 'Favourites' || c.movieCh || /^(yc|mc)/.test(c.id || '') || c.sec === 'My Movie Channels' || c.sec === 'Football on YouTube') return;
       (c.events || []).forEach(function (e) {
         if (e.s >= end || e.e <= now - 86400) return;   // today and earlier (earlier showings tell us a later one is a repeat)
-        var t = String(e.t || '').replace(/^(live:?\s*|ao vivo:?\s*)/i, ''), ts = t + ' ' + (e.sub || ''), all2 = ts + ' ' + (e.desc || '');
-        if (e.e - e.s < 4500) return;   // a match slot is at least 75 minutes
-        if (!FB_VS.test(' ' + t + ' ') || FB_NOT.test(all2) || FB_OFF.test(ts) || FB_TALK.test(ts)) return;
+        var t = fbMatch(e).replace(/\s(vs\.?|x|versus)\s/i, ' v '), ts = String(e.t || '') + ' ' + String(e.sub || ''), all2 = ts + ' ' + (e.desc || '');
+        if (!t || e.e - e.s < 4500) return;   // a match slot is at least 75 minutes
+        if (FB_NOT.test(all2) || FB_OFF.test(ts) || FB_TALK.test(ts)) return;
         if (!(FB_TEXT.test(ts) || FB_STRONG.test(e.desc || '') || FB_CHAN.test(c.name + ' ' + (c.sec || '')))) return;
-        var core = t.indexOf(':') >= 0 && FB_VS.test(' ' + t.slice(t.lastIndexOf(':') + 1) + ' ') ? t.slice(t.lastIndexOf(':') + 1) : t;
-        var key = core.toLowerCase().replace(/[^a-z0-9]+/g, '');
-        (groups[key] = groups[key] || { t: core.trim(), items: [] }).items.push({ c: c, e: e });
+        var key = t.toLowerCase().replace(/\s(v|vs\.?|x|versus)\s/g, ' v ').replace(/[^a-z0-9]+/g, '');
+        (groups[key] = groups[key] || { t: t, items: [] }).items.push({ c: c, e: e });
       });
     });
     // the first showing of a game is the live one; anything later (the 10pm re-run of a lunchtime game) is a repeat and is dropped
     Object.keys(groups).forEach(function (k) {
       var G = groups[k], first = Math.min.apply(null, G.items.map(function (x) { return x.e.s; })), g = { s: first, e: 0, t: G.t, live: first <= now, list: [] };
       G.items.forEach(function (x) {
-        if (x.e.s > first + 2700) return;
+        if (x.e.s > first + 3600) return;
         g.e = Math.max(g.e, x.e.e);
         if (!g.list.some(function (y) { return y.c.id === x.c.id || y.c.name === x.c.name; })) g.list.push(x);
       });
