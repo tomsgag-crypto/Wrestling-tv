@@ -4093,11 +4093,12 @@ var app = (function () {
     var now = nowSec(), mid = new Date(); mid.setHours(24, 0, 0, 0); var end = mid.getTime() / 1000, groups = {}, out = [];
     all.forEach(function (c) {
       if (c.sec === 'Favourites' || c.movieCh || /^(yc|mc)/.test(c.id || '') || c.sec === 'My Movie Channels' || c.sec === 'Football on YouTube') return;
+      if (/fifa/i.test((c.name || '') + ' ' + (c.sec || ''))) return;   // FIFA+ is all archive matches, never live
       (c.events || []).forEach(function (e) {
         if (e.s >= end || e.e <= now - 86400) return;   // today and earlier (earlier showings tell us a later one is a repeat)
         var t = fbMatch(e).replace(/\s(vs\.?|x|versus)\s/i, ' v '), ts = String(e.t || '') + ' ' + String(e.sub || ''), all2 = ts + ' ' + (e.desc || '');
         if (!t || e.e - e.s < 4500) return;   // a match slot is at least 75 minutes
-        if (FB_NOT.test(all2) || FB_OFF.test(ts) || FB_TALK.test(ts)) return;
+        if (FB_NOT.test(all2) || FB_OFF.test(ts) || FB_TALK.test(ts) || /fifa\+|fifa plus/i.test(all2)) return;
         if (!(FB_TEXT.test(ts) || FB_STRONG.test(e.desc || '') || FB_CHAN.test(c.name + ' ' + (c.sec || '')))) return;
         var key = t.toLowerCase().replace(/\s(v|vs\.?|x|versus)\s/g, ' v ').replace(/[^a-z0-9]+/g, '');
         (groups[key] = groups[key] || { t: t, items: [] }).items.push({ c: c, e: e });
