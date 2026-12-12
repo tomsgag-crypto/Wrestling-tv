@@ -404,6 +404,16 @@
   .app .ad { font-size: 1.5vh; color: var(--dim); margin-top: .6vh; line-height: 1.35; }
   .app .st { position: absolute; bottom: 1.2vh; left: 1vw; font-size: 1.45vh; font-weight: 800; color: var(--accent); }
   .app .st.no { color: #ffb020; }
+  #fbScroll { width: 100%; height: 100%; overflow-y: auto; }
+  #fbList { padding: 1.6vh 2.4vw 4vh; }
+  .fbhdr { font-size: 1.6vh; font-weight: 900; letter-spacing: .15vw; color: var(--accent); text-transform: uppercase; margin-bottom: 1.2vh; }
+  .fbg { display: flex; align-items: center; gap: 1.6vw; padding: 1.4vh 1.4vw; margin-bottom: 1vh; border-radius: 1.4vh; background: linear-gradient(160deg, var(--panel2), var(--panel)); border: 2px solid var(--line); transition: transform .12s; }
+  .fbg.sel { border-color: var(--focus); transform: scale(1.015); box-shadow: 0 0 2.4vh rgba(var(--focus-rgb),.3); }
+  .fbt { min-width: 7vw; font-size: 2.2vh; font-weight: 900; color: var(--accent); }
+  .fbt.live { color: #ff4d4d; }
+  .fbm { flex: 1; font-size: 2.4vh; font-weight: 800; }
+  .fbc { font-size: 1.7vh; color: var(--dim); text-align: right; max-width: 38vw; }
+  .fbnone { font-size: 2.1vh; color: var(--dim); padding: 3vh 0; line-height: 1.5; }
   .app.sel { border-color: var(--focus); transform: scale(1.04); box-shadow: 0 0 2.4vh rgba(var(--focus-rgb),.3); }
   .setting { width: 35.8vw; min-height: 9vh; padding-bottom: 1.6vh; }
   .setting .an { font-size: 2vh; }
@@ -473,6 +483,7 @@
   <div id="top">
     <div id="logo"><span class="mk"></span><b>FREE TV</b></div>
     <div class="tab" data-v="guide">TV Guide</div>
+    <div class="tab" data-v="football">⚽ Football</div>
     <div class="tab" data-v="popular">Family</div>
     <div class="tab" data-v="ondemand">On Demand</div>
     <div class="tab" data-v="purchases">My Purchases</div>
@@ -494,6 +505,7 @@
     </div>
     <div class="view" id="v-lists"><div class="odBody"><div class="cats" id="lsCats"></div><div class="pane"><div class="grid full" id="lsGrid"></div></div></div></div>
     <div class="view" id="v-search"><div id="qbox"><input id="q" placeholder="Search programmes and films…" autocomplete="off"></div><div class="odBody"><div class="pane"><div class="grid full" id="sGrid"></div></div></div></div>
+    <div class="view" id="v-football"><div id="fbScroll"><div id="fbList"></div></div></div>
     <div class="view" id="v-apps"><div class="cats" id="appsScroll" style="width:100%;height:100%;max-height:none;display:block;overflow-y:auto"><div id="appsGrid"></div></div></div>
   </div>
   <div id="help"></div>

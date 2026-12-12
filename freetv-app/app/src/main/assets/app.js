@@ -2648,7 +2648,7 @@ var app = (function () {
   }
 
   // ---------------------------------------------------------------- state and views
-  var VIEWS = ['guide', 'popular', 'ondemand', 'purchases', 'lists', 'search', 'apps'];
+  var VIEWS = ['guide', 'football', 'popular', 'ondemand', 'purchases', 'lists', 'search', 'apps'];
   function isOD() { return view === 'ondemand' || view === 'popular' || view === 'purchases'; }
   var odStash = {};
   var view = 'guide', zone = 'main';                 // zone: 'tabs' or 'main'
@@ -2680,6 +2680,7 @@ var app = (function () {
     if (isOD()) ensureODItems();
     if (v === 'apps') refreshInstalled();
     if (v === 'lists') tidyReminders();
+    if (v === 'football') { fbRow = 0; fbCache.at = 0; }
     render();
     if (v === 'search' && zone === 'main' && sZone === 'input' && !TOUCH) setTimeout(function () { $('q').focus(); }, 50);
   }
@@ -2702,6 +2703,7 @@ var app = (function () {
     else if (view === 'lists') renderLists();
     else if (view === 'search') renderSearch();
     else if (view === 'apps') renderApps();
+    else if (view === 'football') renderFootball();
     renderHelp();
     placeMini();
   }
@@ -2712,6 +2714,7 @@ var app = (function () {
     else if (view === 'guide' && mini) h = '▶ <b>' + esc(mini.name) + '</b> is playing · <b>OK</b> on it for full screen · <b>Back</b> stops it · <b>OK</b> on another channel to switch';
     else if (view === 'guide') h = '<b>▲▼</b> channels · <b>◀▶</b> time · <b>OK</b> watch, or set a reminder · <b>hold OK</b> more · <b>▲</b> from the top: days, <b>filter & options</b>';
     else if (view === 'lists') h = '<b>OK</b> watch · <b>hold OK</b> remove, move or mark watched · <b>Menu</b> on a list: rename or delete';
+    else if (view === 'football') h = '<b>▲▼</b> choose a game · <b>OK</b> pick the channel to watch it on or set a reminder';
     else if (view === 'apps') h = '<b>OK</b> open the app (or install it) · settings are at the end';
     else h = '<b>OK</b> watch in its app · <b>hold OK</b> add to a list or mark watched · <b>CH −/+</b> page';
     if (loading.guide) h = '<span class="spinner"></span>Loading the TV guide… &nbsp; ' + h;
@@ -4090,6 +4093,32 @@ var app = (function () {
     if (!chans.some(function (x) { return x.id === id; })) { settings.guideType = ''; settings.guideSec = ''; settings.favOnly = false; saveSettings(); buildChans(); }
     zap(id);
   }
+  // the Football tab: today's games as a list
+  var fbRow = 0, fbCache = { at: 0, games: [] };
+  function fbGames() {
+    if (Date.now() - fbCache.at > 30000) { try { fbCache = { at: Date.now(), games: footballToday() }; } catch (x) { console.log('football failed ' + x); fbCache = { at: Date.now(), games: [] }; } }
+    return fbCache.games;
+  }
+  function renderFootball() {
+    var g = fbGames(), d = new Date();
+    if (fbRow >= g.length) fbRow = Math.max(0, g.length - 1);
+    var hd = '<div class="fbhdr">⚽ Football today · ' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate() + ' · ' + g.length + (g.length === 1 ? ' game' : ' games') + ' on channels you can watch</div>';
+    $('fbList').innerHTML = hd + (g.length ? g.map(function (x, i) {
+      var names = x.list.map(function (y) { return y.c.name; });
+      return '<div class="fbg' + (i === fbRow && zone === 'main' ? ' sel' : '') + '" data-i="' + i + '"><div class="fbt' + (x.live ? ' live' : '') + '">' + (x.live ? '● LIVE' : clock(x.s)) + '</div><div class="fbm">' + esc(x.t) + '</div><div class="fbc">' + esc(names.join(' · ')) + '</div></div>';
+    }).join('') : '<div class="fbnone">No live football on your channels for the rest of today. If the guide is still loading, check again in a minute.</div>');
+    var sel = $('fbList').querySelector('.fbg.sel');
+    if (sel) scrollInto($('fbScroll'), sel);
+  }
+  function footballKey(k) {
+    var g = fbGames();
+    if (k === 'up') { if (fbRow === 0) { zone = 'tabs'; render(); return; } fbRow--; }
+    else if (k === 'down') fbRow = Math.min(g.length - 1, fbRow + 1);
+    else if (k === 'pagedown') fbRow = Math.min(g.length - 1, fbRow + 6);
+    else if (k === 'pageup') fbRow = Math.max(0, fbRow - 6);
+    else if (k === 'ok' && g[fbRow]) { footballGame(g[fbRow]); return; }
+    render();
+  }
   function footballMenu() {
     var games = footballToday(), sub = function (f) { return function () { setTimeout(f, 0); }; }, opts = [];
     games.forEach(function (g) {
@@ -4106,8 +4135,9 @@ var app = (function () {
       if (!g.live) remindOpts(progItem(x.c, x.e)).forEach(function (o) { opts.push(o); });
       opts.push({ label: (g.live ? '▶ Watch on ' : '▶ Open ') + x.c.name + (g.live ? '' : ' now'), fn: function () { footballWatch(x.c.id); } });
     });
-    opts.push({ label: 'Back to football today', fn: sub(footballMenu) });
-    showPop({ title: g.t + ' · ' + (g.live ? 'live now' : clock(g.s)), opts: opts, onBack: footballMenu });
+    var inTab = view === 'football';
+    opts.push(inTab ? { label: 'Back' } : { label: 'Back to football today', fn: sub(footballMenu) });
+    showPop({ title: g.t + ' · ' + (g.live ? 'live now' : clock(g.s)), opts: opts, onBack: inTab ? null : footballMenu });
   }
   /** Genres for the guide (counts are for the place you've picked under "Channels from"). */
   function genreGuideMenu() {
@@ -4158,7 +4188,7 @@ var app = (function () {
       refreshInstalled(); if (!SPORTS && !BUYONLY) { syncApply(); if (window.Native && Native.syncNow) Native.syncNow(); } var oraw = window.Native && Native.virginOwned ? Native.virginOwned() : ''; if (oraw !== ownedRaw) { buildChans(); buildFilmsOnTV(); } if (Date.now() - guideAt > 3 * 3600 * 1000) loadGuide(); render(); return true; }
     if (pop) { popKey(k); return true; }
     if (zone === 'tabs') {
-      var VV = BUYONLY ? ['purchases', 'lists'] : SPORTS ? ['guide', 'apps'] : VIEWS, i = VV.indexOf(view);   // Sky Sports TV has just the guide and Apps
+      var VV = BUYONLY ? ['purchases', 'lists'] : SPORTS ? ['guide', 'football', 'apps'] : VIEWS, i = VV.indexOf(view);   // Sky Sports TV has just the guide and Apps
       if (k === 'left') { if (i > 0) setView(VV[i - 1]); }            // stops at TV Guide
       else if (k === 'right') { if (i < VV.length - 1) setView(VV[i + 1]); }   // stops at Apps
       else if (k === 'down' || k === 'ok') { zone = 'main'; if (isOD()) { var oi = odItems(); if (oi.length) { odZone = 'grid'; if (odRow >= oi.length) odRow = 0; } else odZone = 'src'; } if (view === 'search') { sZone = 'input'; setTimeout(function () { $('q').focus(); }, 30); } render(); }
@@ -4172,6 +4202,7 @@ var app = (function () {
     else if (view === 'lists') lsKey(k);
     else if (view === 'search') searchKey(k);
     else if (view === 'apps') appsKey(k);
+    else if (view === 'football') footballKey(k);
     return true;
   }
   var backFromFull = false;   // set when Back sent the corner channel full screen; any other key clears it
@@ -4304,6 +4335,7 @@ var app = (function () {
     }
     if (t.classList.contains('gch')) { gRow = +t.getAttribute('data-r'); gT = nowSec(); render(); return; }
     if (t.classList.contains('app')) { apRow = +t.getAttribute('data-i'); appsKey('ok'); return; }
+    if (t.classList.contains('fbg')) { fbRow = +t.getAttribute('data-i'); footballKey('ok'); return; }
     if (t.classList.contains('cat')) {
       var cats = [].slice.call(t.parentNode.querySelectorAll('.cat:not(.hdr)')), i = cats.indexOf(t);
       if (i < 0) return;
@@ -4343,8 +4375,8 @@ var app = (function () {
   if (SPORTS) {
     document.title = 'Sky Sports TV';
     document.body.classList.add('sports');
-    [].forEach.call(document.querySelectorAll('.tab'), function (t) { if (!/^(guide|apps)$/.test(t.getAttribute('data-v'))) t.style.display = 'none'; });
-    if (!/^(guide|apps)$/.test(view)) view = 'guide';
+    [].forEach.call(document.querySelectorAll('.tab'), function (t) { if (!/^(guide|football|apps)$/.test(t.getAttribute('data-v'))) t.style.display = 'none'; });
+    if (!/^(guide|football|apps)$/.test(view)) view = 'guide';
     var lb = document.querySelector('#logo b'); if (lb) lb.textContent = 'SKY SPORTS TV';
   }
   if (BUYONLY) {
