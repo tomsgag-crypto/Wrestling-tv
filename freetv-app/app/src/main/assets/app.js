@@ -4076,17 +4076,25 @@ var app = (function () {
     all.forEach(function (c) {
       if (c.sec === 'Favourites' || c.movieCh || /^(yc|mc)/.test(c.id || '') || c.sec === 'My Movie Channels' || c.sec === 'Football on YouTube') return;
       (c.events || []).forEach(function (e) {
-        if (e.e <= now || e.s >= end) return;
+        if (e.s >= end || e.e <= now - 86400) return;   // today and earlier (earlier showings tell us a later one is a repeat)
         var t = String(e.t || '').replace(/^(live:?\s*|ao vivo:?\s*)/i, ''), ts = t + ' ' + (e.sub || ''), all2 = ts + ' ' + (e.desc || '');
         if (e.e - e.s < 4500) return;   // a match slot is at least 75 minutes
         if (!FB_VS.test(' ' + t + ' ') || FB_NOT.test(all2) || FB_OFF.test(ts) || FB_TALK.test(ts)) return;
         if (!(FB_TEXT.test(ts) || FB_STRONG.test(e.desc || '') || FB_CHAN.test(c.name + ' ' + (c.sec || '')))) return;
         var core = t.indexOf(':') >= 0 && FB_VS.test(' ' + t.slice(t.lastIndexOf(':') + 1) + ' ') ? t.slice(t.lastIndexOf(':') + 1) : t;
-        var key = core.toLowerCase().replace(/[^a-z0-9]+/g, '') + '|' + Math.round(e.s / 900);
-        var g = groups[key];
-        if (!g) { g = groups[key] = { s: e.s, e: e.e, t: core.trim(), live: e.s <= now, list: [] }; out.push(g); }
-        if (!g.list.some(function (x) { return x.c.id === c.id || x.c.name === c.name; })) g.list.push({ c: c, e: e });
+        var key = core.toLowerCase().replace(/[^a-z0-9]+/g, '');
+        (groups[key] = groups[key] || { t: core.trim(), items: [] }).items.push({ c: c, e: e });
       });
+    });
+    // the first showing of a game is the live one; anything later (the 10pm re-run of a lunchtime game) is a repeat and is dropped
+    Object.keys(groups).forEach(function (k) {
+      var G = groups[k], first = Math.min.apply(null, G.items.map(function (x) { return x.e.s; })), g = { s: first, e: 0, t: G.t, live: first <= now, list: [] };
+      G.items.forEach(function (x) {
+        if (x.e.s > first + 2700) return;
+        g.e = Math.max(g.e, x.e.e);
+        if (!g.list.some(function (y) { return y.c.id === x.c.id || y.c.name === x.c.name; })) g.list.push(x);
+      });
+      if (g.e > now && first < end) out.push(g);
     });
     out.sort(function (a, b) { return a.s - b.s; });
     return out;
