@@ -3169,7 +3169,7 @@ var app = (function () {
             if (g[6]) kw.push(g[6]);
           } else { if (d.gids) gs.push(String(d.gids)); if (d.kw) kw.push(d.kw); if (!d.gids && !d.kw) ok = false; }
           if (!ok) return;
-          r.c = { src: 'tmdb', name: d.name, kind: c.kind, sort: c.sort, prov: c.prov, mon: c.mon, region: c.region, svcKey: c.svcKey, rowOf: c, origin: (g && g[4]) || c.origin,
+          r.c = { src: 'tmdb', name: d.name, kind: c.kind, sort: c.sort, prov: c.prov, mon: c.mon, region: c.region, svcKey: c.svcKey, rowOf: c, rel365: c.rel365, origin: (g && g[4]) || c.origin,
             genres: gs.join(','), kwn: kw, cert: d.s ? (d.s[3] || g[5]) : d.cert, items: null, page: 0 };
         } else r.test = d.s ? subText(d.s) : (d.re ? function (re) { return function (t) { return re.test(t); }; }(d.re) : null);
         if (r.c || r.test) rows.push(r);
