@@ -1910,7 +1910,6 @@ var app = (function () {
     if (view === 'popular') return familySources();   // the tab is now Family
     if (view === 'purchases') return buySources();
     var out = [];
-    out.push({ id: 'newrel', name: '🆕 New Releases', cats: newRelCats() });
     if (streamCats.length) out.push({ id: 'family', name: 'Genres', cats: familyCats() });
     if (streamCats.some(function (c) { return c.origin; })) out.push({ id: 'british', name: 'British', cats: streamCats.filter(function (c) { return c.origin; }) });
     out.push({ id: 'rec', name: 'Recommended', cats: recCats() }, { id: 'tv', name: 'On TV', cats: [filmsOnTV] });
@@ -1925,18 +1924,6 @@ var app = (function () {
     } else if (!tmdbKey) out.push({ id: 'free', name: 'Streaming apps', cats: [{ src: 'msg', name: 'Needs a TMDB key (see Apps)', items: [] }] });
     return out;
   }
-  /** New Releases: big films from the last 12 months, most popular first (on your apps, then anywhere you can watch or rent). */
-  var newRelCache = null;
-  function newRelCats() {
-    if (newRelCache && newRelCache[0].prov === myProvIds().join('|')) return newRelCache;   // rebuilt if your apps change
-    var ids = myProvIds().join('|');
-    if (!ids) return [{ src: 'msg', name: tmdbKey ? 'Loading…' : 'Needs a TMDB key (see Apps)', items: [] }];
-    var mk = function (name, prov, mon) { var c = { src: 'tmdb', name: name, kind: 'movie', sort: 'popularity.desc', rel365: true, prov: prov, mon: mon, items: null, page: 0 }; popAll.push(c); return c; };
-    var mine = mk('🆕 Big new films – on your apps', ids, 'flatrate|free|ads');
-    newRelCache = [mine, mk('🆕 Big new films – to rent or buy', '', 'flatrate|free|ads|rent|buy')];
-    newRelCache[0].prov = ids;
-    return newRelCache;
-  }
   /** Family films and TV on your apps. */
   var famCache = null;
   function familyCats() {
@@ -1945,6 +1932,8 @@ var app = (function () {
     if (!ids) return [{ src: 'msg', name: 'Loading…', items: [] }];
     var mk = function (name, kind, sort, gen, fresh) { var c = { src: 'tmdb', name: name, kind: kind, sort: sort, fresh: fresh, prov: ids, mon: 'flatrate|free|ads', genres: gen, items: null, page: 0 }; popAll.push(c); return c; };
     famCache = [];
+    // New releases: well-known films from the last 12 months, most popular first, at the top of the list
+    famCache.push(mk('🆕 New releases', 'movie', 'popularity.desc')); famCache[0].rel365 = true;
     // every genre, films and TV, down the side (no drop-down needed); family has its own tab
     OD_GENRES.forEach(function (g, i) {
       if (!i || /family/i.test(g[0]) || g[4] || g[5]) return;
