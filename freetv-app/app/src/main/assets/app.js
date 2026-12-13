@@ -3019,6 +3019,15 @@ var app = (function () {
     if (el.offsetTop < box.scrollTop) box.scrollTop = Math.max(0, el.offsetTop - 16);
   }
   function colsOf(box) { var t = getComputedStyle(box).gridTemplateColumns; return t && t !== 'none' ? t.split(' ').length : 4; }
+  /** Move the highlight onto / off a card in place: the poster image stays put instead of being rebuilt and decoded again (much smoother on the Chromecast). */
+  function selCard(el, it, on) {
+    el.classList.toggle('sel', !!on);
+    if (el.hasAttribute('data-yt')) {
+      var tx = el.querySelector(':scope > .tx');
+      if (on && !tx && it) { tx = document.createElement('div'); tx.className = 'tx'; tx.innerHTML = '<div class="t">' + esc(it.title) + '</div>'; var sp = el.querySelector(':scope > .spine'); el.insertBefore(tx, sp || null); }
+      else if (!on && tx) tx.remove();
+    }
+  }
   /** Draw a grid of cards; long lists only draw what's near the selection. */
   var gridVer = 0;   // bumped by anything other than moving (OK, hold, Back, new data) so the grid is redrawn in full
   function drawGrid(box, items, row, emptyMsg, active) {
@@ -3031,7 +3040,7 @@ var app = (function () {
         [g.sel, selNow].forEach(function (i) {
           if (i < from || i >= to) return;
           var el = box.querySelector('.card[data-i="' + i + '"]'); if (!el) return;
-          var t = document.createElement('div'); t.innerHTML = card(items[i], i === selNow, i); if (t.firstChild) el.replaceWith(t.firstChild);
+          selCard(el, items[i], i === selNow);
         });
         g.sel = selNow;
       }
@@ -3208,13 +3217,25 @@ var app = (function () {
     var selR = active ? rowsSt.r : -1, selC = cur ? cols[cur.name] || 0 : 0;
     var shown = function (r) { return Math.min(r.items.length, Math.max(30, ((cols[r.name] || 0) + 20))); };
     var g = box._rows;
-    if (g && g.sig === sig && rows.every(function (r, i) { return !r.items || g.shown[i] === shown(r); })) {
-      // only moving: redraw the card you left and the one you're on
+    if (g && g.sig === sig) {
+      // moving along a row past what's drawn: add the next cards to that row only, not the whole page
+      rows.forEach(function (r, i) {
+        if (!r.items || shown(r) <= g.shown[i]) return;
+        var strip = box.querySelector('.srow[data-r="' + i + '"] .srs'); if (!strip) return;
+        var h2 = ''; for (var cj = g.shown[i], n2 = shown(r); cj < n2; cj++) h2 += card(r.items[cj], i === selR && cj === selC, cj);
+        var w2 = document.createElement('div'); w2.innerHTML = h2;
+        while (w2.firstChild) {
+          var nc = w2.firstChild; strip.appendChild(nc);
+          if (view === 'purchases' && nc.classList && nc.classList.contains('still') && nc.classList.contains('poster')) { var it2 = r.items[+nc.getAttribute('data-i')]; if (it2 && buyNoPoster[it2.yt] == null) buyPoster(it2, nc.querySelector('.im')); }
+        }
+        g.shown[i] = shown(r);
+      });
+      // only moving: update the card you left and the one you're on
       if (g.selR !== selR || g.selC !== selC) {
         [[g.selR, g.selC, false], [selR, selC, true]].forEach(function (p) {
           var r = rows[p[0]]; if (!r || !r.items || !r.items[p[1]]) return;
           var el = box.querySelector('.srow[data-r="' + p[0] + '"] .card[data-i="' + p[1] + '"]'); if (!el) return;
-          var t = document.createElement('div'); t.innerHTML = card(r.items[p[1]], p[2], p[1]); if (t.firstChild) el.replaceWith(t.firstChild);
+          selCard(el, r.items[p[1]], p[2]);
         });
         g.selR = selR; g.selC = selC;
       }

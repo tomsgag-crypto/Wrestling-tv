@@ -350,7 +350,8 @@
     grid-template-columns: repeat(4, 1fr); grid-auto-rows: max-content; gap: 2vh 1.2vw; align-content: start; scrollbar-width: none; }
   .grid::-webkit-scrollbar { display: none; }
   .grid.full { top: 0; }
-  .card { position: relative; border-radius: 1.2vh; overflow: hidden; background: var(--panel2); border: 2px solid transparent; transition: transform .12s; will-change: transform; }
+  .card { position: relative; border-radius: 1.2vh; overflow: hidden; background: var(--panel2); border: 2px solid transparent; transition: transform .12s; }
+  .card.sel { will-change: transform; }
   .card .im { width: 100%; aspect-ratio: 16 / 9; background: var(--card) center/cover no-repeat; position: relative; }
   @supports not (aspect-ratio: 1) { .card .im { height: 10vw; } #v-search .card .im { height: 8.4vw; } }
   .card .im .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1vh 1vw; text-align: center;
