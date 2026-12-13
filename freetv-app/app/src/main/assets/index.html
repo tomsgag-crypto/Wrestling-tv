@@ -40,7 +40,7 @@
   html[data-shop=vhs] body.purchases #odGrid .card.sel { z-index: 6; }
   html[data-shop=vhs] body.purchases #odGrid .card.sel .spine { background: linear-gradient(90deg, #000, hsl(var(--h), 60%, 30%), #000); }
   html[data-shop=vhs] body.purchases #odGrid .card.sel .im { display: block; position: absolute; width: 15vh; height: 21.6vh; left: 110%; top: 2vh; aspect-ratio: auto;
-    border: .35vh solid #ddd; border-radius: .4vh; box-shadow: 0 2vh 5vh rgba(0,0,0,.8); animation: vhsOut .22s ease-out; }
+    border: .35vh solid #ddd; border-radius: .4vh; box-shadow: 0 .8vh 1.6vh rgba(0,0,0,.8); }
   html[data-shop=vhs] body.purchases #odGrid .card.sel:nth-child(16n+14) .im, html[data-shop=vhs] body.purchases #odGrid .card.sel:nth-child(16n+15) .im,
   html[data-shop=vhs] body.purchases #odGrid .card.sel:nth-child(16n) .im { left: auto; right: 110%; }
   @keyframes vhsOut { from { transform: translateX(-60%) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -48,7 +48,6 @@
     background: repeating-linear-gradient(to bottom, rgba(0,0,0,.16) 0, rgba(0,0,0,.16) 1px, transparent 1px, transparent 3px); }
   html[data-shop=vhs] body.purchases #hero .ht { font-family: 'Courier New', monospace; color: #8dff8d; text-shadow: 0 0 .8vh rgba(120,255,120,.6); letter-spacing: .05em; }
   html[data-shop=vhs] body.purchases #hero .ht::before { content: '▶ PLAY  '; color: #8dff8d; }
-  html[data-shop=vhs] body.purchases #hero { filter: saturate(1.25) contrast(1.05); }
   html[data-shop=vhs] body.purchases #odGrid.glitch { animation: vhsGlitch .38s steps(2); }
   @keyframes vhsGlitch { 0% { transform: skewX(6deg) translateX(-1vw); filter: hue-rotate(90deg) saturate(3); } 40% { transform: skewX(-4deg) translateX(1vw); filter: hue-rotate(-60deg); clip-path: inset(10% 0 30% 0); }
     70% { transform: translateY(.6vh); filter: contrast(2); clip-path: inset(40% 0 5% 0); } 100% { transform: none; filter: none; clip-path: none; } }

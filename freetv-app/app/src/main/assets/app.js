@@ -3073,7 +3073,7 @@ var app = (function () {
     var hero = $('hero');
     if (!it) { hero.style.backgroundImage = ''; hero.querySelector('.ht').textContent = ''; hero.querySelector('.hs').textContent = ''; hero.querySelector('.hd').textContent = ''; return; }
     var img = it.big || it.img;
-    clearTimeout(setHero.t); setHero.t = setTimeout(function () { hero.style.backgroundImage = img ? 'url("' + img + '")' : ''; }, 180);
+    clearTimeout(setHero.t); setHero.t = setTimeout(function () { hero.style.backgroundImage = img ? 'url("' + img + '")' : ''; }, view === 'purchases' ? 450 : 180);
     hero.querySelector('.ht').textContent = it.title;
     var now = nowSec();
     hero.querySelector('.hs').textContent = it.src === 'tv' ? it.chName + '  ·  ' + dayWord(it.s) + ' ' + clock(it.s) + (it.s <= now && it.e > now ? '  ·  on now' : '')
