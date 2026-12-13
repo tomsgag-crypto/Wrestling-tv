@@ -2067,15 +2067,13 @@ var app = (function () {
       return { sec: sec, id: 'yc' + k, name: (c.g === 'f' ? '⚽ ' : '📺 ') + c.n, cat: 'Sports', movieCh: 1, events: ev };
     }).filter(Boolean);
   }
-  /** Is this film really a Christmas film? Strong keywords or Christmas in the title; a bare "christmas" tag doesn't count on horror films (Calvaire), and "christmas tree" never does (Hell House LLC II). */
+  /** Is this film really a Christmas film? Christmas in the title, or the film database's Christmas keywords ("christmas tree" doesn't count: Hell House LLC II). XMAS_NOT lists films that are only set at Christmas (TMDB ids, e.g. Calvaire). */
+  var XMAS_NOT = { 12517: 1 };
   function isXmasFilm(md, title) {
     md = md || {};
+    if (XMAS_NOT[md.tm]) return false;
     if (/\b(christmas|xmas)\b/i.test(title || '')) return true;
-    var horror = (md.g || []).indexOf(27) >= 0;
-    return (md.k || []).some(function (k) {
-      if (/^(christmas (eve|party|horror|carol|present|spirit|movie|magic|special|comedy|romance)|santa claus|killer santa claus|xmas)$/i.test(k)) return true;
-      return !horror && /^(christmas|santa)$/i.test(k);
-    });
+    return (md.k || []).some(function (k) { return /^(christmas|christmas (eve|party|horror|carol|present|spirit|movie|magic|special|comedy|romance)|santa claus|killer santa claus|santa|xmas)$/i.test(k); });
   }
   function movieChannels(sec) {
     if (!buy || !buy.length || !Object.keys(buyMeta).length) return [];
