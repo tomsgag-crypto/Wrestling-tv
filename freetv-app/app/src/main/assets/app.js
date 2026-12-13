@@ -2067,6 +2067,16 @@ var app = (function () {
       return { sec: sec, id: 'yc' + k, name: (c.g === 'f' ? '⚽ ' : '📺 ') + c.n, cat: 'Sports', movieCh: 1, events: ev };
     }).filter(Boolean);
   }
+  /** Is this film really a Christmas film? Strong keywords or Christmas in the title; a bare "christmas" tag doesn't count on horror films (Calvaire), and "christmas tree" never does (Hell House LLC II). */
+  function isXmasFilm(md, title) {
+    md = md || {};
+    if (/\b(christmas|xmas)\b/i.test(title || '')) return true;
+    var horror = (md.g || []).indexOf(27) >= 0;
+    return (md.k || []).some(function (k) {
+      if (/^(christmas (eve|party|horror|carol|present|spirit|movie|magic|special|comedy|romance)|santa claus|killer santa claus|xmas)$/i.test(k)) return true;
+      return !horror && /^(christmas|santa)$/i.test(k);
+    });
+  }
   function movieChannels(sec) {
     if (!buy || !buy.length || !Object.keys(buyMeta).length) return [];
     var films = buy.filter(function (x) { var md = buyMeta[x.id] || {}; return !md.dup && !md.x && md.tm; }).map(function (x) {
@@ -2080,7 +2090,7 @@ var app = (function () {
         if (!ch[1]) return true;
         if (ch[1] === 'new') return +(f.md.y || 0) >= 2024;
         if (ch[1] === 'kids') return /^(GB:(U|PG)|US:(G|PG))$/.test(f.md.cr || '') && (f.md.g || []).some(function (g) { return g === 10751 || g === 16; }) && (f.md.g || []).indexOf(27) < 0;
-        if (typeof ch[1] === 'string') return (f.md.k || []).some(function (k) { return /^(christmas|christmas (eve|party|horror|carol|present|spirit|movie|magic)|santa claus|santa)$/i.test(k); }) || f.t.toLowerCase().indexOf(ch[1]) >= 0;
+        if (typeof ch[1] === 'string') return ch[1] === 'christmas' ? isXmasFilm(f.md, f.t) : f.t.toLowerCase().indexOf(ch[1]) >= 0 || (f.md.k || []).indexOf(ch[1]) >= 0;
         return ch[1].some(function (g) { return (f.md.g || []).indexOf(g) >= 0; });
       });
       if (list.length < 3) return null;
@@ -2159,7 +2169,7 @@ var app = (function () {
         if (open1) cats.push({ src: 'buyfr', id: 'buyfr1', name: '🎬 ' + open1.name, items: open1.items });
       }
       // Christmas films: by the film database's keywords, or Christmas in the title
-      var xm = all.filter(function (it) { var md = buyMeta[it.yt] || {}; return (md.k || []).some(function (w) { return /christmas|santa claus|xmas/i.test(w); }) || /christmas|xmas/i.test(it.title); });
+      var xm = all.filter(function (it) { return isXmasFilm(buyMeta[it.yt], it.title); });
       if (xm.length) cats.push({ src: 'buy', id: 'buyxmas', name: '🎄 Christmas', items: xm, subKey: 'xmas' });
       if (Object.keys(buyMeta).length) BUY_GENRES.forEach(function (g) {
         var its = all.filter(function (it) { var gg = (buyMeta[it.yt] || {}).g || []; return g[1].some(function (x) { return gg.indexOf(x) >= 0; }); });
