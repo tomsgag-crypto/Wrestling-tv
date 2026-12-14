@@ -196,7 +196,7 @@ var app = (function () {
       if (settings[a[1]]) h.setAttribute(a[0], settings[a[1]]); else h.removeAttribute(a[0]);
     });
     h.classList.toggle('xmas', isXmas());
-    h.classList.toggle('nosnow', settings.snow === 'off');
+    h.classList.add('nosnow');   // snow has been removed – just the tree
     h.classList.toggle('kids', !!settings.kids);
     if (typeof snowStart === 'function') snowStart();
     if (typeof fireworks === 'function') fireworks();
@@ -209,7 +209,6 @@ var app = (function () {
     shopStyle: ['My Purchases style', [['', 'Posters'], ['vhs', 'Video shop (VHS boxes on shelves)']]],
     odStyle: ['On Demand & My Purchases style', [['', 'Original'], ['cinema', 'Cinema (marquee lights and curtains)']]],
     xmas: ['Seasons', [['', 'Automatic – Halloween, Bonfire Night and Christmas'], ['on', 'Christmas now'], ['halloween', 'Halloween now'], ['bonfire', 'Bonfire Night now'], ['off', 'Off']]],
-    snow: ['Christmas snow', [['', 'Falling snow and the tree'], ['off', 'Just the Christmas tree (no snow – quicker)']]],
     filmIntro: ['Before a film', [['', 'Nothing'], ['1', 'Film-night countdown and "switch off your phones"']]],
     wrestleIntro: ['Wrestling channels', [['', 'Straight in'], ['1', 'Entrance – pyro, lights and the channel name']]],
     movieIdent: ['Movie channels', [['', 'Straight in'], ['1', 'Free TV ident and "Coming up next" card']]],
@@ -581,7 +580,7 @@ var app = (function () {
   var guideAt = 0;
   function isoSec(s) { return Date.parse(String(s).replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) / 1000; }
   function dur(p) { var m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(p || ''); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; }
-  var DAYS = 8, day0 = Math.floor(nowSec() / 86400) * 86400;
+  var DAYS = 21, day0 = Math.floor(nowSec() / 86400) * 86400;
   var dayLoads = {}, skyLoads = {};
   freely = { order: [], ch: {} };
   function mergeFreely(progs) {
@@ -599,7 +598,7 @@ var app = (function () {
       ch.events.sort(function (a, b) { return a.s - b.s; });
     });
   }
-  /** Day d (0 = today … 7) of the Freeview guide; each day is fetched once. */
+  /** Day d (0 = today … up to 20) of the Freeview guide; each day is fetched once. */
   var dayFailed = {};
   function loadDay(d) {
     if (d < 0 || d >= DAYS) return Promise.resolve();
@@ -607,6 +606,8 @@ var app = (function () {
     if (!dayLoads[d] && dayFailed[d] && Date.now() - dayFailed[d] < 120000) return Promise.resolve();
     if (!dayLoads[d]) dayLoads[d] = getJSON('https://www.freely.co.uk/api/tv-guide?nid=64865&start=' + (day0 + d * 86400)).then(function (j) {
       mergeFreely(j.data.programs); delete dayFailed[d];
+      // if the listings stop before 3 weeks, the guide stops there too
+      if (d >= 7 && !j.data.programs.some(function (c) { return c.events && c.events.length; })) DAYS = Math.min(DAYS, d);
     }).catch(function () { delete dayLoads[d]; dayFailed[d] = Date.now(); });
     return dayLoads[d];
   }
