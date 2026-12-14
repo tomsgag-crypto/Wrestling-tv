@@ -3033,7 +3033,15 @@ var app = (function () {
   var gridVer = 0;   // bumped by anything other than moving (OK, hold, Back, new data) so the grid is redrawn in full
   function drawGrid(box, items, row, emptyMsg, active) {
     if (!items.length) { box.innerHTML = '<div class="empty">' + emptyMsg + '</div>'; return; }
-    var cols = colsOf(box), from = TOUCH ? 0 : Math.max(0, Math.floor((row - 40) / cols) * cols), to = Math.min(items.length, TOUCH ? 300 : from + 100), h = '';
+    // phone: draw 300 cards, and 300 more each time you scroll near the bottom (not a fixed cap)
+    if (TOUCH) {
+      if (box._tli !== items) { box._tli = items; box._tl = 300; }
+      box._ga = [items, row, emptyMsg, active];
+      if (!box._sl) { box._sl = 1; box.addEventListener('scroll', function () {
+        if (box._ga && box._tl < box._ga[0].length && box.scrollTop + box.clientHeight * 3 > box.scrollHeight) { box._tl += 300; drawGrid.apply(null, [box].concat(box._ga)); }
+      }, { passive: true }); }
+    }
+    var cols = colsOf(box), from = TOUCH ? 0 : Math.max(0, Math.floor((row - 40) / cols) * cols), to = Math.min(items.length, TOUCH ? Math.max(300, box._tl || 300, row + 60) : from + 100), h = '';
     // moving round the same page of cards: only redraw the card you left and the one you're on (much smoother on the Chromecast)
     var g = box._g, selNow = active ? row : -1;
     if (g && g.items === items && g.from === from && g.to === to && g.view === view && g.len === items.length && g.first === box.firstElementChild && g.first && g.ver === gridVer) {
