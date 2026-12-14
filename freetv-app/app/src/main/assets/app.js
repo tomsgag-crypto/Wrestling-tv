@@ -580,7 +580,7 @@ var app = (function () {
   var guideAt = 0;
   function isoSec(s) { return Date.parse(String(s).replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) / 1000; }
   function dur(p) { var m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(p || ''); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; }
-  var DAYS = 21, day0 = Math.floor(nowSec() / 86400) * 86400;
+  var DAYS = 11, day0 = Math.floor(nowSec() / 86400) * 86400;
   var dayLoads = {}, skyLoads = {};
   freely = { order: [], ch: {} };
   function mergeFreely(progs) {
@@ -598,7 +598,7 @@ var app = (function () {
       ch.events.sort(function (a, b) { return a.s - b.s; });
     });
   }
-  /** Day d (0 = today … up to 20) of the Freeview guide; each day is fetched once. */
+  /** Day d (0 = today … up to 10) of the Freeview guide; each day is fetched once. */
   var dayFailed = {};
   function loadDay(d) {
     if (d < 0 || d >= DAYS) return Promise.resolve();
@@ -606,7 +606,7 @@ var app = (function () {
     if (!dayLoads[d] && dayFailed[d] && Date.now() - dayFailed[d] < 120000) return Promise.resolve();
     if (!dayLoads[d]) dayLoads[d] = getJSON('https://www.freely.co.uk/api/tv-guide?nid=64865&start=' + (day0 + d * 86400)).then(function (j) {
       mergeFreely(j.data.programs); delete dayFailed[d];
-      // if the listings stop before 3 weeks, the guide stops there too
+      // if the listings stop earlier, the guide stops there too
       if (d >= 7 && !j.data.programs.some(function (c) { return c.events && c.events.length; })) DAYS = Math.min(DAYS, d);
     }).catch(function () { delete dayLoads[d]; dayFailed[d] = Date.now(); });
     return dayLoads[d];
@@ -2775,7 +2775,7 @@ var app = (function () {
       var t = new Date((day0 + d * 86400 + 43200) * 1000);
       o.push({ label: (d === cur ? '✓ ' : '') + dayLabel(d) + (d > 1 ? ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][t.getMonth()] : ''), fn: function () { goDay(d); gZone = 'rows'; zone = 'main'; render(); } });
     })(d);
-    showPop({ title: 'TV guide – choose a day', opts: o });
+    showPop({ title: 'TV guide – choose a day', row: Math.max(0, Math.min(DAYS - 1, cur)), opts: o });
   }
   /** Go to day d, at the same time of day (or 7pm if that's still to come today). */
   function goDay(d) {
@@ -2923,7 +2923,7 @@ var app = (function () {
     else if (k === 'pagedown') gRow = Math.min(chans.length - 1, gRow + 8);
     else if (k === 'pageup') gRow = Math.max(0, gRow - 8);
     else if (k === 'right') gT = Math.min(guideEnd() - 60, fp ? fp.e + 1 : gT + 1800);
-    else if (k === 'left') gT = fp && fp.s > now ? Math.max(now, fp.s - 1) : now;
+    else if (k === 'left') gT = fp && fp.s > now ? Math.max(now, fp.s - 1) : (fp || gT - 1800 <= now ? now : gT - 1800);   // on an empty stretch, step back half an hour instead of jumping to now
     else if (k === 'ff' || k === 'rw') { gT = Math.max(now, Math.min(guideEnd() - 60, gT + (k === 'ff' ? 86400 : -86400))); ws = 0; }
     else if (k === 'ok' && mini && chans[gRow] && chans[gRow].id === mini.gid && (!fp || fp.s <= now)) { Native.miniFull(); return; }
     else if (k === 'ok' && window.Native && Native.pipActive && Native.pipActive() && chans[gRow] && chans[gRow].name === Native.pipName() && (!fp || fp.s <= now)) { Native.pipFull(); return; }
