@@ -2143,7 +2143,9 @@ var app = (function () {
     if (buy && Date.now() - buyAt > 12 * 3600000 && !buyBusy) buyFetch(false);
     // one copy of each film: the details job marks extra copies (lower picture quality) and short clips to hide
     var all = (buy || []).filter(function (x) { var md = buyMeta[x.id] || {}; return !md.dup && !md.x && (!settings.kids || kidsFilm(md)); }).map(buyItem), cats = [];
-    all.sort(function (a, b) { var A = letterOf(a.title), B = letterOf(b.title); if (A !== B) return A === '#' ? -1 : B === '#' ? 1 : (A < B ? -1 : 1); return sortTitle(a.title).localeCompare(sortTitle(b.title), 'en', { numeric: true }); });
+    var coll = buySources.coll || (buySources.coll = new Intl.Collator('en', { numeric: true }));
+    all.forEach(function (it) { it._sk = sortTitle(it.title); var c0 = it._sk.charAt(0).toUpperCase(); it._L = /[A-Z]/.test(c0) ? c0 : '#'; });   // work out each title's sort key once, not on every comparison
+    all.sort(function (a, b) { var A = a._L, B = b._L; if (A !== B) return A === '#' ? -1 : B === '#' ? 1 : (A < B ? -1 : 1); return coll.compare(a._sk, b._sk); });
     if (!buy) cats.push({ src: 'msg', name: buyErr || 'Loading your films from YouTube…', items: [] });
     else {
       if (buyQ) { var q = buyQ.toLowerCase().trim().replace(/\s+(films?|movies?)$/, ''), kq = q.replace(/(ies)$/, 'y').replace(/([^s])s$/, '$1'), gq = BUY_GENRES.filter(function (g) { return g[0].toLowerCase() === q || (q.length > 3 && g[0].toLowerCase().indexOf(q) === 0) || (q === 'animated' && g[0] === 'Animation') || (q === 'scifi' || q === 'sci fi' ? g[0] === 'Sci-Fi' : false); })[0];
@@ -2178,7 +2180,7 @@ var app = (function () {
           if (soft.length) cats.push({ src: 'buy', id: 'buyghorror13', name: 'Horror – PG-13 & under', items: soft, subKey: 'horror' });
         }
       });
-      var by = {}; all.forEach(function (it) { var L = letterOf(it.title); (by[L] = by[L] || []).push(it); });
+      var by = {}; all.forEach(function (it) { var L = it._L || letterOf(it.title); (by[L] = by[L] || []).push(it); });
       ['#'].concat('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')).forEach(function (L) { if (by[L]) cats.push({ src: 'buy', id: 'buy' + L, name: 'Starts with ' + L, items: by[L] }); });
       cats.forEach(function (c) { if (c.src === 'buyfr' || c.id === 'buynew') return; var m = buyCatSort(c.id); if (m !== 'az') c.items = buySorted(c.items, m); });   // each list in its own saved order
     }
@@ -2688,6 +2690,7 @@ var app = (function () {
   function status(what, on) { loading[what] = on; renderHelp(); }
 
   function setView(v) {
+    closeGenrePage();
     // leaving the TV guide: stop the channel playing in its picture box (it used to carry on hidden in the background)
     if (view === 'guide' && v !== 'guide' && window.Native) {
       if (mini && Native.miniStop) { Native.miniStop(); mini = null; }
@@ -3035,10 +3038,17 @@ var app = (function () {
     if (!items.length) { box.innerHTML = '<div class="empty">' + emptyMsg + '</div>'; return; }
     // phone: draw 300 cards, and 300 more each time you scroll near the bottom (not a fixed cap)
     if (TOUCH) {
-      if (box._tli !== items) { box._tli = items; box._tl = 300; }
+      var lk = view + '|' + items.length + '|' + ((items[0] || {}).k || (items[0] || {}).title || '') + '|' + ((items[items.length - 1] || {}).k || '');   // the same list, even if it was rebuilt: keep how far you have scrolled
+      if (box._tli !== lk) { box._tli = lk; box._tl = 300; }
       box._ga = [items, row, emptyMsg, active];
       if (!box._sl) { box._sl = 1; box.addEventListener('scroll', function () {
-        if (box._ga && box._tl < box._ga[0].length && box.scrollTop + box.clientHeight * 3 > box.scrollHeight) { box._tl += 300; drawGrid.apply(null, [box].concat(box._ga)); }
+        var ga = box._ga, gg = box._g; if (!ga || !gg || gg.to >= ga[0].length || box.scrollTop + box.clientHeight * 3 < box.scrollHeight) return;
+        var its = ga[0], nt = Math.min(its.length, gg.to + 150), h3 = '';   // add the next cards on the end: nothing is rebuilt, so the scroll position can't jump
+        for (var q = gg.to; q < nt; q++) h3 += card(its[q], false, q);
+        var mo = box.querySelector('.more:last-child'); if (mo && !mo.nextSibling && /more$/.test(mo.textContent)) mo.remove();
+        var firstNew = box.children.length; box.insertAdjacentHTML('beforeend', h3 + (nt < its.length ? '<div class="more">… ' + (its.length - nt) + ' more</div>' : ''));
+        if (view === 'purchases') for (var ci2 = firstNew; ci2 < box.children.length; ci2++) { var el3 = box.children[ci2]; if (el3.classList.contains('poster') && el3.classList.contains('still')) { var it3 = its[+el3.getAttribute('data-i')]; if (it3 && buyNoPoster[it3.yt] == null) buyPoster(it3, el3.querySelector('.im')); } }
+        gg.to = nt; gg.first = box.firstElementChild; box._tl = nt;
       }, { passive: true }); }
     }
     var cols = colsOf(box), from = TOUCH ? 0 : Math.max(0, Math.floor((row - 40) / cols) * cols), to = Math.min(items.length, TOUCH ? Math.max(300, box._tl || 300, row + 60) : from + 100), h = '';
@@ -3056,7 +3066,7 @@ var app = (function () {
       if (active) scrollInto(box, box.querySelector('.card.sel'));
       return;
     }
-    box._g = null;
+    var prevItems = g && g.items; box._g = null;
     if (from > 0) h += '<div class="more">… ' + from + ' more above</div>';
     for (var i = from; i < to; i++) h += card(items[i], active && i === row, i);
     if (to < items.length) h += '<div class="more">… ' + (items.length - to) + ' more</div>';
@@ -3065,8 +3075,27 @@ var app = (function () {
     box.scrollTop = keep;
     box._g = { items: items, from: from, to: to, view: view, len: items.length, sel: selNow, first: box.firstElementChild, ver: gridVer };
     if (active) scrollInto(box, box.querySelector('.card.sel'));
-    else if (row === 0) box.scrollTop = 0;
+    else if (row === 0 && (!TOUCH || prevItems !== items)) box.scrollTop = 0;   // (on a phone a redraw of the same list must not throw you back to the top)
     if (view === 'purchases') [].forEach.call(box.querySelectorAll('.card.poster.still'), function (el) { var it = items[+el.getAttribute('data-i')]; if (it && buyNoPoster[it.yt] == null) buyPoster(it, el.querySelector('.im')); });
+  }
+  /** Phone: tap a genre's heading to see all its films as big posters in a page you scroll down. */
+  var gpEl = null;
+  function closeGenrePage() { if (gpEl) { gpEl.remove(); gpEl = null; } }
+  function openGenrePage(ri) {
+    var r = rowsFor()[ri]; if (!r || !r.items) { toast('Still loading…'); return; }
+    closeGenrePage();
+    var el = gpEl = document.createElement('div'); el.id = 'gpage';
+    el.innerHTML = '<div class="gph"><span class="gpback">‹ Back</span><b>' + esc(r.name) + '</b><small>' + r.items.length + ' films</small></div><div class="srow" data-r="' + ri + '"><div class="gpg"></div></div>';
+    document.body.appendChild(el);
+    var g = el.querySelector('.gpg'), its = r.items, done = 0;
+    var more = function (n) {
+      var to = Math.min(its.length, done + n), h = ''; for (var i = done; i < to; i++) h += card(its[i], false, i);
+      var f0 = g.children.length; g.insertAdjacentHTML('beforeend', h); done = to;
+      if (view === 'purchases') for (var c = f0; c < g.children.length; c++) { var e = g.children[c]; if (e.classList.contains('poster') && e.classList.contains('still')) { var it = its[+e.getAttribute('data-i')]; if (it && buyNoPoster[it.yt] == null) buyPoster(it, e.querySelector('.im')); } }
+    };
+    more(60);
+    el.addEventListener('scroll', function () { if (done < its.length && el.scrollTop + el.clientHeight * 3 > el.scrollHeight) more(60); }, { passive: true });
+    el.querySelector('.gpback').addEventListener('click', function (e) { e.stopPropagation(); closeGenrePage(); });
   }
   function gridMove(k, row, n, box) {
     var cols = colsOf(box);
@@ -3224,7 +3253,15 @@ var app = (function () {
     if (cur && cur.items) cols[cur.name] = Math.min(cols[cur.name] || 0, Math.max(0, cur.items.length - 1));
     var sig = rows.map(function (r) { return r.name + ':' + (r.items ? r.items.length + ':' + ((r.items[0] || {}).k || (r.items[0] || {}).title || '') : 'x'); }).join('|') + '|' + view + '|' + gridVer;
     var selR = active ? rowsSt.r : -1, selC = cur ? cols[cur.name] || 0 : 0;
-    var shown = function (r) { return Math.min(r.items.length, Math.max(30, ((cols[r.name] || 0) + 20))); };
+    var shown = function (r) { return Math.min(r.items.length, Math.max(30, ((cols[r.name] || 0) + 20), (rowsSt.ext || {})[r.name] || 0)); };
+    box._rl = rows;
+    if (TOUCH && !box._ssl) { box._ssl = 1; box.addEventListener('scroll', function (e) {
+      var st = e.target; if (!st.classList || !st.classList.contains('srs') || !box._rl) return;
+      var ri = +st.parentNode.getAttribute('data-r'), r = box._rl[ri]; if (!r || !r.items || st.children.length >= r.items.length || st.scrollLeft + st.clientWidth * 2.5 < st.scrollWidth) return;
+      var n0 = st.children.length, n1 = Math.min(r.items.length, n0 + 30), h4 = ''; for (var q = n0; q < n1; q++) h4 += card(r.items[q], false, q);
+      st.insertAdjacentHTML('beforeend', h4); (rowsSt.ext = rowsSt.ext || {})[r.name] = n1; if (box._rows && box._rows.shown) box._rows.shown[ri] = n1;
+      if (view === 'purchases') for (var c4 = n0; c4 < st.children.length; c4++) { var e4 = st.children[c4]; if (e4.classList.contains('poster') && e4.classList.contains('still')) { var i4 = r.items[+e4.getAttribute('data-i')]; if (i4 && buyNoPoster[i4.yt] == null) buyPoster(i4, e4.querySelector('.im')); } }
+    }, { capture: true, passive: true }); }
     var g = box._rows;
     if (g && g.sig === sig) {
       // moving along a row past what's drawn: add the next cards to that row only, not the whole page
@@ -4279,6 +4316,7 @@ var app = (function () {
     if (k === 'resume') { if (afterTrailers) { var at = afterTrailers; afterTrailers = null; setTimeout(at, 400); }   // the trailers are over (or skipped): now the film
       refreshInstalled(); if (!SPORTS && !BUYONLY) { syncApply(); if (window.Native && Native.syncNow) Native.syncNow(); } var oraw = window.Native && Native.virginOwned ? Native.virginOwned() : ''; if (oraw !== ownedRaw) { buildChans(); buildFilmsOnTV(); } if (Date.now() - guideAt > 3 * 3600 * 1000) loadGuide(); render(); return true; }
     if (pop) { popKey(k); return true; }
+    if (gpEl) { if (k === 'back' || k === 'menu') closeGenrePage(); return true; }
     if (zone === 'tabs') {
       var VV = BUYONLY ? ['purchases', 'lists'] : SPORTS ? ['guide', 'football', 'apps'] : VIEWS, i = VV.indexOf(view);   // Sky Sports TV has just the guide and Apps
       if (k === 'left') { if (i > 0) setView(VV[i - 1]); }            // stops at TV Guide
@@ -4412,6 +4450,7 @@ var app = (function () {
     var sc = e.target.closest('[data-s]');
     if (sc) { zone = 'main'; var sv = sc.getAttribute('data-s'); if (sv === 'g') { genreMenu(); return; } if (sv === 'z') { if (curCat()) catMenu(curCat()); return; } if (sv === 'o') { optionsMenu(); return; } if (sv === 'q') { odSearch(); return; } if (sv === 's') { spinReel(); return; } if (sv === 'f') { filmQuiz(); return; } if (sv === 'k') { cycleKind(); render(); return; } if (sv === 'a') { if (odQ && view === 'ondemand') { odSearchRun(''); return; } appMenu(); return; } odZone = 'cats'; pickSrc(+sv); odChip = odSrc; render(); return; }
     if (e.target.closest('#alert')) { $('alert').classList.remove('show'); return; }
+    var sh = TOUCH && e.target.closest('#odGrid .srh'); if (sh) { openGenrePage(+sh.parentNode.getAttribute('data-r')); return; }
     var t = e.target.closest('.tab, .blk, .gch, .cat, .card, .app, .opt');
     if (!t) return;
     if (t.classList.contains('tab')) { zone = 'main'; setView(t.getAttribute('data-v')); return; }

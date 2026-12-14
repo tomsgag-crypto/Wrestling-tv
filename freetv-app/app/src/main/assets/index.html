@@ -450,6 +450,15 @@
   /* genre / sub-genre rows: swipe each row sideways (they are overflow:hidden for the remote) */
   body.touch #odGrid.rows .srs { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; overscroll-behavior-x: contain; scrollbar-width: none; }
   body.touch #odGrid.rows .srs::-webkit-scrollbar { display: none; }
+  body.touch #odGrid.rows .srh { padding: 1vh .8vw .2vh; } body.touch #odGrid.rows .srh::after { content: ' ›'; color: var(--accent); }
+  /* genre page: bigger posters, scroll down */
+  #gpage { position: fixed; inset: 0; z-index: 15; background: var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  #gpage .gph { position: sticky; top: 0; z-index: 2; display: flex; align-items: baseline; gap: 3vw; padding: 1.6vh 3vw; background: var(--bg); border-bottom: 1px solid rgba(255,255,255,.1); }
+  #gpage .gph b { font-size: 2.4vh; font-weight: 900; flex: 1; } #gpage .gph small { color: var(--dim); font-size: 1.6vh; }
+  #gpage .gpback { color: var(--accent); font-weight: 900; font-size: 2.1vh; padding: .6vh 2vw .6vh 0; }
+  #gpage .gpg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.2vw; padding: 2.4vw 3vw 6vh; }
+  @media (orientation: landscape) { #gpage .gpg { grid-template-columns: repeat(6, 1fr); } }
+  #gpage .card .t { font-size: 1.5vh; } #gpage .card .s { display: none; }
   body.touch #gHead { height: 4.2vh; line-height: 4.2vh; }
   #tNav { position: absolute; right: .6vw; top: 0; display: flex; gap: 1.4vw; background: var(--bg); padding-left: 1vw; }
   #tNav span { color: var(--accent); font-weight: 900; padding: 0 1.2vw; }
