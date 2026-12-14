@@ -447,6 +447,9 @@
   body.touch #main { top: 6.4vh; bottom: 0; }
   body.touch #help { display: none; }
   body.touch #rows { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+  /* genre / sub-genre rows: swipe each row sideways (they are overflow:hidden for the remote) */
+  body.touch #odGrid.rows .srs { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; overscroll-behavior-x: contain; scrollbar-width: none; }
+  body.touch #odGrid.rows .srs::-webkit-scrollbar { display: none; }
   body.touch #gHead { height: 4.2vh; line-height: 4.2vh; }
   #tNav { position: absolute; right: .6vw; top: 0; display: flex; gap: 1.4vw; background: var(--bg); padding-left: 1vw; }
   #tNav span { color: var(--accent); font-weight: 900; padding: 0 1.2vw; }
