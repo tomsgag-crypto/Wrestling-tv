@@ -1,0 +1,288 @@
+package tv.torbox.app;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Library browser for a TorBox account. Works with touch or a TV remote.
+ * Tabs: Torrents, Usenet, Web, and "SBS / 3D" (every video whose name looks like side-by-side).
+ */
+public class MainActivity extends Activity {
+
+    private static final String[] TABS = {"Torrents", "Usenet", "Web", "SBS / 3D"};
+
+    private SharedPreferences prefs;
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final Handler ui = new Handler(Looper.getMainLooper());
+
+    private LinearLayout root;
+    private TextView status;
+    private ListView list;
+    private EditText search;
+    private final Button[] tabButtons = new Button[TABS.length];
+
+    @SuppressWarnings("unchecked")
+    private final List<TorBox.Item>[] lib = new List[3];
+    private int tab = 0;
+    private TorBox.Item openItem;                       // non-null while viewing files
+    private List<TorBox.FileEntry> shownFiles = new ArrayList<>();
+    private List<TorBox.Item> shownItems = new ArrayList<>();
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        prefs = getSharedPreferences("torbox", MODE_PRIVATE);
+        if (key().isEmpty()) showSetup(); else showLibrary();
+    }
+
+    private String key() { return prefs.getString("key", ""); }
+
+    private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+
+    private LinearLayout newRoot() {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.VERTICAL);
+        r.setBackgroundColor(Color.parseColor("#0B1A33"));
+        r.setPadding(dp(24), dp(16), dp(24), dp(8));
+        setContentView(r);
+        return r;
+    }
+
+    private TextView text(String s, int sp, int color) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        return t;
+    }
+
+    // ---------------------------------------------------------------- setup
+
+    private void showSetup() {
+        root = newRoot();
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.addView(text("TorBox Player", 28, Color.WHITE));
+        TextView help = text("Paste your TorBox API key (torbox.app → Settings → API). "
+                + "On a TV, use the keyboard or voice typing.", 16, Color.LTGRAY);
+        help.setPadding(0, dp(12), 0, dp(12));
+        root.addView(help);
+        final EditText keyBox = new EditText(this);
+        keyBox.setHint("API key");
+        keyBox.setTextColor(Color.WHITE);
+        keyBox.setHintTextColor(Color.GRAY);
+        keyBox.setSingleLine(true);
+        keyBox.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        root.addView(keyBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        Button save = new Button(this);
+        save.setText("Save and open library");
+        save.setOnClickListener(v -> {
+            String k = keyBox.getText().toString().trim();
+            if (k.length() < 8) { Toast.makeText(this, "That doesn't look like an API key", Toast.LENGTH_SHORT).show(); return; }
+            prefs.edit().putString("key", k).apply();
+            showLibrary();
+        });
+        root.addView(save);
+    }
+
+    // -------------------------------------------------------------- library
+
+    private void showLibrary() {
+        root = newRoot();
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < TABS.length; i++) {
+            final int idx = i;
+            Button bt = new Button(this);
+            bt.setText(TABS[i]);
+            bt.setAllCaps(false);
+            bt.setOnClickListener(v -> { tab = idx; openItem = null; search.setText(""); loadTab(); });
+            tabButtons[i] = bt;
+            bar.addView(bt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        }
+        Button refresh = new Button(this);
+        refresh.setText("↻");
+        refresh.setOnClickListener(v -> { lib[0] = lib[1] = lib[2] = null; loadTab(); });
+        bar.addView(refresh, new LinearLayout.LayoutParams(dp(56), ViewGroup.LayoutParams.WRAP_CONTENT));
+        Button keyBtn = new Button(this);
+        keyBtn.setText("Key");
+        keyBtn.setAllCaps(false);
+        keyBtn.setOnClickListener(v -> { prefs.edit().remove("key").apply(); lib[0] = lib[1] = lib[2] = null; showSetup(); });
+        bar.addView(keyBtn, new LinearLayout.LayoutParams(dp(72), ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(bar);
+
+        search = new EditText(this);
+        search.setHint("Search");
+        search.setSingleLine(true);
+        search.setTextColor(Color.WHITE);
+        search.setHintTextColor(Color.GRAY);
+        search.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(Editable e) { refreshList(); }
+        });
+        root.addView(search);
+
+        status = text("", 16, Color.parseColor("#FFD400"));
+        root.addView(status);
+
+        list = new ListView(this);
+        list.setSelector(new ColorDrawable(Color.parseColor("#661E88E5")));
+        list.setDivider(new ColorDrawable(Color.parseColor("#22FFFFFF")));
+        list.setDividerHeight(1);
+        list.setItemsCanFocus(false);
+        list.setOnItemClickListener((p, v, pos, id) -> onPick(pos));
+        root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        loadTab();
+    }
+
+    private void loadTab() {
+        for (int i = 0; i < tabButtons.length; i++) tabButtons[i].setAlpha(i == tab ? 1f : 0.6f);
+        final boolean all = tab == 3;
+        boolean need = false;
+        for (int i = 0; i < 3; i++) if ((all || i == tab) && lib[i] == null) need = true;
+        if (!need) { refreshList(); return; }
+        status.setText("Loading your TorBox library…");
+        final String k = key();
+        io.execute(() -> {
+            String error = null;
+            for (int i = 0; i < 3; i++) {
+                if (!(all || i == tab) || lib[i] != null) continue;
+                try {
+                    lib[i] = TorBox.list(k, TorBox.TYPES[i]);
+                } catch (Exception e) {
+                    error = e.getMessage();
+                    lib[i] = new ArrayList<>();
+                    if (error != null && error.contains("not valid")) break;
+                }
+            }
+            final String err = error;
+            ui.post(() -> {
+                status.setText(err == null ? "" : err);
+                refreshList();
+            });
+        });
+    }
+
+    private void refreshList() {
+        if (list == null) return;
+        String q = search.getText().toString().trim().toLowerCase();
+        List<String> rows = new ArrayList<>();
+        shownItems = new ArrayList<>();
+        shownFiles = new ArrayList<>();
+        if (openItem != null) {
+            for (TorBox.FileEntry f : openItem.files) {
+                if (!q.isEmpty() && !f.name.toLowerCase().contains(q)) continue;
+                shownFiles.add(f);
+                rows.add(fileRow(f));
+            }
+        } else if (tab == 3) {
+            for (int i = 0; i < 3; i++) {
+                if (lib[i] == null) continue;
+                for (TorBox.Item it : lib[i]) for (TorBox.FileEntry f : it.files) {
+                    if (!TorBox.SBS.matcher(f.name).matches()) continue;
+                    if (!q.isEmpty() && !f.name.toLowerCase().contains(q)) continue;
+                    shownFiles.add(f);
+                    rows.add(fileRow(f));
+                }
+            }
+        } else if (lib[tab] != null) {
+            for (TorBox.Item it : lib[tab]) {
+                if (!q.isEmpty() && !it.name.toLowerCase().contains(q)) continue;
+                shownItems.add(it);
+                rows.add(it.name + (it.files.size() > 1 ? "   (" + it.files.size() + " videos)" : ""));
+            }
+        }
+        if (status.getText().length() == 0 && rows.isEmpty() && lib[tab == 3 ? 0 : tab] != null)
+            status.setText(tab == 3 ? "No SBS / 3D files found by name" : "Nothing here yet");
+        list.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, rows) {
+            @Override public View getView(int pos, View cv, ViewGroup parent) {
+                TextView t = (TextView) super.getView(pos, cv, parent);
+                t.setTextColor(Color.WHITE);
+                t.setTextSize(18);
+                t.setPadding(dp(8), dp(12), dp(8), dp(12));
+                return t;
+            }
+        });
+    }
+
+    private String fileRow(TorBox.FileEntry f) {
+        String s = f.shortName();
+        String sz = TorBox.size(f.size);
+        return sz.isEmpty() ? s : s + "   [" + sz + "]";
+    }
+
+    private void onPick(int pos) {
+        hideKeyboard();
+        if (openItem == null && tab != 3) {
+            if (pos >= shownItems.size()) return;
+            TorBox.Item it = shownItems.get(pos);
+            if (it.files.size() == 1) { play(it.files, 0); return; }
+            openItem = it;
+            search.setText("");
+            refreshList();
+            list.requestFocus();
+        } else {
+            if (pos >= shownFiles.size()) return;
+            play(shownFiles, pos);
+        }
+    }
+
+    private void play(List<TorBox.FileEntry> files, int index) {
+        try {
+            String[] urls = new String[files.size()], titles = new String[files.size()], keys = new String[files.size()];
+            for (int i = 0; i < files.size(); i++) {
+                urls[i] = TorBox.playUrl(key(), files.get(i));
+                titles[i] = files.get(i).shortName();
+                keys[i] = files.get(i).key();
+            }
+            Intent in = new Intent(this, PlayerActivity.class);
+            in.putExtra("urls", urls).putExtra("titles", titles).putExtra("keys", keys).putExtra("index", index);
+            startActivity(in);
+        } catch (Exception e) {
+            Toast.makeText(this, "Could not start: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void hideKeyboard() {
+        InputMethodManager m = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (m != null && search != null) m.hideSoftInputFromWindow(search.getWindowToken(), 0);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (openItem != null) {
+            openItem = null;
+            search.setText("");
+            refreshList();
+        } else {
+            super.onBackPressed();
+        }
+    }
+}

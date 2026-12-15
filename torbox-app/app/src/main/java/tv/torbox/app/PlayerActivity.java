@@ -1,0 +1,235 @@
+package tv.torbox.app;
+
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.TextureView;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.common.VideoSize;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.ui.PlayerView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Plays TorBox files. Four picture modes (cycle with the on-screen button, Menu or Blue on the remote):
+ *  0 Plain SBS   - video stretched over the whole screen, so glasses in 3D mode split it into two eyes
+ *  1 Left eye    - left half stretched full screen (2D)
+ *  2 Right eye   - right half stretched full screen (2D)
+ *  3 Normal 2D   - ordinary letterboxed video
+ * Channel +/- or Up/Down (controls hidden) change file. Remembers where you stopped.
+ */
+public class PlayerActivity extends AppCompatActivity {
+
+    private static final String[] MODE_NAMES = {
+            "Plain SBS (put the glasses in 3D mode)", "Left eye only (2D)", "Right eye only (2D)", "Normal 2D"};
+
+    private ExoPlayer exo;
+    private PlayerView view;
+    private FrameLayout clip;
+    private TextureView tex;
+    private TextView modeLabel;
+    private Button modeButton;
+    private String[] urls, titles, keys;
+    private int index;
+    private int mode = 3;
+    private float videoAspect = 16f / 9f;
+    private SharedPreferences prefs;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final Runnable saver = new Runnable() {
+        @Override public void run() { savePosition(); ui.postDelayed(this, 5000); }
+    };
+    private final Runnable hideLabel = () -> modeLabel.setVisibility(View.GONE);
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setContentView(R.layout.player);
+        view = findViewById(R.id.player_view);
+        clip = findViewById(R.id.video_clip);
+        tex = findViewById(R.id.video_texture);
+        modeLabel = findViewById(R.id.mode_label);
+        modeButton = findViewById(R.id.mode_button);
+        prefs = getSharedPreferences("positions", MODE_PRIVATE);
+
+        urls = getIntent().getStringArrayExtra("urls");
+        titles = getIntent().getStringArrayExtra("titles");
+        keys = getIntent().getStringArrayExtra("keys");
+        index = getIntent().getIntExtra("index", 0);
+        if (urls == null || urls.length == 0) { finish(); return; }
+
+        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+                .setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(20000)
+                .setReadTimeoutMs(30000);
+        exo = new ExoPlayer.Builder(this)
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(http))
+                .build();
+        exo.setVideoTextureView(tex);
+        view.setPlayer(exo);
+        view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) vis ->
+                modeButton.setVisibility(vis == View.VISIBLE ? View.VISIBLE : View.GONE));
+
+        List<MediaItem> items = new ArrayList<>();
+        for (int i = 0; i < urls.length; i++) {
+            items.add(new MediaItem.Builder().setUri(urls[i])
+                    .setMediaMetadata(new MediaMetadata.Builder().setTitle(titles[i]).build()).build());
+        }
+        exo.setMediaItems(items, index, positionFor(index));
+        exo.addListener(new Player.Listener() {
+            @Override public void onVideoSizeChanged(VideoSize s) {
+                if (s.height > 0) videoAspect = s.width * s.pixelWidthHeightRatio / s.height;
+                applyMode();
+            }
+            @Override public void onMediaItemTransition(MediaItem item, int reason) {
+                index = exo.getCurrentMediaItemIndex();
+                mode = TorBox.SBS.matcher(titles[index]).matches() ? 0 : 3;
+                applyMode();
+                showLabel(titles[index] + "\n" + MODE_NAMES[mode]);
+            }
+            @Override public void onPlaybackStateChanged(int state) {
+                if (state == Player.STATE_ENDED) clearPosition(index);
+            }
+            @Override public void onPlayerError(PlaybackException e) {
+                Toast.makeText(PlayerActivity.this, "Playback problem: " + e.getErrorCodeName(), Toast.LENGTH_LONG).show();
+            }
+        });
+        modeButton.setOnClickListener(v -> cycleMode());
+        clip.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> applyMode());
+
+        mode = TorBox.SBS.matcher(titles[index]).matches() ? 0 : 3;
+        applyMode();
+        exo.prepare();
+        exo.setPlayWhenReady(true);
+        showLabel(titles[index] + "\n" + MODE_NAMES[mode]);
+    }
+
+    private void cycleMode() {
+        mode = (mode + 1) % MODE_NAMES.length;
+        applyMode();
+        showLabel(MODE_NAMES[mode]);
+    }
+
+    private void showLabel(String s) {
+        modeLabel.setText(s);
+        modeLabel.setVisibility(View.VISIBLE);
+        ui.removeCallbacks(hideLabel);
+        ui.postDelayed(hideLabel, 3500);
+    }
+
+    /** Sizes and shifts the video surface inside the clipping frame for the chosen mode. */
+    private void applyMode() {
+        int w = clip.getWidth(), h = clip.getHeight();
+        if (w == 0 || h == 0) return;
+        FrameLayout.LayoutParams lp;
+        float shift = 0;
+        switch (mode) {
+            case 0:
+                lp = new FrameLayout.LayoutParams(w, h, Gravity.START | Gravity.TOP);
+                break;
+            case 1:
+                lp = new FrameLayout.LayoutParams(w * 2, h, Gravity.START | Gravity.TOP);
+                break;
+            case 2:
+                lp = new FrameLayout.LayoutParams(w * 2, h, Gravity.START | Gravity.TOP);
+                shift = -w;
+                break;
+            default: {
+                int vw = w, vh = h;
+                if ((float) w / h > videoAspect) vw = Math.round(h * videoAspect);
+                else vh = Math.round(w / videoAspect);
+                lp = new FrameLayout.LayoutParams(vw, vh, Gravity.CENTER);
+            }
+        }
+        tex.setLayoutParams(lp);
+        tex.setTranslationX(shift);
+    }
+
+    // ------------------------------------------------------------ positions
+
+    private long positionFor(int i) {
+        return keys != null && i < keys.length ? prefs.getLong(keys[i], 0) : 0;
+    }
+
+    private void savePosition() {
+        if (exo == null || keys == null) return;
+        int i = exo.getCurrentMediaItemIndex();
+        if (i < 0 || i >= keys.length) return;
+        long pos = exo.getCurrentPosition(), dur = exo.getDuration();
+        if (dur > 0 && pos > dur - 30000) prefs.edit().remove(keys[i]).apply();
+        else if (pos > 10000) prefs.edit().putLong(keys[i], pos).apply();
+    }
+
+    private void clearPosition(int i) {
+        if (keys != null && i >= 0 && i < keys.length) prefs.edit().remove(keys[i]).apply();
+    }
+
+    // ----------------------------------------------------------------- keys
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN && exo != null) {
+            int k = e.getKeyCode();
+            if (k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_PROG_BLUE || k == KeyEvent.KEYCODE_M) {
+                cycleMode();
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_CHANNEL_UP || (k == KeyEvent.KEYCODE_DPAD_DOWN && !view.isControllerFullyVisible())) {
+                exo.seekToNextMediaItem();
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_CHANNEL_DOWN || (k == KeyEvent.KEYCODE_DPAD_UP && !view.isControllerFullyVisible())) {
+                exo.seekToPreviousMediaItem();
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        }
+    }
+
+    @Override protected void onStart() { super.onStart(); ui.postDelayed(saver, 5000); }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        ui.removeCallbacks(saver);
+        savePosition();
+        if (exo != null) exo.pause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        ui.removeCallbacksAndMessages(null);
+        if (exo != null) { exo.release(); exo = null; }
+    }
+}
