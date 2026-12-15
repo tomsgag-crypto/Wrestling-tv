@@ -57,6 +57,8 @@ public class MainActivity extends Activity {
     private static final String[] SORTS = {"Newest", "Oldest", "A–Z"};
     private int sortMode;
     private Button sortBtn;
+    private Button playerBtn;
+    private boolean useVlc;
 
     private int cmp(String ac, String an, String bc, String bn) {
         if (sortMode == 2) return an.compareToIgnoreCase(bn);
@@ -76,6 +78,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         prefs = getSharedPreferences("torbox", MODE_PRIVATE);
         sortMode = prefs.getInt("sort", 0);
+        useVlc = prefs.getBoolean("vlc", false);
         if (key().isEmpty()) showSetup(); else showLibrary();
     }
 
@@ -194,6 +197,15 @@ public class MainActivity extends Activity {
             refreshList();
         });
         bar.addView(sortBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        playerBtn = new Button(this);
+        playerBtn.setAllCaps(false);
+        playerBtn.setText("Player: " + (useVlc ? "VLC" : "built-in"));
+        playerBtn.setOnClickListener(v -> {
+            useVlc = !useVlc;
+            prefs.edit().putBoolean("vlc", useVlc).apply();
+            playerBtn.setText("Player: " + (useVlc ? "VLC" : "built-in"));
+        });
+        bar.addView(playerBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         android.widget.HorizontalScrollView barScroll = new android.widget.HorizontalScrollView(this);
         barScroll.setHorizontalScrollBarEnabled(false);
         barScroll.addView(bar);
@@ -411,7 +423,27 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void playInVlc(TorBox.FileEntry f) throws Exception {
+        android.net.Uri uri = android.net.Uri.parse(TorBox.playUrl(key(), f));
+        Intent in = new Intent(Intent.ACTION_VIEW);
+        in.setDataAndTypeAndNormalize(uri, "video/*");
+        in.putExtra("title", f.shortName());
+        in.setPackage("org.videolan.vlc");
+        try {
+            startActivity(in);
+        } catch (android.content.ActivityNotFoundException e) {
+            Toast.makeText(this, "VLC isn't installed - choose a player", Toast.LENGTH_LONG).show();
+            in.setPackage(null);
+            startActivity(Intent.createChooser(in, "Play with"));
+        }
+    }
+
     private void play(List<TorBox.FileEntry> files, int index) {
+        if (useVlc) {
+            try { playInVlc(files.get(index)); }
+            catch (Exception e) { Toast.makeText(this, "Could not start VLC: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+            return;
+        }
         try {
             String[] urls = new String[files.size()], titles = new String[files.size()], keys = new String[files.size()];
             for (int i = 0; i < files.size(); i++) {
