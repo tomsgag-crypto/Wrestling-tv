@@ -121,7 +121,7 @@ public class PairServer {
     private String wrap(String inner) {
         return "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><title>TorBox Player</title>"
                 + "<style>body{font-family:sans-serif;background:#0B1A33;color:#fff;padding:24px;max-width:480px;margin:auto}"
-                + "input{width:100%;font-size:18px;padding:10px;box-sizing:border-box}button{font-size:18px;padding:12px 24px;background:#1E88E5;color:#fff;border:0;border-radius:6px}</style>"
+                + "input{color:#000;background:#fff;width:100%;font-size:18px;padding:10px;box-sizing:border-box}button{font-size:18px;padding:12px 24px;background:#1E88E5;color:#fff;border:0;border-radius:6px}</style>"
                 + "</head><body>" + inner + "</body></html>";
     }
 }

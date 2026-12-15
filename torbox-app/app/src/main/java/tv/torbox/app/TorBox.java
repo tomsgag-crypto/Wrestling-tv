@@ -30,6 +30,7 @@ public class TorBox {
         public String type;   // torrents | usenet | webdl
         public long parentId;
         public String parentName;
+        public String created = "";
 
         public String shortName() {
             int i = name.lastIndexOf('/');
@@ -42,6 +43,7 @@ public class TorBox {
         public long id;
         public String name;
         public String type;
+        public String created = "";   // when it was added to TorBox (ISO text, sorts correctly)
         public List<FileEntry> files = new ArrayList<>();
     }
 
@@ -71,7 +73,7 @@ public class TorBox {
     public static List<SearchResult> search(String key, String query) throws Exception {
         String q = URLEncoder.encode(query, "UTF-8").replace("+", "%20");
         URL url = new URL("https://search-api.torbox.app/torrents/search/" + q + "?metadata=false&check_cache=true&check_owned=true");
-        HttpURLConnection c = (HttpURLConnection) url.openConnection();
+        HttpURLConnection c = Net.open(url.toString());
         c.setRequestProperty("Authorization", "Bearer " + key);
         c.setConnectTimeout(15000);
         c.setReadTimeout(45000);
@@ -184,6 +186,8 @@ public class TorBox {
             it.id = o.optLong("id");
             it.name = o.optString("name", "(no name)");
             it.type = type;
+            it.created = str(o, "created_at");
+            if (it.created.isEmpty()) it.created = str(o, "added");
             JSONArray files = o.optJSONArray("files");
             if (files != null) {
                 for (int j = 0; j < files.length(); j++) {
@@ -195,6 +199,7 @@ public class TorBox {
                     fe.type = type;
                     fe.parentId = it.id;
                     fe.parentName = it.name;
+                    fe.created = it.created;
                     if (isVideo(fe.name)) it.files.add(fe);
                 }
                 Collections.sort(it.files, (a, b) -> a.name.compareToIgnoreCase(b.name));

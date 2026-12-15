@@ -54,11 +54,28 @@ public class MainActivity extends Activity {
     private List<TorBox.FileEntry> shownFiles = new ArrayList<>();
     private List<TorBox.Item> shownItems = new ArrayList<>();
     private List<TorBox.SearchResult> found = new ArrayList<>();
+    private static final String[] SORTS = {"Newest", "Oldest", "A–Z"};
+    private int sortMode;
+    private Button sortBtn;
+
+    private int cmp(String ac, String an, String bc, String bn) {
+        if (sortMode == 2) return an.compareToIgnoreCase(bn);
+        int c = ac.compareTo(bc);
+        if (c == 0) return an.compareToIgnoreCase(bn);
+        return sortMode == 0 ? -c : c;
+    }
+
+    private List<TorBox.Item> sorted(List<TorBox.Item> in) {
+        List<TorBox.Item> out = new ArrayList<>(in);
+        java.util.Collections.sort(out, (a, b) -> cmp(a.created, a.name, b.created, b.name));
+        return out;
+    }
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("torbox", MODE_PRIVATE);
+        sortMode = prefs.getInt("sort", 0);
         if (key().isEmpty()) showSetup(); else showLibrary();
     }
 
@@ -114,6 +131,10 @@ public class MainActivity extends Activity {
         final EditText keyBox = new EditText(this);
         keyBox.setHint("API key");
         keyBox.setTextColor(Color.WHITE);
+        keyBox.setBackgroundColor(Color.parseColor("#1B2C4D"));
+        keyBox.setPadding(dp(12), dp(10), dp(12), dp(10));
+        keyBox.setHighlightColor(Color.parseColor("#661E88E5"));
+        keyBox.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
         keyBox.setHintTextColor(Color.GRAY);
         keyBox.setSingleLine(true);
         keyBox.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -163,6 +184,16 @@ public class MainActivity extends Activity {
             io.execute(() -> SelfUpdate.run(getApplicationContext(), msg -> ui.post(() -> status.setText(msg))));
         });
         bar.addView(upd, new LinearLayout.LayoutParams(dp(96), ViewGroup.LayoutParams.WRAP_CONTENT));
+        sortBtn = new Button(this);
+        sortBtn.setAllCaps(false);
+        sortBtn.setText("Sort: " + SORTS[sortMode]);
+        sortBtn.setOnClickListener(v -> {
+            sortMode = (sortMode + 1) % SORTS.length;
+            prefs.edit().putInt("sort", sortMode).apply();
+            sortBtn.setText("Sort: " + SORTS[sortMode]);
+            refreshList();
+        });
+        bar.addView(sortBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         android.widget.HorizontalScrollView barScroll = new android.widget.HorizontalScrollView(this);
         barScroll.setHorizontalScrollBarEnabled(false);
         barScroll.addView(bar);
@@ -171,12 +202,15 @@ public class MainActivity extends Activity {
         search = new EditText(this);
         search.setHint("Search");
         search.setSingleLine(true);
-        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
         search.setOnEditorActionListener((v, action, ev) -> {
             if (tab == 4) { runSearch(); return true; }
             return false;
         });
         search.setTextColor(Color.WHITE);
+        search.setBackgroundColor(Color.parseColor("#1B2C4D"));
+        search.setPadding(dp(12), dp(10), dp(12), dp(10));
+        search.setHighlightColor(Color.parseColor("#661E88E5"));
         search.setHintTextColor(Color.GRAY);
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
@@ -252,17 +286,19 @@ public class MainActivity extends Activity {
                         + r.title + "   [" + (sz.isEmpty() ? "?" : sz) + ", " + r.seeders + " seeders]");
             }
         } else if (tab == 3) {
+            List<TorBox.FileEntry> hits = new ArrayList<>();
             for (int i = 0; i < 3; i++) {
                 if (lib[i] == null) continue;
                 for (TorBox.Item it : lib[i]) for (TorBox.FileEntry f : it.files) {
                     if (!TorBox.SBS.matcher(f.name).matches()) continue;
                     if (!q.isEmpty() && !f.name.toLowerCase().contains(q)) continue;
-                    shownFiles.add(f);
-                    rows.add(fileRow(f));
+                    hits.add(f);
                 }
             }
+            java.util.Collections.sort(hits, (a, b) -> cmp(a.created, a.shortName(), b.created, b.shortName()));
+            for (TorBox.FileEntry f : hits) { shownFiles.add(f); rows.add(fileRow(f)); }
         } else if (lib[tab] != null) {
-            for (TorBox.Item it : lib[tab]) {
+            for (TorBox.Item it : sorted(lib[tab])) {
                 if (!q.isEmpty() && !it.name.toLowerCase().contains(q)) continue;
                 shownItems.add(it);
                 rows.add(it.name + (it.files.size() > 1 ? "   (" + it.files.size() + " videos)" : ""));
