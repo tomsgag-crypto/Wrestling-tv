@@ -35,7 +35,7 @@ import java.util.concurrent.Executors;
  */
 public class MainActivity extends Activity {
 
-    private static final String[] TABS = {"Torrents", "Usenet", "Web", "SBS / 3D"};
+    private static final String[] TABS = {"Torrents", "Usenet", "Web", "SBS / 3D", "Find"};
 
     private SharedPreferences prefs;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
     private TorBox.Item openItem;                       // non-null while viewing files
     private List<TorBox.FileEntry> shownFiles = new ArrayList<>();
     private List<TorBox.Item> shownItems = new ArrayList<>();
+    private List<TorBox.SearchResult> found = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle b) {
@@ -167,12 +168,17 @@ public class MainActivity extends Activity {
         search = new EditText(this);
         search.setHint("Search");
         search.setSingleLine(true);
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        search.setOnEditorActionListener((v, action, ev) -> {
+            if (tab == 4) { runSearch(); return true; }
+            return false;
+        });
         search.setTextColor(Color.WHITE);
         search.setHintTextColor(Color.GRAY);
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             public void onTextChanged(CharSequence s, int a, int b, int c) {}
-            public void afterTextChanged(Editable e) { refreshList(); }
+            public void afterTextChanged(Editable e) { if (tab != 4) refreshList(); }
         });
         root.addView(search);
 
@@ -192,6 +198,12 @@ public class MainActivity extends Activity {
 
     private void loadTab() {
         for (int i = 0; i < tabButtons.length; i++) tabButtons[i].setAlpha(i == tab ? 1f : 0.6f);
+        search.setHint(tab == 4 ? "Search TorBox for something new, then press Search / Enter" : "Search");
+        if (tab == 4) {
+            status.setText(found.isEmpty() ? "Type a title and press Search. Results marked ★ are cached (instant)." : "");
+            refreshList();
+            return;
+        }
         final boolean all = tab == 3;
         boolean need = false;
         for (int i = 0; i < 3; i++) if ((all || i == tab) && lib[i] == null) need = true;
@@ -230,6 +242,12 @@ public class MainActivity extends Activity {
                 shownFiles.add(f);
                 rows.add(fileRow(f));
             }
+        } else if (tab == 4) {
+            for (TorBox.SearchResult r : found) {
+                String sz = TorBox.size(r.size);
+                rows.add((r.owned ? "✔ in your TorBox  " : r.cached ? "★ cached  " : "")
+                        + r.title + "   [" + (sz.isEmpty() ? "?" : sz) + ", " + r.seeders + " seeders]");
+            }
         } else if (tab == 3) {
             for (int i = 0; i < 3; i++) {
                 if (lib[i] == null) continue;
@@ -247,7 +265,7 @@ public class MainActivity extends Activity {
                 rows.add(it.name + (it.files.size() > 1 ? "   (" + it.files.size() + " videos)" : ""));
             }
         }
-        if (status.getText().length() == 0 && rows.isEmpty() && lib[tab == 3 ? 0 : tab] != null)
+        if (tab < 4 && status.getText().length() == 0 && rows.isEmpty() && lib[tab == 3 ? 0 : tab] != null)
             status.setText(tab == 3 ? "No SBS / 3D files found by name" : "Nothing here yet");
         list.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, rows) {
             @Override public View getView(int pos, View cv, ViewGroup parent) {
@@ -266,8 +284,52 @@ public class MainActivity extends Activity {
         return sz.isEmpty() ? s : s + "   [" + sz + "]";
     }
 
+    private void runSearch() {
+        final String q = search.getText().toString().trim();
+        if (q.length() < 2) return;
+        hideKeyboard();
+        status.setText("Searching TorBox for \"" + q + "\"…");
+        final String k = key();
+        io.execute(() -> {
+            try {
+                final List<TorBox.SearchResult> r = TorBox.search(k, q);
+                ui.post(() -> {
+                    found = r;
+                    status.setText(r.isEmpty() ? "Nothing found for \"" + q + "\"" : r.size() + " results (★ = cached, instant)");
+                    refreshList();
+                    list.requestFocus();
+                });
+            } catch (Exception e) {
+                ui.post(() -> status.setText(e.getMessage()));
+            }
+        });
+    }
+
+    private void confirmAdd(int pos) {
+        if (pos >= found.size()) return;
+        final TorBox.SearchResult r = found.get(pos);
+        if (r.owned) { Toast.makeText(this, "Already in your TorBox", Toast.LENGTH_SHORT).show(); return; }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Add to TorBox?")
+                .setMessage(r.title + (r.cached ? "\n\nCached: ready to play straight away." : "\n\nNot cached: TorBox has to download it first."))
+                .setPositiveButton("Add", (d, w) -> {
+                    status.setText("Adding…");
+                    final String k = key();
+                    io.execute(() -> {
+                        String msg;
+                        try { msg = TorBox.addMagnet(k, r.magnet, r.title); }
+                        catch (Exception e) { msg = "Could not add: " + e.getMessage(); }
+                        final String m = msg;
+                        ui.post(() -> { status.setText(m); lib[0] = null; });
+                    });
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
     private void onPick(int pos) {
         hideKeyboard();
+        if (tab == 4) { confirmAdd(pos); return; }
         if (openItem == null && tab != 3) {
             if (pos >= shownItems.size()) return;
             TorBox.Item it = shownItems.get(pos);

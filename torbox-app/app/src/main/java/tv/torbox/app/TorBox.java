@@ -45,6 +45,98 @@ public class TorBox {
         public List<FileEntry> files = new ArrayList<>();
     }
 
+    public static class SearchResult {
+        public String title, hash, magnet;
+        public long size;
+        public int seeders;
+        public boolean cached, owned;
+    }
+
+    private static String str(JSONObject o, String k) {
+        return o.isNull(k) ? "" : o.optString(k, "");
+    }
+
+    private static String readAll(HttpURLConnection c) throws Exception {
+        java.io.InputStream is = c.getResponseCode() >= 400 ? c.getErrorStream() : c.getInputStream();
+        if (is == null) return "";
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(is, "UTF-8"))) {
+            String line;
+            while ((line = r.readLine()) != null) sb.append(line);
+        }
+        return sb.toString();
+    }
+
+    /** Full-text torrent search through TorBox's Search API (paid plan). Cached results come first. */
+    public static List<SearchResult> search(String key, String query) throws Exception {
+        String q = URLEncoder.encode(query, "UTF-8").replace("+", "%20");
+        URL url = new URL("https://search-api.torbox.app/torrents/search/" + q + "?metadata=false&check_cache=true&check_owned=true");
+        HttpURLConnection c = (HttpURLConnection) url.openConnection();
+        c.setRequestProperty("Authorization", "Bearer " + key);
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(45000);
+        int code = c.getResponseCode();
+        String body = readAll(c);
+        if (code == 401 || code == 403) throw new Exception("TorBox search needs a paid plan and a valid key (" + code + ")");
+        if (code >= 400) throw new Exception("TorBox search error " + code);
+        JSONObject root = new JSONObject(body);
+        Object data = root.opt("data");
+        JSONArray arr = null;
+        if (data instanceof JSONArray) arr = (JSONArray) data;
+        else if (data instanceof JSONObject) arr = ((JSONObject) data).optJSONArray("torrents");
+        List<SearchResult> out = new ArrayList<>();
+        if (arr == null) return out;
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.optJSONObject(i);
+            if (o == null) continue;
+            SearchResult r = new SearchResult();
+            r.title = str(o, "raw_title");
+            if (r.title.isEmpty()) r.title = str(o, "title");
+            if (r.title.isEmpty()) r.title = str(o, "name");
+            r.hash = str(o, "hash");
+            r.magnet = str(o, "magnet");
+            if (r.magnet.isEmpty() && !r.hash.isEmpty())
+                r.magnet = "magnet:?xt=urn:btih:" + r.hash + "&dn=" + URLEncoder.encode(r.title, "UTF-8");
+            if (r.magnet.isEmpty()) continue;
+            r.size = o.optLong("size");
+            r.seeders = o.has("last_known_seeders") ? o.optInt("last_known_seeders") : o.optInt("seeders");
+            r.cached = o.optBoolean("cached");
+            r.owned = o.optBoolean("owned");
+            out.add(r);
+        }
+        Collections.sort(out, (a, b) -> a.cached != b.cached ? (a.cached ? -1 : 1) : b.seeders - a.seeders);
+        return out;
+    }
+
+    /** Adds a magnet to the account. Returns a short message for the screen. */
+    public static String addMagnet(String key, String magnet, String name) throws Exception {
+        String boundary = "----torbox" + System.currentTimeMillis();
+        HttpURLConnection c = (HttpURLConnection) new URL(BASE + "torrents/createtorrent").openConnection();
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(45000);
+        c.setRequestProperty("Authorization", "Bearer " + key);
+        c.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+        String[][] fields = {{"magnet", magnet}, {"name", name}, {"allow_zip", "false"}};
+        StringBuilder sb = new StringBuilder();
+        for (String[] f : fields)
+            sb.append("--").append(boundary).append("\r\nContent-Disposition: form-data; name=\"").append(f[0]).append("\"\r\n\r\n").append(f[1]).append("\r\n");
+        sb.append("--").append(boundary).append("--\r\n");
+        try (java.io.OutputStream os = c.getOutputStream()) { os.write(sb.toString().getBytes("UTF-8")); }
+        int code = c.getResponseCode();
+        String body = readAll(c);
+        try {
+            JSONObject j = new JSONObject(body);
+            if (j.optBoolean("success")) return "Added to TorBox. Cached films are ready straight away; others show in Torrents once TorBox has them.";
+            String err = str(j, "error"), detail = str(j, "detail");
+            if (err.equals("DUPLICATE_ITEM")) return "That one is already in your TorBox.";
+            return "TorBox said: " + (err.isEmpty() ? "error " + code : err) + (detail.isEmpty() ? "" : " - " + detail);
+        } catch (Exception e) {
+            return "TorBox error " + code;
+        }
+    }
+
     public static String idParam(String type) {
         return type.equals("torrents") ? "torrent_id" : type.equals("usenet") ? "usenet_id" : "web_id";
     }
