@@ -235,9 +235,9 @@ public class MainActivity extends Activity {
 
     private void loadTab() {
         for (int i = 0; i < tabButtons.length; i++) tabButtons[i].setAlpha(i == tab ? 1f : 0.6f);
-        search.setHint(tab == 4 ? "Search TorBox for something new, then press Search / Enter" : "Search");
+        search.setHint(tab == 4 ? "Paste a magnet link, or search, then press Search / Enter" : "Search");
         if (tab == 4) {
-            status.setText(found.isEmpty() ? "TorBox Player " + version() + ". Type a title and press Search. Results marked ★ are cached (instant)." : "");
+            status.setText(found.isEmpty() ? "TorBox Player " + version() + ". Paste a magnet link and press Search to add it, or type a title to search (results marked ★ are cached)." : "");
             refreshList();
             return;
         }
@@ -327,6 +327,29 @@ public class MainActivity extends Activity {
         final String q = search.getText().toString().trim();
         if (q.length() < 2) return;
         hideKeyboard();
+        // a pasted magnet link (or a bare 40-character hash) is added straight away, no search needed
+        if (q.toLowerCase().startsWith("magnet:") || q.matches("(?i)[0-9a-f]{40}")) {
+            final String magnet = q.toLowerCase().startsWith("magnet:") ? q : "magnet:?xt=urn:btih:" + q;
+            String dn = android.net.Uri.parse(magnet.replaceFirst("(?i)^magnet:\\?", "http://x/?")).getQueryParameter("dn");
+            final String name = dn == null || dn.isEmpty() ? "Added from TorBox Player" : dn;
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Add this magnet to TorBox?")
+                    .setMessage(name)
+                    .setPositiveButton("Add", (d, w) -> {
+                        status.setText("Adding…");
+                        final String k = key();
+                        io.execute(() -> {
+                            String msg;
+                            try { msg = TorBox.addMagnet(k, magnet, name); }
+                            catch (Exception e) { msg = "Could not add: " + e.getMessage(); }
+                            final String m = msg;
+                            ui.post(() -> { status.setText(m); lib[0] = null; search.setText(""); });
+                        });
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+            return;
+        }
         status.setText("Searching TorBox for \"" + q + "\"…");
         final String k = key();
         io.execute(() -> {
