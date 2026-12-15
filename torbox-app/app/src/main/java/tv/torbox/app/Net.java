@@ -28,7 +28,7 @@ public class Net {
             return (HttpURLConnection) u.openConnection();
         } catch (UnknownHostException e) {
             String ip = doh(u.getHost());
-            if (ip == null) throw e;
+            if (ip == null) throw new java.io.IOException("Your network's DNS can't find " + u.getHost() + ", and the backup DNS lookup (Cloudflare/Google) failed too");
             final String host = u.getHost();
             URL byIp = new URL(u.getProtocol(), ip, u.getPort(), u.getFile());
             HttpsURLConnection c = (HttpsURLConnection) byIp.openConnection();

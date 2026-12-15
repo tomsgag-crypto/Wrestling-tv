@@ -237,7 +237,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < tabButtons.length; i++) tabButtons[i].setAlpha(i == tab ? 1f : 0.6f);
         search.setHint(tab == 4 ? "Search TorBox for something new, then press Search / Enter" : "Search");
         if (tab == 4) {
-            status.setText(found.isEmpty() ? "Type a title and press Search. Results marked ★ are cached (instant)." : "");
+            status.setText(found.isEmpty() ? "TorBox Player " + version() + ". Type a title and press Search. Results marked ★ are cached (instant)." : "");
             refreshList();
             return;
         }
@@ -339,9 +339,14 @@ public class MainActivity extends Activity {
                     list.requestFocus();
                 });
             } catch (Exception e) {
-                ui.post(() -> status.setText(e.getMessage()));
+                ui.post(() -> status.setText(version() + " - " + e.getClass().getSimpleName() + ": " + e.getMessage()));
             }
         });
+    }
+
+    private String version() {
+        try { return "v" + getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (Exception e) { return "v?"; }
     }
 
     private void confirmAdd(int pos) {
