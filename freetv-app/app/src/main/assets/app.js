@@ -3087,14 +3087,22 @@ var app = (function () {
     var el = gpEl = document.createElement('div'); el.id = 'gpage';
     el.innerHTML = '<div class="gph"><span class="gpback">‹ Back</span><b>' + esc(r.name) + '</b><small>' + r.items.length + ' films</small></div><div class="srow" data-r="' + ri + '"><div class="gpg"></div></div>';
     document.body.appendChild(el);
-    var g = el.querySelector('.gpg'), its = r.items, done = 0;
+    var g = el.querySelector('.gpg'), hs = el.querySelector('.gph small'), done = 0, cur = function () { return rowsFor()[ri] || r; };
     var more = function (n) {
-      var to = Math.min(its.length, done + n), h = ''; for (var i = done; i < to; i++) h += card(its[i], false, i);
+      var its = cur().items || [], to = Math.min(its.length, done + n), h = ''; for (var i = done; i < to; i++) h += card(its[i], false, i);
       var f0 = g.children.length; g.insertAdjacentHTML('beforeend', h); done = to;
       if (view === 'purchases') for (var c = f0; c < g.children.length; c++) { var e = g.children[c]; if (e.classList.contains('poster') && e.classList.contains('still')) { var it = its[+e.getAttribute('data-i')]; if (it && buyNoPoster[it.yt] == null) buyPoster(it, e.querySelector('.im')); } }
     };
-    var fill = function () { while (done < its.length && el.scrollTop + el.clientHeight * 4 > el.scrollHeight) more(60); };   // keep adding until there is plenty below you, however big the screen
-    more(60); fill();
+    var fill = function () {   // keep adding until there is plenty below you; when what's loaded runs out, fetch the next page of that list
+      var near = function () { return el.scrollTop + el.clientHeight * 4 > el.scrollHeight; }, rr = cur(), its = rr.items || [];
+      while (done < its.length && near()) more(60);
+      hs.textContent = its.length + (rr.c && !rr.c.done ? '+' : '') + ' films';
+      if (done >= its.length && near() && rr.c && !rr.c.done) {
+        if (rr.c.loading) setTimeout(function () { if (gpEl === el) fill(); }, 500);   // another page is already on its way: look again shortly
+        else loadStreamPage(rr.c).then(function () { if (gpEl === el) fill(); });
+      }
+    };
+    fill();
     el.addEventListener('scroll', fill, { passive: true });
     el.querySelector('.gpback').addEventListener('click', function (e) { e.stopPropagation(); closeGenrePage(); });
   }
@@ -3258,7 +3266,8 @@ var app = (function () {
     box._rl = rows;
     if (TOUCH && !box._ssl) { box._ssl = 1; box.addEventListener('scroll', function (e) {
       var st = e.target; if (!st.classList || !st.classList.contains('srs') || !box._rl) return;
-      var ri = +st.parentNode.getAttribute('data-r'), r = box._rl[ri]; if (!r || !r.items || st.children.length >= r.items.length || st.scrollLeft + st.clientWidth * 3.5 < st.scrollWidth) return;
+      var ri = +st.parentNode.getAttribute('data-r'), r = box._rl[ri]; if (!r || !r.items || st.scrollLeft + st.clientWidth * 3.5 < st.scrollWidth) return;
+      if (st.children.length >= r.items.length) { if (r.c && !r.c.done && !r.c.loading) loadStreamPage(r.c).then(function () { if (isOD()) render(); }); return; }   // reached the end of what's loaded: fetch the next page of this list
       var n0 = st.children.length, n1 = Math.min(r.items.length, n0 + 30), h4 = ''; for (var q = n0; q < n1; q++) h4 += card(r.items[q], false, q);
       st.insertAdjacentHTML('beforeend', h4); (rowsSt.ext = rowsSt.ext || {})[r.name] = n1; if (box._rows && box._rows.shown) box._rows.shown[ri] = n1;
       if (view === 'purchases') for (var c4 = n0; c4 < st.children.length; c4++) { var e4 = st.children[c4]; if (e4.classList.contains('poster') && e4.classList.contains('still')) { var i4 = r.items[+e4.getAttribute('data-i')]; if (i4 && buyNoPoster[i4.yt] == null) buyPoster(i4, e4.querySelector('.im')); } }
