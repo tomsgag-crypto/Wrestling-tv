@@ -84,10 +84,28 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- setup
 
+    private PairServer pair;
+
+    private void stopPair() { if (pair != null) { pair.stop(); pair = null; } }
+
     private void showSetup() {
+        stopPair();
         root = newRoot();
         root.setGravity(Gravity.CENTER_HORIZONTAL);
         root.addView(text("TorBox Player", 28, Color.WHITE));
+        pair = new PairServer(k -> ui.post(() -> {
+            prefs.edit().putString("key", k).apply();
+            stopPair();
+            showLibrary();
+        }));
+        pair.start();
+        String ip = PairServer.localIp();
+        TextView how = text(ip == null
+                ? "Connect to Wi-Fi to send the key from your phone, or paste it below."
+                : "Easiest: on your phone (same Wi-Fi) open\n\nhttp://" + ip + ":" + PairServer.PORT + "\n\nand enter the code  " + pair.pin
+                  + "  with your TorBox API key.\n\nOr paste the key below.", 20, Color.parseColor("#FFD400"));
+        how.setPadding(0, dp(16), 0, dp(8));
+        root.addView(how);
         TextView help = text("Paste your TorBox API key (torbox.app → Settings → API). "
                 + "On a TV, use the keyboard or voice typing.", 16, Color.LTGRAY);
         help.setPadding(0, dp(12), 0, dp(12));
@@ -105,6 +123,7 @@ public class MainActivity extends Activity {
             String k = keyBox.getText().toString().trim();
             if (k.length() < 8) { Toast.makeText(this, "That doesn't look like an API key", Toast.LENGTH_SHORT).show(); return; }
             prefs.edit().putString("key", k).apply();
+            stopPair();
             showLibrary();
         });
         root.addView(save);
@@ -113,6 +132,7 @@ public class MainActivity extends Activity {
     // -------------------------------------------------------------- library
 
     private void showLibrary() {
+        stopPair();
         root = newRoot();
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -281,6 +301,12 @@ public class MainActivity extends Activity {
     private void hideKeyboard() {
         InputMethodManager m = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
         if (m != null && search != null) m.hideSoftInputFromWindow(search.getWindowToken(), 0);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        stopPair();
     }
 
     @Override
