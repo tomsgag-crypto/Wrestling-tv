@@ -3093,8 +3093,9 @@ var app = (function () {
       var f0 = g.children.length; g.insertAdjacentHTML('beforeend', h); done = to;
       if (view === 'purchases') for (var c = f0; c < g.children.length; c++) { var e = g.children[c]; if (e.classList.contains('poster') && e.classList.contains('still')) { var it = its[+e.getAttribute('data-i')]; if (it && buyNoPoster[it.yt] == null) buyPoster(it, e.querySelector('.im')); } }
     };
-    more(60);
-    el.addEventListener('scroll', function () { if (done < its.length && el.scrollTop + el.clientHeight * 3 > el.scrollHeight) more(60); }, { passive: true });
+    var fill = function () { while (done < its.length && el.scrollTop + el.clientHeight * 4 > el.scrollHeight) more(60); };   // keep adding until there is plenty below you, however big the screen
+    more(60); fill();
+    el.addEventListener('scroll', fill, { passive: true });
     el.querySelector('.gpback').addEventListener('click', function (e) { e.stopPropagation(); closeGenrePage(); });
   }
   function gridMove(k, row, n, box) {
@@ -3257,7 +3258,7 @@ var app = (function () {
     box._rl = rows;
     if (TOUCH && !box._ssl) { box._ssl = 1; box.addEventListener('scroll', function (e) {
       var st = e.target; if (!st.classList || !st.classList.contains('srs') || !box._rl) return;
-      var ri = +st.parentNode.getAttribute('data-r'), r = box._rl[ri]; if (!r || !r.items || st.children.length >= r.items.length || st.scrollLeft + st.clientWidth * 2.5 < st.scrollWidth) return;
+      var ri = +st.parentNode.getAttribute('data-r'), r = box._rl[ri]; if (!r || !r.items || st.children.length >= r.items.length || st.scrollLeft + st.clientWidth * 3.5 < st.scrollWidth) return;
       var n0 = st.children.length, n1 = Math.min(r.items.length, n0 + 30), h4 = ''; for (var q = n0; q < n1; q++) h4 += card(r.items[q], false, q);
       st.insertAdjacentHTML('beforeend', h4); (rowsSt.ext = rowsSt.ext || {})[r.name] = n1; if (box._rows && box._rows.shown) box._rows.shown[ri] = n1;
       if (view === 'purchases') for (var c4 = n0; c4 < st.children.length; c4++) { var e4 = st.children[c4]; if (e4.classList.contains('poster') && e4.classList.contains('still')) { var i4 = r.items[+e4.getAttribute('data-i')]; if (i4 && buyNoPoster[i4.yt] == null) buyPoster(i4, e4.querySelector('.im')); } }
@@ -4448,7 +4449,11 @@ var app = (function () {
     if (dy) { zone = 'main'; if (dy.getAttribute('data-day') === 'opts') { genreGuideMenu(); return; }
       if (dy.getAttribute('data-day') === 'src') { sourceMenu(); return; } if (dy.getAttribute('data-day') === 'pick') { dayMenu(); return; } var cy = /^c(\d)$/.exec(dy.getAttribute('data-day') || ''); if (cy) { setSource(['', 'UK TV', 'US TV', 'YouTube'][+cy[1]]); return; } gZone = 'rows'; goDay(+dy.getAttribute('data-day')); render(); return; }
     var sc = e.target.closest('[data-s]');
-    if (sc) { zone = 'main'; var sv = sc.getAttribute('data-s'); if (sv === 'g') { genreMenu(); return; } if (sv === 'z') { if (curCat()) catMenu(curCat()); return; } if (sv === 'o') { optionsMenu(); return; } if (sv === 'q') { odSearch(); return; } if (sv === 's') { spinReel(); return; } if (sv === 'f') { filmQuiz(); return; } if (sv === 'k') { cycleKind(); render(); return; } if (sv === 'a') { if (odQ && view === 'ondemand') { odSearchRun(''); return; } appMenu(); return; } odZone = 'cats'; pickSrc(+sv); odChip = odSrc; render(); return; }
+    if (sc) { zone = 'main'; var sv = sc.getAttribute('data-s'); if (view === 'purchases') {   // My Purchases has its own buttons: search, sort, spin, quiz, refresh, update
+        if (sv === 'a') { buySearch(); return; } if (sv === 'z') { buySortMenu(curCat()); return; } if (sv === 'u') { doUpdate(); return; }
+        if (sv === 'g') { buyFetch(true); buyMetaLoad(); toast('Refreshing your films from YouTube…'); return; }
+      }
+      if (sv === 'g') { genreMenu(); return; } if (sv === 'z') { if (curCat()) catMenu(curCat()); return; } if (sv === 'o') { optionsMenu(); return; } if (sv === 'q') { odSearch(); return; } if (sv === 's') { spinReel(); return; } if (sv === 'f') { filmQuiz(); return; } if (sv === 'k') { cycleKind(); render(); return; } if (sv === 'a') { if (odQ && view === 'ondemand') { odSearchRun(''); return; } appMenu(); return; } odZone = 'cats'; pickSrc(+sv); odChip = odSrc; render(); return; }
     if (e.target.closest('#alert')) { $('alert').classList.remove('show'); return; }
     var sh = TOUCH && e.target.closest('#odGrid .srh'); if (sh) { openGenrePage(+sh.parentNode.getAttribute('data-r')); return; }
     var t = e.target.closest('.tab, .blk, .gch, .cat, .card, .app, .opt');
