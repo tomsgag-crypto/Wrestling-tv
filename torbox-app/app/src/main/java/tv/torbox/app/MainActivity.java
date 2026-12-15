@@ -134,6 +134,14 @@ public class MainActivity extends Activity {
         keyBtn.setAllCaps(false);
         keyBtn.setOnClickListener(v -> { prefs.edit().remove("key").apply(); lib[0] = lib[1] = lib[2] = null; showSetup(); });
         bar.addView(keyBtn, new LinearLayout.LayoutParams(dp(72), ViewGroup.LayoutParams.WRAP_CONTENT));
+        Button upd = new Button(this);
+        upd.setText("Update");
+        upd.setAllCaps(false);
+        upd.setOnClickListener(v -> {
+            status.setText("Checking for the newest version…");
+            io.execute(() -> SelfUpdate.run(getApplicationContext(), msg -> ui.post(() -> status.setText(msg))));
+        });
+        bar.addView(upd, new LinearLayout.LayoutParams(dp(96), ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(bar);
 
         search = new EditText(this);

@@ -10,8 +10,9 @@ android {
         applicationId "tv.torbox.app"
         minSdk 21
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        // each GitHub build gets a higher number, so updates always install over the old one
+        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionName "1.1"
     }
 
     // One fixed key for every build, so new versions install as updates (the key is a GitHub secret, never in the code)
