@@ -144,7 +144,7 @@ public class MainActivity extends Activity {
             bt.setAllCaps(false);
             bt.setOnClickListener(v -> { tab = idx; openItem = null; search.setText(""); loadTab(); });
             tabButtons[i] = bt;
-            bar.addView(bt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            bar.addView(bt, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
         Button refresh = new Button(this);
         refresh.setText("↻");
@@ -163,7 +163,10 @@ public class MainActivity extends Activity {
             io.execute(() -> SelfUpdate.run(getApplicationContext(), msg -> ui.post(() -> status.setText(msg))));
         });
         bar.addView(upd, new LinearLayout.LayoutParams(dp(96), ViewGroup.LayoutParams.WRAP_CONTENT));
-        root.addView(bar);
+        android.widget.HorizontalScrollView barScroll = new android.widget.HorizontalScrollView(this);
+        barScroll.setHorizontalScrollBarEnabled(false);
+        barScroll.addView(bar);
+        root.addView(barScroll);
 
         search = new EditText(this);
         search.setHint("Search");
