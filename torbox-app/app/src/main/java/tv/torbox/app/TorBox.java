@@ -139,6 +139,39 @@ public class TorBox {
         }
     }
 
+    /**
+     * Permanently deletes ONE item from the account. Returns null on success, otherwise a short error.
+     * Deliberately never uses TorBox's "all" option - only the exact id of a ticked item.
+     */
+    public static String delete(String key, Item it) throws Exception {
+        if (it.id <= 0) return "missing id";
+        String path, idKey;
+        if (it.type.equals("usenet")) { path = "usenet/controlusenetdownload"; idKey = "usenet_id"; }
+        else if (it.type.equals("webdl")) { path = "webdl/controlwebdownload"; idKey = "webdl_id"; }
+        else { path = "torrents/controltorrent"; idKey = "torrent_id"; }
+        JSONObject body = new JSONObject();
+        body.put(idKey, it.id);
+        body.put("operation", "delete");
+        HttpURLConnection c = (HttpURLConnection) new URL(BASE + path).openConnection();
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(30000);
+        c.setRequestProperty("Authorization", "Bearer " + key);
+        c.setRequestProperty("Content-Type", "application/json");
+        try (java.io.OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
+        int code = c.getResponseCode();
+        String resp = readAll(c);
+        try {
+            JSONObject j = new JSONObject(resp);
+            if (j.optBoolean("success")) return null;
+            String err = str(j, "error"), detail = str(j, "detail");
+            return err.isEmpty() ? "error " + code : err + (detail.isEmpty() ? "" : " - " + detail);
+        } catch (Exception e) {
+            return "error " + code;
+        }
+    }
+
     public static String idParam(String type) {
         return type.equals("torrents") ? "torrent_id" : type.equals("usenet") ? "usenet_id" : "web_id";
     }

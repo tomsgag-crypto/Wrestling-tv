@@ -58,6 +58,9 @@ public class MainActivity extends Activity {
     private int sortMode;
     private Button sortBtn;
     private Button playerBtn;
+    private boolean selecting, busyDelete;
+    private LinearLayout selBar;
+    private Button selBtn, delBtn;
     private boolean useVlc;
 
     private int cmp(String ac, String an, String bc, String bn) {
@@ -166,7 +169,7 @@ public class MainActivity extends Activity {
             Button bt = new Button(this);
             bt.setText(TABS[i]);
             bt.setAllCaps(false);
-            bt.setOnClickListener(v -> { tab = idx; openItem = null; search.setText(""); loadTab(); });
+            bt.setOnClickListener(v -> { tab = idx; openItem = null; selecting = false; syncSelectBar(); search.setText(""); loadTab(); });
             tabButtons[i] = bt;
             bar.addView(bt, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
@@ -206,10 +209,44 @@ public class MainActivity extends Activity {
             playerBtn.setText("Player: " + (useVlc ? "VLC" : "built-in"));
         });
         bar.addView(playerBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        selBtn = new Button(this);
+        selBtn.setAllCaps(false);
+        selBtn.setText("Select");
+        selBtn.setOnClickListener(v -> {
+            if (!selecting && (tab >= 3 || openItem != null)) {
+                Toast.makeText(this, "Select works on the Torrents, Usenet and Web lists", Toast.LENGTH_LONG).show();
+                return;
+            }
+            selecting = !selecting;
+            syncSelectBar();
+            refreshList();
+        });
+        bar.addView(selBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         android.widget.HorizontalScrollView barScroll = new android.widget.HorizontalScrollView(this);
         barScroll.setHorizontalScrollBarEnabled(false);
         barScroll.addView(bar);
         root.addView(barScroll);
+
+        selBar = new LinearLayout(this);
+        selBar.setOrientation(LinearLayout.HORIZONTAL);
+        selBar.setVisibility(View.GONE);
+        Button allBtn = new Button(this);
+        allBtn.setAllCaps(false);
+        allBtn.setText("Select all");
+        allBtn.setOnClickListener(v -> { for (int i = 0; i < list.getCount(); i++) list.setItemChecked(i, true); updateDelLabel(); });
+        Button noneBtn = new Button(this);
+        noneBtn.setAllCaps(false);
+        noneBtn.setText("Select none");
+        noneBtn.setOnClickListener(v -> { for (int i = 0; i < list.getCount(); i++) list.setItemChecked(i, false); updateDelLabel(); });
+        delBtn = new Button(this);
+        delBtn.setAllCaps(false);
+        delBtn.setText("Delete (0)");
+        delBtn.setEnabled(false);
+        delBtn.setOnClickListener(v -> confirmDelete());
+        selBar.addView(allBtn);
+        selBar.addView(noneBtn);
+        selBar.addView(delBtn);
+        root.addView(selBar);
 
         search = new EditText(this);
         search.setHint("Search");
@@ -318,7 +355,9 @@ public class MainActivity extends Activity {
         }
         if (tab < 4 && status.getText().length() == 0 && rows.isEmpty() && lib[tab == 3 ? 0 : tab] != null)
             status.setText(tab == 3 ? "No SBS / 3D files found by name" : "Nothing here yet");
-        list.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, rows) {
+        final boolean multi = selecting && tab < 3 && openItem == null;
+        list.setChoiceMode(multi ? ListView.CHOICE_MODE_MULTIPLE : ListView.CHOICE_MODE_NONE);
+        list.setAdapter(new ArrayAdapter<String>(this, multi ? android.R.layout.simple_list_item_multiple_choice : android.R.layout.simple_list_item_1, rows) {
             @Override public View getView(int pos, View cv, ViewGroup parent) {
                 TextView t = (TextView) super.getView(pos, cv, parent);
                 t.setTextColor(Color.WHITE);
@@ -326,6 +365,66 @@ public class MainActivity extends Activity {
                 t.setPadding(dp(8), dp(12), dp(8), dp(12));
                 return t;
             }
+        });
+        updateDelLabel();
+    }
+
+    private void syncSelectBar() {
+        if (selBar != null) selBar.setVisibility(selecting ? View.VISIBLE : View.GONE);
+        if (selBtn != null) selBtn.setText(selecting ? "Done" : "Select");
+        updateDelLabel();
+    }
+
+    private void updateDelLabel() {
+        if (delBtn == null || list == null) return;
+        int n = selecting ? list.getCheckedItemCount() : 0;
+        delBtn.setText("Delete (" + n + ")");
+        delBtn.setEnabled(n > 0 && !busyDelete);
+    }
+
+    private void confirmDelete() {
+        final List<TorBox.Item> chosen = new ArrayList<>();
+        android.util.SparseBooleanArray checked = list.getCheckedItemPositions();
+        for (int i = 0; i < shownItems.size(); i++) if (checked.get(i)) chosen.add(shownItems.get(i));
+        if (chosen.isEmpty() || busyDelete) return;
+        StringBuilder preview = new StringBuilder();
+        for (int i = 0; i < Math.min(3, chosen.size()); i++) preview.append("• ").append(chosen.get(i).name).append("\n");
+        if (chosen.size() > 3) preview.append("…and ").append(chosen.size() - 3).append(" more\n");
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Delete " + chosen.size() + " from TorBox?")
+                .setMessage("This permanently deletes them, and their files, from your TorBox account. It can't be undone.\n\n" + preview)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete", (d, w) -> runDelete(chosen))
+                .show();
+    }
+
+    private void runDelete(final List<TorBox.Item> chosen) {
+        busyDelete = true;
+        updateDelLabel();
+        final String k = key();
+        io.execute(() -> {
+            int ok = 0;
+            List<String> failed = new ArrayList<>();
+            for (int i = 0; i < chosen.size(); i++) {
+                final int n = i + 1;
+                ui.post(() -> status.setText("Deleting " + n + " of " + chosen.size() + "…"));
+                try {
+                    String err = TorBox.delete(k, chosen.get(i));
+                    if (err == null) ok++; else failed.add(chosen.get(i).name + " (" + err + ")");
+                } catch (Exception e) {
+                    failed.add(chosen.get(i).name + " (" + e.getMessage() + ")");
+                }
+            }
+            final int done = ok;
+            final List<String> bad = failed;
+            ui.post(() -> {
+                busyDelete = false;
+                selecting = false;
+                syncSelectBar();
+                lib[0] = lib[1] = lib[2] = null;
+                loadTab();
+                status.setText("Deleted " + done + " of " + chosen.size() + (bad.isEmpty() ? "" : ". Failed: " + bad.get(0) + (bad.size() > 1 ? " and " + (bad.size() - 1) + " more" : "")));
+            });
         });
     }
 
@@ -408,6 +507,7 @@ public class MainActivity extends Activity {
 
     private void onPick(int pos) {
         hideKeyboard();
+        if (selecting) { updateDelLabel(); return; }
         if (tab == 4) { confirmAdd(pos); return; }
         if (openItem == null && tab != 3) {
             if (pos >= shownItems.size()) return;
@@ -472,7 +572,11 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (openItem != null) {
+        if (selecting) {
+            selecting = false;
+            syncSelectBar();
+            refreshList();
+        } else if (openItem != null) {
             openItem = null;
             search.setText("");
             refreshList();
