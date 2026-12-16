@@ -61,7 +61,8 @@ public class MainActivity extends Activity {
     private boolean selecting, busyDelete;
     private LinearLayout selBar;
     private Button selBtn, delBtn;
-    private boolean useVlc;
+    private int playMode;   // 0 built-in player, 1 VLC, 2 download to the device
+    private static final String[] PLAY_MODES = {"built-in", "VLC", "Download"};
 
     private int cmp(String ac, String an, String bc, String bn) {
         if (sortMode == 2) return an.compareToIgnoreCase(bn);
@@ -81,7 +82,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         prefs = getSharedPreferences("torbox", MODE_PRIVATE);
         sortMode = prefs.getInt("sort", 0);
-        useVlc = prefs.getBoolean("vlc", false);
+        playMode = prefs.getInt("playmode", prefs.getBoolean("vlc", false) ? 1 : 0);
         if (key().isEmpty()) showSetup(); else showLibrary();
     }
 
@@ -202,11 +203,11 @@ public class MainActivity extends Activity {
         bar.addView(sortBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         playerBtn = new Button(this);
         playerBtn.setAllCaps(false);
-        playerBtn.setText("Player: " + (useVlc ? "VLC" : "built-in"));
+        playerBtn.setText("Tap: " + PLAY_MODES[playMode]);
         playerBtn.setOnClickListener(v -> {
-            useVlc = !useVlc;
-            prefs.edit().putBoolean("vlc", useVlc).apply();
-            playerBtn.setText("Player: " + (useVlc ? "VLC" : "built-in"));
+            playMode = (playMode + 1) % PLAY_MODES.length;
+            prefs.edit().putInt("playmode", playMode).apply();
+            playerBtn.setText("Tap: " + PLAY_MODES[playMode]);
         });
         bar.addView(playerBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         selBtn = new Button(this);
@@ -538,8 +539,25 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void download(TorBox.FileEntry f) throws Exception {
+        String name = f.shortName().replaceAll("[\\\\/:*?\"<>|]", "_");
+        android.app.DownloadManager.Request r = new android.app.DownloadManager.Request(android.net.Uri.parse(TorBox.playUrl(key(), f)));
+        r.setTitle(name);
+        r.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+        r.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "TorBox/" + name);
+        android.app.DownloadManager dm = (android.app.DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+        if (dm == null) throw new Exception("this device has no download manager");
+        dm.enqueue(r);
+        status.setText("Downloading " + name + " to Downloads/TorBox (" + TorBox.size(f.size) + "). Pull down the notifications to see progress.");
+    }
+
     private void play(List<TorBox.FileEntry> files, int index) {
-        if (useVlc) {
+        if (playMode == 2) {
+            try { download(files.get(index)); }
+            catch (Exception e) { Toast.makeText(this, "Could not download: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+            return;
+        }
+        if (playMode == 1) {
             try { playInVlc(files.get(index)); }
             catch (Exception e) { Toast.makeText(this, "Could not start VLC: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
             return;
