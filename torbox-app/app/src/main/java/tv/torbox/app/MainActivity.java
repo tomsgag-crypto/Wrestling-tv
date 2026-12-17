@@ -35,7 +35,7 @@ import java.util.concurrent.Executors;
  */
 public class MainActivity extends Activity {
 
-    private static final String[] TABS = {"Torrents", "Usenet", "Web", "SBS / 3D", "Find"};
+    private static final String[] SOURCES = {"Torrents", "Usenet", "Web"};
 
     private SharedPreferences prefs;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -45,7 +45,9 @@ public class MainActivity extends Activity {
     private TextView status;
     private ListView list;
     private EditText search;
-    private final Button[] tabButtons = new Button[TABS.length];
+    private final Button[] tabButtons = new Button[3];
+    private TextView info;
+    private int lastSource = 0;
 
     @SuppressWarnings("unchecked")
     private final List<TorBox.Item>[] lib = new List[3];
@@ -56,13 +58,108 @@ public class MainActivity extends Activity {
     private List<TorBox.SearchResult> found = new ArrayList<>();
     private static final String[] SORTS = {"Newest", "Oldest", "A–Z"};
     private int sortMode;
-    private Button sortBtn;
-    private Button playerBtn;
     private boolean selecting, busyDelete;
     private LinearLayout selBar;
-    private Button selBtn, delBtn;
+    private Button delBtn;
     private int playMode;   // 0 built-in player, 1 VLC, 2 download to the device
     private static final String[] PLAY_MODES = {"built-in", "VLC", "Download"};
+    private static final String[] PLAY_LABELS = {"Built-in player", "VLC", "Download to this device"};
+
+    private android.graphics.drawable.Drawable rounded(String colour) {
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(Color.parseColor(colour));
+        g.setCornerRadius(dp(10));
+        return g;
+    }
+
+    private void styleTabs() {
+        int active = tab < 3 ? 0 : tab == 3 ? 1 : 2;
+        String[] labels = {SOURCES[lastSource] + (tab < 3 ? " \u25BE" : ""), "3D", "Find"};
+        for (int i = 0; i < 3; i++) {
+            tabButtons[i].setText(labels[i]);
+            tabButtons[i].setBackground(rounded(i == active ? "#1E88E5" : "#1B2C4D"));
+        }
+    }
+
+    private void updateInfo() {
+        if (info == null) return;
+        info.setText(tab == 4 ? "Add something to your TorBox"
+                : (tab == 3 ? "SBS / 3D files" : SOURCES[tab]) + "  \u00B7  " + SORTS[sortMode] + "  \u00B7  tap plays in " + PLAY_MODES[playMode]);
+    }
+
+    private void showSourceMenu(View anchor) {
+        android.widget.PopupMenu m = new android.widget.PopupMenu(this, anchor);
+        for (int i = 0; i < 3; i++) m.getMenu().add(0, i, i, SOURCES[i]);
+        m.setOnMenuItemClickListener(it -> {
+            tab = it.getItemId();
+            openItem = null; selecting = false; syncSelectBar(); search.setText(""); loadTab();
+            return true;
+        });
+        m.show();
+    }
+
+    private void showMenu(View anchor) {
+        android.widget.PopupMenu m = new android.widget.PopupMenu(this, anchor);
+        m.getMenu().add(0, 1, 0, "Sort: " + SORTS[sortMode]);
+        m.getMenu().add(0, 2, 1, "When I tap a video: " + PLAY_LABELS[playMode]);
+        m.getMenu().add(0, 3, 2, selecting ? "Finish selecting" : "Select and delete\u2026");
+        m.getMenu().add(0, 4, 3, "Refresh");
+        m.getMenu().add(0, 5, 4, "Update the app");
+        m.getMenu().add(0, 6, 5, "Change API key");
+        m.setOnMenuItemClickListener(it -> {
+            switch (it.getItemId()) {
+                case 1:
+                    new android.app.AlertDialog.Builder(this).setTitle("Sort by")
+                            .setSingleChoiceItems(new String[]{"Newest added first", "Oldest added first", "A\u2013Z"}, sortMode, (d, w) -> {
+                                sortMode = w;
+                                prefs.edit().putInt("sort", sortMode).apply();
+                                d.dismiss();
+                                refreshList();
+                            }).show();
+                    break;
+                case 2:
+                    new android.app.AlertDialog.Builder(this).setTitle("When I tap a video")
+                            .setSingleChoiceItems(PLAY_LABELS, playMode, (d, w) -> {
+                                playMode = w;
+                                prefs.edit().putInt("playmode", playMode).apply();
+                                d.dismiss();
+                                updateInfo();
+                            }).show();
+                    break;
+                case 3:
+                    if (!selecting && (tab >= 3 || openItem != null)) {
+                        Toast.makeText(this, "Select works on the Torrents, Usenet and Web lists", Toast.LENGTH_LONG).show();
+                        break;
+                    }
+                    selecting = !selecting;
+                    syncSelectBar();
+                    refreshList();
+                    break;
+                case 4:
+                    lib[0] = lib[1] = lib[2] = null;
+                    loadTab();
+                    break;
+                case 5:
+                    status.setText("Checking for the newest version\u2026");
+                    io.execute(() -> SelfUpdate.run(getApplicationContext(), msg -> ui.post(() -> status.setText(msg))));
+                    break;
+                case 6:
+                    prefs.edit().remove("key").apply();
+                    lib[0] = lib[1] = lib[2] = null;
+                    showSetup();
+                    break;
+            }
+            return true;
+        });
+        m.show();
+    }
+
+    private void flat(Button b) {
+        b.setAllCaps(false);
+        b.setTextColor(Color.WHITE);
+        b.setStateListAnimator(null);
+        b.setBackground(rounded("#1B2C4D"));
+    }
 
     private int cmp(String ac, String an, String bc, String bn) {
         if (sortMode == 2) return an.compareToIgnoreCase(bn);
@@ -163,70 +260,40 @@ public class MainActivity extends Activity {
     private void showLibrary() {
         stopPair();
         root = newRoot();
+        root.setPadding(dp(16), dp(12), dp(16), dp(8));
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        for (int i = 0; i < TABS.length; i++) {
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        final int[] target = {0, 3, 4};
+        for (int i = 0; i < 3; i++) {
             final int idx = i;
             Button bt = new Button(this);
-            bt.setText(TABS[i]);
             bt.setAllCaps(false);
-            bt.setOnClickListener(v -> { tab = idx; openItem = null; selecting = false; syncSelectBar(); search.setText(""); loadTab(); });
+            bt.setTextSize(16);
+            bt.setTextColor(Color.WHITE);
+            bt.setStateListAnimator(null);
+            bt.setOnClickListener(v -> {
+                if (idx == 0 && tab < 3) { showSourceMenu(v); return; }
+                tab = idx == 0 ? lastSource : target[idx];
+                openItem = null; selecting = false; syncSelectBar(); search.setText(""); loadTab();
+            });
             tabButtons[i] = bt;
-            bar.addView(bt, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(46), 1f);
+            lp.setMargins(0, 0, dp(8), 0);
+            bar.addView(bt, lp);
         }
-        Button refresh = new Button(this);
-        refresh.setText("↻");
-        refresh.setOnClickListener(v -> { lib[0] = lib[1] = lib[2] = null; loadTab(); });
-        bar.addView(refresh, new LinearLayout.LayoutParams(dp(56), ViewGroup.LayoutParams.WRAP_CONTENT));
-        Button keyBtn = new Button(this);
-        keyBtn.setText("Key");
-        keyBtn.setAllCaps(false);
-        keyBtn.setOnClickListener(v -> { prefs.edit().remove("key").apply(); lib[0] = lib[1] = lib[2] = null; showSetup(); });
-        bar.addView(keyBtn, new LinearLayout.LayoutParams(dp(72), ViewGroup.LayoutParams.WRAP_CONTENT));
-        Button upd = new Button(this);
-        upd.setText("Update");
-        upd.setAllCaps(false);
-        upd.setOnClickListener(v -> {
-            status.setText("Checking for the newest version…");
-            io.execute(() -> SelfUpdate.run(getApplicationContext(), msg -> ui.post(() -> status.setText(msg))));
-        });
-        bar.addView(upd, new LinearLayout.LayoutParams(dp(96), ViewGroup.LayoutParams.WRAP_CONTENT));
-        sortBtn = new Button(this);
-        sortBtn.setAllCaps(false);
-        sortBtn.setText("Sort: " + SORTS[sortMode]);
-        sortBtn.setOnClickListener(v -> {
-            sortMode = (sortMode + 1) % SORTS.length;
-            prefs.edit().putInt("sort", sortMode).apply();
-            sortBtn.setText("Sort: " + SORTS[sortMode]);
-            refreshList();
-        });
-        bar.addView(sortBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        playerBtn = new Button(this);
-        playerBtn.setAllCaps(false);
-        playerBtn.setText("Tap: " + PLAY_MODES[playMode]);
-        playerBtn.setOnClickListener(v -> {
-            playMode = (playMode + 1) % PLAY_MODES.length;
-            prefs.edit().putInt("playmode", playMode).apply();
-            playerBtn.setText("Tap: " + PLAY_MODES[playMode]);
-        });
-        bar.addView(playerBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        selBtn = new Button(this);
-        selBtn.setAllCaps(false);
-        selBtn.setText("Select");
-        selBtn.setOnClickListener(v -> {
-            if (!selecting && (tab >= 3 || openItem != null)) {
-                Toast.makeText(this, "Select works on the Torrents, Usenet and Web lists", Toast.LENGTH_LONG).show();
-                return;
-            }
-            selecting = !selecting;
-            syncSelectBar();
-            refreshList();
-        });
-        bar.addView(selBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        android.widget.HorizontalScrollView barScroll = new android.widget.HorizontalScrollView(this);
-        barScroll.setHorizontalScrollBarEnabled(false);
-        barScroll.addView(bar);
-        root.addView(barScroll);
+        Button more = new Button(this);
+        more.setText("\u22EE");
+        more.setTextSize(20);
+        more.setTextColor(Color.WHITE);
+        more.setStateListAnimator(null);
+        more.setBackground(rounded("#1B2C4D"));
+        more.setOnClickListener(v -> showMenu(v));
+        bar.addView(more, new LinearLayout.LayoutParams(dp(52), dp(46)));
+        root.addView(bar);
+        info = text("", 13, Color.parseColor("#8FA3C7"));
+        info.setPadding(dp(4), dp(10), 0, dp(6));
+        root.addView(info);
 
         selBar = new LinearLayout(this);
         selBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -244,9 +311,13 @@ public class MainActivity extends Activity {
         delBtn.setText("Delete (0)");
         delBtn.setEnabled(false);
         delBtn.setOnClickListener(v -> confirmDelete());
-        selBar.addView(allBtn);
-        selBar.addView(noneBtn);
-        selBar.addView(delBtn);
+        for (Button b : new Button[]{allBtn, noneBtn, delBtn}) {
+            flat(b);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1f);
+            lp.setMargins(0, 0, dp(6), dp(8));
+            selBar.addView(b, lp);
+        }
+        delBtn.setBackground(rounded("#B3261E"));
         root.addView(selBar);
 
         search = new EditText(this);
@@ -258,8 +329,8 @@ public class MainActivity extends Activity {
             return false;
         });
         search.setTextColor(Color.WHITE);
-        search.setBackgroundColor(Color.parseColor("#1B2C4D"));
-        search.setPadding(dp(12), dp(10), dp(12), dp(10));
+        search.setBackground(rounded("#1B2C4D"));
+        search.setPadding(dp(14), dp(10), dp(14), dp(10));
         search.setHighlightColor(Color.parseColor("#661E88E5"));
         search.setHintTextColor(Color.GRAY);
         search.addTextChangedListener(new TextWatcher() {
@@ -269,7 +340,8 @@ public class MainActivity extends Activity {
         });
         root.addView(search);
 
-        status = text("", 16, Color.parseColor("#FFD400"));
+        status = text("", 15, Color.parseColor("#FFD400"));
+        status.setPadding(dp(4), dp(6), dp(4), dp(2));
         root.addView(status);
 
         list = new ListView(this);
@@ -284,7 +356,9 @@ public class MainActivity extends Activity {
     }
 
     private void loadTab() {
-        for (int i = 0; i < tabButtons.length; i++) tabButtons[i].setAlpha(i == tab ? 1f : 0.6f);
+        if (tab < 3) lastSource = tab;
+        styleTabs();
+        updateInfo();
         search.setHint(tab == 4 ? "Paste a magnet link, or search, then press Search / Enter" : "Search");
         if (tab == 4) {
             status.setText(found.isEmpty() ? "TorBox Player " + version() + ". Paste a magnet link and press Search to add it, or type a title to search (results marked ★ are cached)." : "");
@@ -362,8 +436,8 @@ public class MainActivity extends Activity {
             @Override public View getView(int pos, View cv, ViewGroup parent) {
                 TextView t = (TextView) super.getView(pos, cv, parent);
                 t.setTextColor(Color.WHITE);
-                t.setTextSize(18);
-                t.setPadding(dp(8), dp(12), dp(8), dp(12));
+                t.setTextSize(17);
+                t.setPadding(dp(8), dp(14), dp(8), dp(14));
                 return t;
             }
         });
@@ -372,7 +446,6 @@ public class MainActivity extends Activity {
 
     private void syncSelectBar() {
         if (selBar != null) selBar.setVisibility(selecting ? View.VISIBLE : View.GONE);
-        if (selBtn != null) selBtn.setText(selecting ? "Done" : "Select");
         updateDelLabel();
     }
 
@@ -524,42 +597,63 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void playInVlc(TorBox.FileEntry f) throws Exception {
-        android.net.Uri uri = android.net.Uri.parse(TorBox.playUrl(key(), f));
-        Intent in = new Intent(Intent.ACTION_VIEW);
-        in.setDataAndTypeAndNormalize(uri, "video/*");
-        in.putExtra("title", f.shortName());
-        in.setPackage("org.videolan.vlc");
-        try {
-            startActivity(in);
-        } catch (android.content.ActivityNotFoundException e) {
-            Toast.makeText(this, "VLC isn't installed - choose a player", Toast.LENGTH_LONG).show();
-            in.setPackage(null);
-            startActivity(Intent.createChooser(in, "Play with"));
-        }
+    /** Asks TorBox for the real stream link first (with retries), so VLC and the downloader never hit a flaky redirect. */
+    private void withLink(final TorBox.FileEntry f, final java.util.function.Consumer<String> then) {
+        status.setText("Getting a link from TorBox\u2026");
+        final String k = key();
+        io.execute(() -> {
+            String url = null, err = null;
+            try { url = TorBox.resolve(k, f); } catch (Exception e) { err = e.getMessage(); }
+            final String u = url, e2 = err;
+            ui.post(() -> {
+                if (u == null) { status.setText("TorBox wouldn't give a link: " + e2); return; }
+                status.setText("");
+                then.accept(u);
+            });
+        });
     }
 
-    private void download(TorBox.FileEntry f) throws Exception {
-        String name = f.shortName().replaceAll("[\\\\/:*?\"<>|]", "_");
-        android.app.DownloadManager.Request r = new android.app.DownloadManager.Request(android.net.Uri.parse(TorBox.playUrl(key(), f)));
-        r.setTitle(name);
-        r.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-        r.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "TorBox/" + name);
-        android.app.DownloadManager dm = (android.app.DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
-        if (dm == null) throw new Exception("this device has no download manager");
-        dm.enqueue(r);
-        status.setText("Downloading " + name + " to Downloads/TorBox (" + TorBox.size(f.size) + "). Pull down the notifications to see progress.");
+    private void playInVlc(final TorBox.FileEntry f) {
+        withLink(f, u -> {
+            Intent in = new Intent(Intent.ACTION_VIEW);
+            in.setDataAndTypeAndNormalize(android.net.Uri.parse(u), "video/*");
+            in.putExtra("title", f.shortName());
+            in.setPackage("org.videolan.vlc");
+            try {
+                startActivity(in);
+            } catch (android.content.ActivityNotFoundException e) {
+                Toast.makeText(this, "VLC isn't installed - choose a player", Toast.LENGTH_LONG).show();
+                in.setPackage(null);
+                startActivity(Intent.createChooser(in, "Play with"));
+            }
+        });
+    }
+
+    private void download(final TorBox.FileEntry f) {
+        withLink(f, u -> {
+            try {
+                String name = f.shortName().replaceAll("[\\\\/:*?\"<>|]", "_");
+                android.app.DownloadManager.Request r = new android.app.DownloadManager.Request(android.net.Uri.parse(u));
+                r.setTitle(name);
+                r.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                r.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "TorBox/" + name);
+                android.app.DownloadManager dm = (android.app.DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+                if (dm == null) throw new Exception("this device has no download manager");
+                dm.enqueue(r);
+                status.setText("Downloading " + name + " to Downloads/TorBox (" + TorBox.size(f.size) + "). Pull down the notifications to see progress.");
+            } catch (Exception e) {
+                Toast.makeText(this, "Could not download: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void play(List<TorBox.FileEntry> files, int index) {
         if (playMode == 2) {
-            try { download(files.get(index)); }
-            catch (Exception e) { Toast.makeText(this, "Could not download: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+            download(files.get(index));
             return;
         }
         if (playMode == 1) {
-            try { playInVlc(files.get(index)); }
-            catch (Exception e) { Toast.makeText(this, "Could not start VLC: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+            playInVlc(files.get(index));
             return;
         }
         try {

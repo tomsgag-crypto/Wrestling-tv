@@ -183,6 +183,40 @@ public class TorBox {
                 + "&file_id=" + f.id + "&redirect=true";
     }
 
+    /**
+     * Asks TorBox for the real stream link (retrying a few times) instead of leaving the redirect to the player.
+     * Throws with TorBox's own error text if it still fails.
+     */
+    public static String resolve(String key, FileEntry f) throws Exception {
+        String u = BASE + f.type + "/requestdl?token=" + URLEncoder.encode(key, "UTF-8")
+                + "&" + idParam(f.type) + "=" + f.parentId + "&file_id=" + f.id;
+        String last = "unknown error";
+        for (int attempt = 0; attempt < 3; attempt++) {
+            try {
+                HttpURLConnection c = Net.open(u);
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(30000);
+                c.setRequestProperty("Authorization", "Bearer " + key);
+                int code = c.getResponseCode();
+                String body = readAll(c);
+                try {
+                    JSONObject j = new JSONObject(body);
+                    String data = str(j, "data");
+                    if (j.optBoolean("success") && data.startsWith("http")) return data;
+                    String err = str(j, "error"), detail = str(j, "detail");
+                    last = (err.isEmpty() ? "error " + code : err) + (detail.isEmpty() ? "" : " - " + detail);
+                } catch (org.json.JSONException je) {
+                    last = "TorBox error " + code;
+                }
+                if (code == 401) throw new Exception("TorBox says the API key is not valid (401)");
+            } catch (java.io.IOException e) {
+                last = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            }
+            if (attempt < 2) Thread.sleep(1500L * (attempt + 1));
+        }
+        throw new Exception(last);
+    }
+
     public static boolean isVideo(String name) { return VIDEO.matcher(name).matches(); }
 
     public static String size(long b) {
