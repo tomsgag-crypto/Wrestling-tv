@@ -72,12 +72,36 @@ public class MainActivity extends Activity {
         return g;
     }
 
+    /** Rounded button background with a bright yellow outline when the TV remote's focus is on it. */
+    private android.graphics.drawable.Drawable btnBg(String colour) {
+        android.graphics.drawable.StateListDrawable sl = new android.graphics.drawable.StateListDrawable();
+        android.graphics.drawable.GradientDrawable f = new android.graphics.drawable.GradientDrawable();
+        f.setColor(Color.parseColor(colour));
+        f.setCornerRadius(dp(10));
+        f.setStroke(dp(4), Color.parseColor("#FFD400"));
+        android.graphics.drawable.GradientDrawable p = new android.graphics.drawable.GradientDrawable();
+        p.setColor(Color.parseColor("#3D6FB6"));
+        p.setCornerRadius(dp(10));
+        sl.addState(new int[]{android.R.attr.state_focused}, f);
+        sl.addState(new int[]{android.R.attr.state_pressed}, p);
+        sl.addState(new int[]{}, rounded(colour));
+        return sl;
+    }
+
+    private Button moreBtn;
+
+    @Override
+    public boolean onKeyDown(int code, android.view.KeyEvent ev) {
+        if (code == android.view.KeyEvent.KEYCODE_MENU && moreBtn != null) { showMenu(moreBtn); return true; }
+        return super.onKeyDown(code, ev);
+    }
+
     private void styleTabs() {
         int active = tab < 3 ? 0 : tab == 3 ? 1 : tab == 4 ? 2 : -1;
         String[] labels = {SOURCES[lastSource] + (tab < 3 ? " \u25BE" : ""), "3D", "Find"};
         for (int i = 0; i < 3; i++) {
             tabButtons[i].setText(labels[i]);
-            tabButtons[i].setBackground(rounded(i == active ? "#1E88E5" : "#1B2C4D"));
+            tabButtons[i].setBackground(btnBg(i == active ? "#1E88E5" : "#1B2C4D"));
         }
     }
 
@@ -210,7 +234,7 @@ public class MainActivity extends Activity {
         e.setHint(hint);
         e.setTextColor(Color.WHITE);
         e.setHintTextColor(Color.GRAY);
-        e.setBackground(rounded("#1B2C4D"));
+        e.setBackground(btnBg("#1B2C4D"));
         e.setPadding(dp(12), dp(10), dp(12), dp(10));
         e.setSingleLine(true);
         e.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
@@ -287,7 +311,7 @@ public class MainActivity extends Activity {
         b.setAllCaps(false);
         b.setTextColor(Color.WHITE);
         b.setStateListAnimator(null);
-        b.setBackground(rounded("#1B2C4D"));
+        b.setBackground(btnBg("#1B2C4D"));
     }
 
     private int cmp(String ac, String an, String bc, String bn) {
@@ -416,7 +440,8 @@ public class MainActivity extends Activity {
         more.setTextSize(20);
         more.setTextColor(Color.WHITE);
         more.setStateListAnimator(null);
-        more.setBackground(rounded("#1B2C4D"));
+        more.setBackground(btnBg("#1B2C4D"));
+        moreBtn = more;
         more.setOnClickListener(v -> showMenu(v));
         bar.addView(more, new LinearLayout.LayoutParams(dp(52), dp(46)));
         root.addView(bar);
@@ -446,7 +471,7 @@ public class MainActivity extends Activity {
             lp.setMargins(0, 0, dp(6), dp(8));
             selBar.addView(b, lp);
         }
-        delBtn.setBackground(rounded("#B3261E"));
+        delBtn.setBackground(btnBg("#B3261E"));
         root.addView(selBar);
 
         search = new EditText(this);
@@ -458,7 +483,7 @@ public class MainActivity extends Activity {
             return false;
         });
         search.setTextColor(Color.WHITE);
-        search.setBackground(rounded("#1B2C4D"));
+        search.setBackground(btnBg("#1B2C4D"));
         search.setPadding(dp(14), dp(10), dp(14), dp(10));
         search.setHighlightColor(Color.parseColor("#661E88E5"));
         search.setHintTextColor(Color.GRAY);
