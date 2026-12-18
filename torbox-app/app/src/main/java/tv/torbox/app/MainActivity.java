@@ -499,7 +499,11 @@ public class MainActivity extends Activity {
         root.addView(status);
 
         list = new ListView(this);
-        list.setSelector(new ColorDrawable(Color.parseColor("#661E88E5")));
+        android.graphics.drawable.GradientDrawable sel = new android.graphics.drawable.GradientDrawable();
+        sel.setColor(Color.parseColor("#2A5CAA"));
+        sel.setCornerRadius(dp(8));
+        sel.setStroke(dp(4), Color.parseColor("#FFD400"));
+        list.setSelector(sel);
         list.setDivider(new ColorDrawable(Color.parseColor("#22FFFFFF")));
         list.setDividerHeight(1);
         list.setItemsCanFocus(false);
