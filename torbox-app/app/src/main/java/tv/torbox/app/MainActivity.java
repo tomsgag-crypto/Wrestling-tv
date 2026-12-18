@@ -606,7 +606,15 @@ public class MainActivity extends Activity {
             try { url = TorBox.resolve(k, f); } catch (Exception e) { err = e.getMessage(); }
             final String u = url, e2 = err;
             ui.post(() -> {
-                if (u == null) { status.setText("TorBox wouldn't give a link: " + e2); return; }
+                if (u == null) {
+                    // couldn't pre-fetch the link: fall back to the plain redirecting link, which VLC can follow itself
+                    try {
+                        String fb = TorBox.playUrl(k, f);
+                        status.setText("Link lookup failed (" + e2 + "), trying the direct link instead");
+                        then.accept(fb);
+                    } catch (Exception ex) { status.setText("Could not build a link: " + ex.getMessage()); }
+                    return;
+                }
                 status.setText("");
                 then.accept(u);
             });
