@@ -83,9 +83,14 @@ public class PlayerActivity extends AppCompatActivity {
                 .setReadTimeoutMs(30000);
         exo = new ExoPlayer.Builder(this)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(http))
+                .setSeekBackIncrementMs(30000)
+                .setSeekForwardIncrementMs(30000)
                 .build();
         exo.setVideoTextureView(tex);
         view.setPlayer(exo);
+        // left/right on the progress bar jumps 30 seconds (the default is 1/20th of the film, about 6 minutes)
+        View bar = view.findViewById(androidx.media3.ui.R.id.exo_progress);
+        if (bar instanceof androidx.media3.ui.DefaultTimeBar) ((androidx.media3.ui.DefaultTimeBar) bar).setKeyTimeIncrement(30000);
         view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) vis ->
                 modeButton.setVisibility(vis == View.VISIBLE ? View.VISIBLE : View.GONE));
 
