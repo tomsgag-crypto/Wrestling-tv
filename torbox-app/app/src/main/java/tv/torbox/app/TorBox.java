@@ -31,6 +31,7 @@ public class TorBox {
         public long parentId;
         public String parentName;
         public String created = "";
+        public String directUrl;   // set for saved links (not from TorBox)
 
         public String shortName() {
             int i = name.lastIndexOf('/');
@@ -178,6 +179,7 @@ public class TorBox {
 
     /** Permanent link that redirects to the real stream; works with seeking. */
     public static String playUrl(String key, FileEntry f) throws Exception {
+        if (f.directUrl != null) return f.directUrl;
         return BASE + f.type + "/requestdl?token=" + URLEncoder.encode(key, "UTF-8")
                 + "&" + idParam(f.type) + "=" + f.parentId
                 + "&file_id=" + f.id + "&redirect=true";
@@ -188,6 +190,7 @@ public class TorBox {
      * Throws with TorBox's own error text if it still fails.
      */
     public static String resolve(String key, FileEntry f) throws Exception {
+        if (f.directUrl != null) return f.directUrl;
         String u = BASE + f.type + "/requestdl?token=" + URLEncoder.encode(key, "UTF-8")
                 + "&" + idParam(f.type) + "=" + f.parentId + "&file_id=" + f.id;
         String last = "unknown error";

@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
     }
 
     private void styleTabs() {
-        int active = tab < 3 ? 0 : tab == 3 ? 1 : 2;
+        int active = tab < 3 ? 0 : tab == 3 ? 1 : tab == 4 ? 2 : -1;
         String[] labels = {SOURCES[lastSource] + (tab < 3 ? " \u25BE" : ""), "3D", "Find"};
         for (int i = 0; i < 3; i++) {
             tabButtons[i].setText(labels[i]);
@@ -83,7 +83,8 @@ public class MainActivity extends Activity {
 
     private void updateInfo() {
         if (info == null) return;
-        info.setText(tab == 4 ? "Add something to your TorBox"
+        info.setText(tab == 5 ? "Saved links  \u00B7  tap plays in " + PLAY_MODES[playMode] + "  \u00B7  hold to remove"
+                : tab == 4 ? "Add something to your TorBox"
                 : (tab == 3 ? "SBS / 3D files" : SOURCES[tab]) + "  \u00B7  " + SORTS[sortMode] + "  \u00B7  tap plays in " + PLAY_MODES[playMode]);
     }
 
@@ -100,6 +101,8 @@ public class MainActivity extends Activity {
 
     private void showMenu(View anchor) {
         android.widget.PopupMenu m = new android.widget.PopupMenu(this, anchor);
+        m.getMenu().add(0, 7, 0, "Saved links (open a link)");
+        if (tab == 5) m.getMenu().add(0, 8, 0, "Remove a saved link\u2026");
         m.getMenu().add(0, 1, 0, "Sort: " + SORTS[sortMode]);
         m.getMenu().add(0, 2, 1, "When I tap a video: " + PLAY_LABELS[playMode]);
         m.getMenu().add(0, 3, 2, selecting ? "Finish selecting" : "Select and delete\u2026");
@@ -143,6 +146,12 @@ public class MainActivity extends Activity {
                     status.setText("Checking for the newest version\u2026");
                     io.execute(() -> SelfUpdate.run(getApplicationContext(), msg -> ui.post(() -> status.setText(msg))));
                     break;
+                case 7:
+                    tab = 5; openItem = null; selecting = false; syncSelectBar(); search.setText(""); loadTab();
+                    break;
+                case 8:
+                    removeLinkPicker();
+                    break;
                 case 6:
                     prefs.edit().remove("key").apply();
                     lib[0] = lib[1] = lib[2] = null;
@@ -152,6 +161,126 @@ public class MainActivity extends Activity {
             return true;
         });
         m.show();
+    }
+
+    // ------------------------------------------------------- saved links
+
+    private List<String[]> savedLinks() {
+        List<String[]> out = new ArrayList<>();
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(prefs.getString("links", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.getJSONObject(i);
+                out.add(new String[]{o.optString("name"), o.optString("url")});
+            }
+        } catch (Exception ignored) { }
+        return out;
+    }
+
+    private void storeLinks(List<String[]> l) {
+        org.json.JSONArray a = new org.json.JSONArray();
+        for (String[] x : l) {
+            try { org.json.JSONObject o = new org.json.JSONObject(); o.put("name", x[0]); o.put("url", x[1]); a.put(o); }
+            catch (Exception ignored) { }
+        }
+        prefs.edit().putString("links", a.toString()).apply();
+    }
+
+    /** Turns a Google Drive share link into a direct-download link; anything else is left alone. */
+    private String normalizeLink(String u) {
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("drive\\.google\\.com/(?:file/d/|open\\?id=|uc\\?[^ ]*?id=)([\\w-]{10,})").matcher(u);
+        if (m.find()) return "https://drive.google.com/uc?export=download&confirm=t&id=" + m.group(1);
+        return u;
+    }
+
+    private String defaultName(String raw) {
+        if (raw.contains("drive.google.com")) return "Google Drive video";
+        try {
+            String path = android.net.Uri.parse(raw).getLastPathSegment();
+            if (path != null && !path.isEmpty()) return path;
+            String h = android.net.Uri.parse(raw).getHost();
+            if (h != null) return h;
+        } catch (Exception ignored) { }
+        return "Saved link";
+    }
+
+    private EditText field(String hint) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setTextColor(Color.WHITE);
+        e.setHintTextColor(Color.GRAY);
+        e.setBackground(rounded("#1B2C4D"));
+        e.setPadding(dp(12), dp(10), dp(12), dp(10));
+        e.setSingleLine(true);
+        e.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
+        return e;
+    }
+
+    private void addLinkDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(12), dp(20), 0);
+        final EditText url = field("Link (https://\u2026)");
+        final EditText name = field("Name (optional)");
+        try {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
+                CharSequence c = cm.getPrimaryClip().getItemAt(0).getText();
+                if (c != null && c.toString().trim().startsWith("http")) url.setText(c.toString().trim());
+            }
+        } catch (Exception ignored) { }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 0, 0, dp(10));
+        box.addView(url, lp);
+        box.addView(name, lp);
+        new android.app.AlertDialog.Builder(this).setTitle("Add a link").setView(box)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (d, w) -> {
+                    String raw = url.getText().toString().trim();
+                    if (!raw.toLowerCase().startsWith("http")) {
+                        Toast.makeText(this, "That needs to start with http", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    String n = name.getText().toString().trim();
+                    if (n.isEmpty()) n = defaultName(raw);
+                    List<String[]> l = savedLinks();
+                    l.add(0, new String[]{n.replace('/', '-'), normalizeLink(raw)});
+                    storeLinks(l);
+                    refreshList();
+                    status.setText("");
+                }).show();
+    }
+
+    private void playLink(String name, String url) {
+        TorBox.FileEntry f = new TorBox.FileEntry();
+        f.name = name;
+        f.type = "link";
+        f.directUrl = url;
+        f.id = url.hashCode();
+        List<TorBox.FileEntry> one = new ArrayList<>();
+        one.add(f);
+        play(one, 0);
+    }
+
+    private void confirmRemoveLink(final int idx) {
+        final List<String[]> l = savedLinks();
+        if (idx < 0 || idx >= l.size()) return;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Remove this saved link?")
+                .setMessage(l.get(idx)[0])
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Remove", (d, w) -> { l.remove(idx); storeLinks(l); loadTab(); })
+                .show();
+    }
+
+    private void removeLinkPicker() {
+        List<String[]> l = savedLinks();
+        if (l.isEmpty()) { Toast.makeText(this, "No saved links", Toast.LENGTH_SHORT).show(); return; }
+        String[] names = new String[l.size()];
+        for (int i = 0; i < names.length; i++) names[i] = l.get(i)[0];
+        new android.app.AlertDialog.Builder(this).setTitle("Remove which link?")
+                .setItems(names, (d, w) -> confirmRemoveLink(w)).show();
     }
 
     private void flat(Button b) {
@@ -350,6 +479,10 @@ public class MainActivity extends Activity {
         list.setDividerHeight(1);
         list.setItemsCanFocus(false);
         list.setOnItemClickListener((p, v, pos, id) -> onPick(pos));
+        list.setOnItemLongClickListener((p, v, pos, id) -> {
+            if (tab == 5 && pos > 0) { confirmRemoveLink(pos - 1); return true; }
+            return false;
+        });
         root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         loadTab();
@@ -359,6 +492,11 @@ public class MainActivity extends Activity {
         if (tab < 3) lastSource = tab;
         styleTabs();
         updateInfo();
+        if (tab == 5) {
+            status.setText(savedLinks().isEmpty() ? "No saved links yet. Tap \"Add a link\" - a link you've copied is filled in for you." : "");
+            refreshList();
+            return;
+        }
         search.setHint(tab == 4 ? "Paste a magnet link, or search, then press Search / Enter" : "Search");
         if (tab == 4) {
             status.setText(found.isEmpty() ? "TorBox Player " + version() + ". Paste a magnet link and press Search to add it, or type a title to search (results marked ★ are cached)." : "");
@@ -403,6 +541,9 @@ public class MainActivity extends Activity {
                 shownFiles.add(f);
                 rows.add(fileRow(f));
             }
+        } else if (tab == 5) {
+            rows.add("\uFF0B  Add a link\u2026");
+            for (String[] x : savedLinks()) rows.add(x[0] + "\n" + x[1]);
         } else if (tab == 4) {
             for (TorBox.SearchResult r : found) {
                 String sz = TorBox.size(r.size);
@@ -582,6 +723,12 @@ public class MainActivity extends Activity {
     private void onPick(int pos) {
         hideKeyboard();
         if (selecting) { updateDelLabel(); return; }
+        if (tab == 5) {
+            if (pos == 0) { addLinkDialog(); return; }
+            List<String[]> l = savedLinks();
+            if (pos - 1 < l.size()) playLink(l.get(pos - 1)[0], l.get(pos - 1)[1]);
+            return;
+        }
         if (tab == 4) { confirmAdd(pos); return; }
         if (openItem == null && tab != 3) {
             if (pos >= shownItems.size()) return;
@@ -696,6 +843,10 @@ public class MainActivity extends Activity {
             selecting = false;
             syncSelectBar();
             refreshList();
+        } else if (tab == 5) {
+            tab = lastSource;
+            search.setText("");
+            loadTab();
         } else if (openItem != null) {
             openItem = null;
             search.setText("");
