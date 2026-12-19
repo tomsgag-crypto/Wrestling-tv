@@ -185,8 +185,9 @@ public class PlayerActivity extends AppCompatActivity {
     private void applyMode() {
         int w = clip.getWidth(), h = clip.getHeight();
         if (w == 0 || h == 0 || exo == null) return;
-        // normal 2D uses a SurfaceView (lighter on TV chips, copes with HDR/10-bit); the 3D modes need the TextureView
-        boolean wantSurface = mode == 3;
+        // plain SBS and normal 2D use a SurfaceView (lighter on TV chips, no black-screen problems);
+        // the single-eye modes need the TextureView because they crop and shift the picture
+        boolean wantSurface = mode == 0 || mode == 3;
         if (usingSurface == null || usingSurface != wantSurface) {
             usingSurface = wantSurface;
             if (wantSurface) { tex.setVisibility(View.GONE); surf.setVisibility(View.VISIBLE); exo.setVideoSurfaceView(surf); }
