@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.SurfaceView;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
@@ -16,6 +17,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.media3.common.C;
+import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.PlaybackException;
@@ -46,6 +49,9 @@ public class PlayerActivity extends AppCompatActivity {
     private PlayerView view;
     private FrameLayout clip;
     private TextureView tex;
+    private SurfaceView surf;
+    private Boolean usingSurface;
+    private boolean firstFrame, watchdogArmed;
     private TextView modeLabel;
     private Button modeButton;
     private String[] urls, titles, keys;
@@ -58,6 +64,24 @@ public class PlayerActivity extends AppCompatActivity {
         @Override public void run() { savePosition(); ui.postDelayed(this, 5000); }
     };
     private final Runnable hideLabel = () -> modeLabel.setVisibility(View.GONE);
+    private final Runnable noPicture = () -> {
+        if (!firstFrame && exo != null && exo.getVideoFormat() != null && exo.getPlaybackState() == Player.STATE_READY)
+            showLabel("No picture yet. This TV may not be able to show this video (" + videoInfo()
+                    + ").\nTry VLC (menu > When I tap a video), or a smaller version of the file.", 12000);
+    };
+
+    private String videoInfo() {
+        Format f = exo == null ? null : exo.getVideoFormat();
+        if (f == null) return "video format unknown";
+        StringBuilder sb = new StringBuilder(f.sampleMimeType == null ? "?" : f.sampleMimeType.replace("video/", "").toUpperCase());
+        if (f.width > 0) sb.append(' ').append(f.width).append('x').append(f.height);
+        if (f.colorInfo != null) {
+            if (f.colorInfo.lumaBitdepth > 8) sb.append(' ').append(f.colorInfo.lumaBitdepth).append("-bit");
+            if (f.colorInfo.colorTransfer == C.COLOR_TRANSFER_ST2084) sb.append(" HDR10");
+            else if (f.colorInfo.colorTransfer == C.COLOR_TRANSFER_HLG) sb.append(" HLG");
+        }
+        return sb.toString();
+    }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -67,6 +91,7 @@ public class PlayerActivity extends AppCompatActivity {
         view = findViewById(R.id.player_view);
         clip = findViewById(R.id.video_clip);
         tex = findViewById(R.id.video_texture);
+        surf = findViewById(R.id.video_surface);
         modeLabel = findViewById(R.id.mode_label);
         modeButton = findViewById(R.id.mode_button);
         prefs = getSharedPreferences("positions", MODE_PRIVATE);
@@ -81,12 +106,11 @@ public class PlayerActivity extends AppCompatActivity {
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(20000)
                 .setReadTimeoutMs(30000);
-        exo = new ExoPlayer.Builder(this)
+        exo = new ExoPlayer.Builder(this, new androidx.media3.exoplayer.DefaultRenderersFactory(this).setEnableDecoderFallback(true))
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(http))
                 .setSeekBackIncrementMs(30000)
                 .setSeekForwardIncrementMs(30000)
                 .build();
-        exo.setVideoTextureView(tex);
         view.setPlayer(exo);
         // left/right on the progress bar jumps 30 seconds (the default is 1/20th of the film, about 6 minutes)
         View bar = view.findViewById(androidx.media3.ui.R.id.exo_progress);
@@ -107,15 +131,29 @@ public class PlayerActivity extends AppCompatActivity {
             }
             @Override public void onMediaItemTransition(MediaItem item, int reason) {
                 index = exo.getCurrentMediaItemIndex();
+                firstFrame = false;
+                watchdogArmed = false;
+                ui.removeCallbacks(noPicture);
                 mode = TorBox.SBS.matcher(titles[index]).matches() ? 0 : 3;
                 applyMode();
                 showLabel(titles[index] + "\n" + MODE_NAMES[mode]);
             }
             @Override public void onPlaybackStateChanged(int state) {
                 if (state == Player.STATE_ENDED) clearPosition(index);
+                if (state == Player.STATE_READY && !watchdogArmed) {
+                    watchdogArmed = true;
+                    ui.postDelayed(noPicture, 7000);
+                }
+            }
+            @Override public void onRenderedFirstFrame() {
+                firstFrame = true;
+                ui.removeCallbacks(noPicture);
+                showLabel(titles[index] + "\n" + MODE_NAMES[mode] + "\n" + videoInfo(), 5000);
             }
             @Override public void onPlayerError(PlaybackException e) {
-                Toast.makeText(PlayerActivity.this, "Playback problem: " + e.getErrorCodeName(), Toast.LENGTH_LONG).show();
+                String hint = e.getErrorCodeName().contains("DECOD")
+                        ? " - this TV can't play that video format (" + videoInfo() + "). Try VLC." : "";
+                Toast.makeText(PlayerActivity.this, "Playback problem: " + e.getErrorCodeName() + hint, Toast.LENGTH_LONG).show();
             }
         });
         modeButton.setOnClickListener(v -> cycleMode());
@@ -134,17 +172,26 @@ public class PlayerActivity extends AppCompatActivity {
         showLabel(MODE_NAMES[mode]);
     }
 
-    private void showLabel(String s) {
+    private void showLabel(String s) { showLabel(s, 3500); }
+
+    private void showLabel(String s, long ms) {
         modeLabel.setText(s);
         modeLabel.setVisibility(View.VISIBLE);
         ui.removeCallbacks(hideLabel);
-        ui.postDelayed(hideLabel, 3500);
+        ui.postDelayed(hideLabel, ms);
     }
 
     /** Sizes and shifts the video surface inside the clipping frame for the chosen mode. */
     private void applyMode() {
         int w = clip.getWidth(), h = clip.getHeight();
-        if (w == 0 || h == 0) return;
+        if (w == 0 || h == 0 || exo == null) return;
+        // normal 2D uses a SurfaceView (lighter on TV chips, copes with HDR/10-bit); the 3D modes need the TextureView
+        boolean wantSurface = mode == 3;
+        if (usingSurface == null || usingSurface != wantSurface) {
+            usingSurface = wantSurface;
+            if (wantSurface) { tex.setVisibility(View.GONE); surf.setVisibility(View.VISIBLE); exo.setVideoSurfaceView(surf); }
+            else { surf.setVisibility(View.GONE); tex.setVisibility(View.VISIBLE); exo.setVideoTextureView(tex); }
+        }
         FrameLayout.LayoutParams lp;
         float shift = 0;
         switch (mode) {
@@ -165,8 +212,12 @@ public class PlayerActivity extends AppCompatActivity {
                 lp = new FrameLayout.LayoutParams(vw, vh, Gravity.CENTER);
             }
         }
-        tex.setLayoutParams(lp);
-        tex.setTranslationX(shift);
+        if (wantSurface) {
+            surf.setLayoutParams(lp);
+        } else {
+            tex.setLayoutParams(lp);
+            tex.setTranslationX(shift);
+        }
     }
 
     // ------------------------------------------------------------ positions
