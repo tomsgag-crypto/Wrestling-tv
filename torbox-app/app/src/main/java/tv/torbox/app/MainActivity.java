@@ -595,7 +595,8 @@ public class MainActivity extends Activity {
             for (TorBox.Item it : sorted(lib[tab])) {
                 if (!q.isEmpty() && !it.name.toLowerCase().contains(q)) continue;
                 shownItems.add(it);
-                rows.add(it.name + (it.files.size() > 1 ? "   (" + it.files.size() + " videos)" : ""));
+                rows.add(it.name + (it.files.size() > 1 ? "   (" + it.files.size() + " videos)" : "")
+                        + (TorBox.FULL_SBS.matcher(it.name).matches() ? "   \u26A0 FULL SBS" : ""));
             }
         }
         if (tab < 4 && status.getText().length() == 0 && rows.isEmpty() && lib[tab == 3 ? 0 : tab] != null)
@@ -675,7 +676,8 @@ public class MainActivity extends Activity {
     private String fileRow(TorBox.FileEntry f) {
         String s = f.shortName();
         String sz = TorBox.size(f.size);
-        return sz.isEmpty() ? s : s + "   [" + sz + "]";
+        String flag = TorBox.FULL_SBS.matcher(f.name == null ? "" : f.name).matches() ? "   \u26A0 FULL SBS" : "";
+        return (sz.isEmpty() ? s : s + "   [" + sz + "]") + flag;
     }
 
     private void runSearch() {
@@ -835,6 +837,11 @@ public class MainActivity extends Activity {
         if (playMode == 2) {
             download(files.get(index));
             return;
+        }
+        android.app.UiModeManager um = (android.app.UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
+        if (um != null && um.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+                && files.get(index).name != null && TorBox.FULL_SBS.matcher(files.get(index).name).matches()) {
+            Toast.makeText(this, "Full SBS file - a 1080p Chromecast may not be able to play this one", Toast.LENGTH_LONG).show();
         }
         if (playMode == 1) {
             playInVlc(files.get(index));

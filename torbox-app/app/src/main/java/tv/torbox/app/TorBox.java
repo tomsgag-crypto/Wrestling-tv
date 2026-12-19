@@ -21,6 +21,10 @@ public class TorBox {
 
     private static final Pattern VIDEO = Pattern.compile("(?i).*\\.(mkv|mp4|m4v|avi|mov|ts|m2ts|webm|wmv|mpg|mpeg)$");
     /** Filenames that look like side-by-side / 3D releases. */
+    /** Names that say "full" side-by-side (about 3840x1080), which a 1080p Chromecast can't decode. */
+    public static final Pattern FULL_SBS = Pattern.compile(
+            "(?i).*(\\bf[ ._-]?sbs\\b|full[ ._-]?(side[ ._-]?by[ ._-]?side|sbs)|sbs[ ._-]?full|3840\\s?x\\s?1080).*");
+
     public static final Pattern SBS = Pattern.compile("(?i).*(sbs|side[ ._-]?by[ ._-]?side|[ ._\\-\\[(]3d[ ._\\-\\])]).*");
 
     public static class FileEntry {
