@@ -53,4 +53,14 @@
         android:layout_margin="12dp"
         android:text="3D mode"
         android:visibility="gone" />
+
+    <Button
+        android:id="@+id/layer_button"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="72dp"
+        android:layout_marginEnd="12dp"
+        android:text="Picture: classic"
+        android:visibility="gone" />
 </FrameLayout>

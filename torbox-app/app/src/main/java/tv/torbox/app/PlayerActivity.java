@@ -53,7 +53,8 @@ public class PlayerActivity extends AppCompatActivity {
     private Boolean usingSurface;
     private boolean firstFrame, watchdogArmed;
     private TextView modeLabel;
-    private Button modeButton;
+    private Button modeButton, layerButton;
+    private boolean useSurface;
     private String[] urls, titles, keys;
     private int index;
     private int mode = 3;
@@ -94,7 +95,10 @@ public class PlayerActivity extends AppCompatActivity {
         surf = findViewById(R.id.video_surface);
         modeLabel = findViewById(R.id.mode_label);
         modeButton = findViewById(R.id.mode_button);
+        layerButton = findViewById(R.id.layer_button);
         prefs = getSharedPreferences("positions", MODE_PRIVATE);
+        useSurface = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("surface", false);
+        layerButton.setText(useSurface ? "Picture: new" : "Picture: classic");
 
         urls = getIntent().getStringArrayExtra("urls");
         titles = getIntent().getStringArrayExtra("titles");
@@ -116,7 +120,8 @@ public class PlayerActivity extends AppCompatActivity {
         View bar = view.findViewById(androidx.media3.ui.R.id.exo_progress);
         if (bar instanceof androidx.media3.ui.DefaultTimeBar) ((androidx.media3.ui.DefaultTimeBar) bar).setKeyTimeIncrement(30000);
         view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) vis ->
-                modeButton.setVisibility(vis == View.VISIBLE ? View.VISIBLE : View.GONE));
+                { modeButton.setVisibility(vis == View.VISIBLE ? View.VISIBLE : View.GONE);
+                  layerButton.setVisibility(vis == View.VISIBLE ? View.VISIBLE : View.GONE); });
 
         List<MediaItem> items = new ArrayList<>();
         for (int i = 0; i < urls.length; i++) {
@@ -175,6 +180,15 @@ public class PlayerActivity extends AppCompatActivity {
             }
         });
         modeButton.setOnClickListener(v -> cycleMode());
+        layerButton.setOnClickListener(v -> {
+            useSurface = !useSurface;
+            getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("surface", useSurface).apply();
+            layerButton.setText(useSurface ? "Picture: new" : "Picture: classic");
+            usingSurface = null;
+            applyMode();
+            showLabel(useSurface ? "New picture layer (try this if the screen is black on a TV)"
+                    : "Classic picture layer (try the other if the screen is black)", 4000);
+        });
         clip.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> applyMode());
 
         mode = TorBox.SBS.matcher(titles[index]).matches() ? 0 : 3;
@@ -205,7 +219,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (w == 0 || h == 0 || exo == null) return;
         // plain SBS and normal 2D use a SurfaceView (lighter on TV chips, no black-screen problems);
         // the single-eye modes need the TextureView because they crop and shift the picture
-        boolean wantSurface = mode == 0 || mode == 3;
+        boolean wantSurface = useSurface && (mode == 0 || mode == 3);
         if (usingSurface == null || usingSurface != wantSurface) {
             usingSurface = wantSurface;
             if (wantSurface) { tex.setVisibility(View.GONE); surf.setVisibility(View.VISIBLE); exo.setVideoSurfaceView(surf); }
