@@ -151,9 +151,27 @@ public class PlayerActivity extends AppCompatActivity {
                 showLabel(titles[index] + "\n" + MODE_NAMES[mode] + "\n" + videoInfo(), 5000);
             }
             @Override public void onPlayerError(PlaybackException e) {
-                String hint = e.getErrorCodeName().contains("DECOD")
-                        ? " - this TV can't play that video format (" + videoInfo() + "). Try VLC." : "";
-                Toast.makeText(PlayerActivity.this, "Playback problem: " + e.getErrorCodeName() + hint, Toast.LENGTH_LONG).show();
+                String where = "";
+                if (e instanceof androidx.media3.exoplayer.ExoPlaybackException) {
+                    androidx.media3.exoplayer.ExoPlaybackException ee = (androidx.media3.exoplayer.ExoPlaybackException) e;
+                    if (ee.type == androidx.media3.exoplayer.ExoPlaybackException.TYPE_RENDERER && ee.rendererFormat != null) {
+                        Format rf = ee.rendererFormat;
+                        boolean video = rf.sampleMimeType != null && rf.sampleMimeType.startsWith("video");
+                        StringBuilder sb = new StringBuilder(video ? "VIDEO " : "AUDIO ");
+                        sb.append(rf.sampleMimeType == null ? "?" : rf.sampleMimeType.replaceFirst("^(video|audio)/", ""));
+                        if (rf.codecs != null) sb.append(' ').append(rf.codecs);
+                        if (rf.width > 0) sb.append(' ').append(rf.width).append('x').append(rf.height);
+                        if (rf.channelCount > 0) sb.append(' ').append(rf.channelCount).append("ch");
+                        if (rf.sampleRate > 0) sb.append(' ').append(rf.sampleRate).append("Hz");
+                        where = sb.toString();
+                    }
+                }
+                Throwable c = e.getCause();
+                String detail = c != null && c.getMessage() != null ? c.getMessage() : "";
+                if (detail.length() > 120) detail = detail.substring(0, 120);
+                showLabel("Playback problem: " + e.getErrorCodeName()
+                        + (where.isEmpty() ? "" : "\nFailed on " + where)
+                        + (detail.isEmpty() ? "" : "\n" + detail), 30000);
             }
         });
         modeButton.setOnClickListener(v -> cycleMode());
