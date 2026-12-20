@@ -62,8 +62,8 @@ public class MainActivity extends Activity {
     private LinearLayout selBar;
     private Button delBtn;
     private int playMode;   // 0 built-in player, 1 VLC, 2 download to the device
-    private static final String[] PLAY_MODES = {"built-in", "VLC", "Download"};
-    private static final String[] PLAY_LABELS = {"Built-in player", "VLC", "Download to this device"};
+    private static final String[] PLAY_MODES = {"built-in", "VLC", "Download", "other player"};
+    private static final String[] PLAY_LABELS = {"Built-in player", "VLC", "Download to this device", "Choose another player (Kodi, Just Player\u2026)"};
 
     private android.graphics.drawable.Drawable rounded(String colour) {
         android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
@@ -815,6 +815,19 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void playInOther(final TorBox.FileEntry f) {
+        withLink(f, u -> {
+            Intent in = new Intent(Intent.ACTION_VIEW);
+            in.setDataAndTypeAndNormalize(android.net.Uri.parse(u), "video/*");
+            in.putExtra("title", f.shortName());
+            try {
+                startActivity(Intent.createChooser(in, "Play with"));
+            } catch (android.content.ActivityNotFoundException e) {
+                Toast.makeText(this, "No other video player is installed", Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
     private void download(final TorBox.FileEntry f) {
         withLink(f, u -> {
             try {
@@ -845,6 +858,10 @@ public class MainActivity extends Activity {
         }
         if (playMode == 1) {
             playInVlc(files.get(index));
+            return;
+        }
+        if (playMode == 3) {
+            playInOther(files.get(index));
             return;
         }
         try {
