@@ -782,18 +782,23 @@ public class MainActivity extends Activity {
         io.execute(() -> {
             String url = null, err = null;
             try { url = TorBox.resolve(k, f); } catch (Exception e) { err = e.getMessage(); }
-            final String u = url, e2 = err;
+            final String e2 = err;
+            if (url == null) {
+                // couldn't pre-fetch the link: fall back to the plain redirecting link
+                try { url = TorBox.playUrl(k, f); } catch (Exception ex) { url = null; }
+            }
+            final String u = url;
+            String chk;
+            try { chk = u == null ? "no link" : TorBox.probe(u); } catch (Exception e) { chk = "check failed: " + e.getMessage(); }
+            final String check = chk;
             ui.post(() -> {
-                if (u == null) {
-                    // couldn't pre-fetch the link: fall back to the plain redirecting link, which VLC can follow itself
-                    try {
-                        String fb = TorBox.playUrl(k, f);
-                        status.setText("Link lookup failed (" + e2 + "), trying the direct link instead");
-                        then.accept(fb);
-                    } catch (Exception ex) { status.setText("Could not build a link: " + ex.getMessage()); }
+                if (u == null) { status.setText("Could not get a link from TorBox: " + e2); return; }
+                String prefix = e2 == null ? "" : "Link lookup failed (" + e2 + "), using the direct link.  ";
+                if (check.startsWith("BAD")) {
+                    status.setText(prefix + "TorBox's link isn't a video - not opening it. Link check: " + check);
                     return;
                 }
-                status.setText("");
+                status.setText(prefix + "Link check: " + check);
                 then.accept(u);
             });
         });

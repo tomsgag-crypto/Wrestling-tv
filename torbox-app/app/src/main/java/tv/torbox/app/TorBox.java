@@ -224,6 +224,24 @@ public class TorBox {
         throw new Exception(last);
     }
 
+    /** Fetches the first KB of a link the way a player would, so we can see what the server really returns. */
+    public static String probe(String url) throws Exception {
+        HttpURLConnection c = Net.open(url);
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(20000);
+        c.setRequestProperty("Range", "bytes=0-1023");
+        int code = c.getResponseCode();
+        String type = c.getContentType();
+        String cr = c.getHeaderField("Content-Range");
+        long len = c.getContentLengthLong();
+        String total = cr != null && cr.contains("/") ? cr.substring(cr.indexOf('/') + 1) : String.valueOf(len);
+        c.disconnect();
+        String nice = total;
+        try { nice = size(Long.parseLong(total)); } catch (Exception ignored) { }
+        boolean bad = code >= 400 || (type != null && type.toLowerCase().contains("text/html"));
+        return (bad ? "BAD " : "OK ") + code + " " + (type == null ? "?" : type) + " " + nice;
+    }
+
     public static boolean isVideo(String name) { return VIDEO.matcher(name).matches(); }
 
     public static String size(long b) {
