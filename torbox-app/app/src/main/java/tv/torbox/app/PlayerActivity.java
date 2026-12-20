@@ -165,6 +165,17 @@ public class PlayerActivity extends AppCompatActivity {
                 showLabel(titles[index] + "\n" + MODE_NAMES[mode] + "\n" + videoInfo(), 5000);
             }
             @Override public void onPlayerError(PlaybackException e) {
+                if (smooth && (e.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED
+                        || e.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED)) {
+                    // tunnelled playback can't take this film's sound: switch Smooth off and carry on
+                    smooth = false;
+                    getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("smooth", false).apply();
+                    smoothButton.setText("Smooth: off");
+                    applyTunneling();
+                    exo.setPlayWhenReady(true);
+                    showLabel("Smooth can't be used with this film's sound format, so it's switched off", 8000);
+                    return;
+                }
                 String where = "";
                 if (e instanceof androidx.media3.exoplayer.ExoPlaybackException) {
                     androidx.media3.exoplayer.ExoPlaybackException ee = (androidx.media3.exoplayer.ExoPlaybackException) e;
