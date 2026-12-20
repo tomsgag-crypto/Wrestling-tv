@@ -53,8 +53,8 @@ public class PlayerActivity extends AppCompatActivity {
     private Boolean usingSurface;
     private boolean firstFrame, watchdogArmed;
     private TextView modeLabel;
-    private Button modeButton, layerButton;
-    private boolean useSurface;
+    private Button modeButton, layerButton, smoothButton;
+    private boolean useSurface, smooth;
     private String[] urls, titles, keys;
     private int index;
     private int mode = 3;
@@ -96,9 +96,12 @@ public class PlayerActivity extends AppCompatActivity {
         modeLabel = findViewById(R.id.mode_label);
         modeButton = findViewById(R.id.mode_button);
         layerButton = findViewById(R.id.layer_button);
+        smoothButton = findViewById(R.id.smooth_button);
         prefs = getSharedPreferences("positions", MODE_PRIVATE);
         useSurface = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("surface", false);
         layerButton.setText(useSurface ? "Picture: new" : "Picture: classic");
+        smooth = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("smooth", false);
+        smoothButton.setText(smooth ? "Smooth: on" : "Smooth: off");
 
         urls = getIntent().getStringArrayExtra("urls");
         titles = getIntent().getStringArrayExtra("titles");
@@ -117,12 +120,14 @@ public class PlayerActivity extends AppCompatActivity {
                 .setSeekForwardIncrementMs(30000)
                 .build();
         view.setPlayer(exo);
+        if (smooth) exo.setTrackSelectionParameters(exo.getTrackSelectionParameters().buildUpon().setTunnelingEnabled(true).build());
         // left/right on the progress bar jumps 30 seconds (the default is 1/20th of the film, about 6 minutes)
         View bar = view.findViewById(androidx.media3.ui.R.id.exo_progress);
         if (bar instanceof androidx.media3.ui.DefaultTimeBar) ((androidx.media3.ui.DefaultTimeBar) bar).setKeyTimeIncrement(30000);
         view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) vis ->
                 { modeButton.setVisibility(vis == View.VISIBLE ? View.VISIBLE : View.GONE);
-                  layerButton.setVisibility(vis == View.VISIBLE ? View.VISIBLE : View.GONE); });
+                  layerButton.setVisibility(vis == View.VISIBLE ? View.VISIBLE : View.GONE);
+                  smoothButton.setVisibility(vis == View.VISIBLE ? View.VISIBLE : View.GONE); });
 
         List<MediaItem> items = new ArrayList<>();
         for (int i = 0; i < urls.length; i++) {
@@ -181,6 +186,16 @@ public class PlayerActivity extends AppCompatActivity {
             }
         });
         modeButton.setOnClickListener(v -> cycleMode());
+        smoothButton.setOnClickListener(v -> {
+            smooth = !smooth;
+            getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("smooth", smooth).apply();
+            smoothButton.setText(smooth ? "Smooth: on" : "Smooth: off");
+            usingSurface = null;
+            applyMode();
+            applyTunneling();
+            showLabel(smooth ? "Smooth on: uses the TV's hardware frame timing (needs the 2D / plain SBS modes)"
+                    : "Smooth off", 4000);
+        });
         layerButton.setOnClickListener(v -> {
             useSurface = !useSurface;
             getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("surface", useSurface).apply();
@@ -215,12 +230,22 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     /** Sizes and shifts the video surface inside the clipping frame for the chosen mode. */
+    /** Tunnelled playback hands frame timing to the TV's own video hardware, which often steadies micro-stutter. */
+    private void applyTunneling() {
+        if (exo == null) return;
+        long pos = exo.getCurrentPosition();
+        exo.setTrackSelectionParameters(exo.getTrackSelectionParameters().buildUpon().setTunnelingEnabled(smooth).build());
+        exo.stop();
+        exo.prepare();
+        exo.seekTo(pos);
+    }
+
     private void applyMode() {
         int w = clip.getWidth(), h = clip.getHeight();
         if (w == 0 || h == 0 || exo == null) return;
         // plain SBS and normal 2D use a SurfaceView (lighter on TV chips, no black-screen problems);
         // the single-eye modes need the TextureView because they crop and shift the picture
-        boolean wantSurface = useSurface && (mode == 0 || mode == 3);
+        boolean wantSurface = (useSurface || smooth) && (mode == 0 || mode == 3);
         if (usingSurface == null || usingSurface != wantSurface) {
             usingSurface = wantSurface;
             if (wantSurface) { tex.setVisibility(View.GONE); surf.setVisibility(View.VISIBLE); exo.setVideoSurfaceView(surf); }
