@@ -1,0 +1,7 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin">
+<style>html,body{margin:0;height:100%;background:#000}iframe{width:100%;height:100%;border:0}</style></head><body><script>
+var v=new URLSearchParams(location.search).get('v')||'',playing=true;
+if(/^[\w-]{6,20}$/.test(v)){var f=document.createElement('iframe');f.allow='autoplay; encrypted-media';f.tabIndex=-1;
+f.src='https://www.youtube.com/embed/'+v+'?autoplay=1&controls=0&rel=0&enablejsapi=1';document.body.appendChild(f);
+addEventListener('message',function(e){if(e.data!=='toggle')return;playing=!playing;f.contentWindow.postMessage(JSON.stringify({event:'command',func:playing?'playVideo':'pauseVideo',args:[]}),'https://www.youtube.com')})}
+</script></body></html>
