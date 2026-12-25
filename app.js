@@ -2,6 +2,7 @@ var RAW='https://raw.githubusercontent.com/tomsgag-crypto/Wrestling-tv/stremio-t
 var API='https://api.strem.io/api/', LINK='https://link.stremio.com/api/v2/', CINE='https://v3-cinemeta.strem.io/meta/';
 var view=document.getElementById('view'), osd=document.getElementById('osd'), player=document.getElementById('player');
 var CATS='https://cinemeta-catalogs.strem.io/top/catalog/', items=[], nav='home', cache={}, sortMode=0, sizeBand=0;
+var typing=null;
 var key=localStorage.getItem('authKey'), addons=[], stack=[], grid=[], r=0, c=0, playing=false, timer, screenId=0;
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(m){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]})}
@@ -15,7 +16,7 @@ function focus(){grid.forEach(function(row){row.forEach(function(i){i.el.classLi
   if(!grid.length)return;r=Math.max(0,Math.min(r,grid.length-1));c=Math.max(0,Math.min(c,grid[r].length-1));
   var cell=grid[r][c];cell.el.classList.add('focus');cell.el.scrollIntoView({block:'nearest',inline:'nearest'});if(r===0)view.scrollTop=0;if(cell.on)cell.on()}
 function el(tag,cls,html,parent){var e=document.createElement(tag);e.className=cls;e.innerHTML=html;(parent||view).appendChild(e);return e}
-function show(fn){screenId++;view.onfocusmove=null;view.innerHTML='';view.scrollTop=0;grid=[];r=0;c=0;fn();focus()}
+function show(fn){screenId++;typing=null;view.onfocusmove=null;view.innerHTML='';view.scrollTop=0;grid=[];r=0;c=0;fn();focus()}
 function open_(fn){var s=stack[stack.length-1];if(s){s.r=r;s.c=c}stack.push({fn:fn});show(fn)}
 function back(){if(stack.length<2){try{tizen.application.getCurrentApplication().exit()}catch(e){}return}
   stack.pop();var s=stack[stack.length-1];s.back=true;show(s.fn);if(!s.async){r=s.r||0;c=s.c||0;focus()}s.back=false}
@@ -58,7 +59,9 @@ function home(){navBar();
       (watching?(i.state&&i.state.timeOffset>0&&(!i.removed||i.temp)):(!i.removed&&!i.temp))}),function(i){choose(i,watching)})}
   row('Continue Watching - Films','movie',true);row('Continue Watching - TV Shows','series',true);
   row('My Films','movie',false);row('My TV Shows','series',false);
+  var own=loadLists();own.forEach(function(l){cardRow(l.name,l.items,function(i){choose(items.filter(function(x){return x._id===i._id})[0]||i)})});
   if(grid.length===1)message('Your library is empty.');
+  if(own.length)line('Delete a list',function(){open_(manageLists)});
   line('Sign out',signIn)}
 
 /* genre rows from Stremio's Cinemeta catalogue */
@@ -132,6 +135,32 @@ function live(){navBar();var id=screenId,lists=[];
         open_(function(){links(m.type||x.k.type,m.id,m.name,0,null)})})});
       if(grid.length===1)message('Nothing is listed right now.');focus()})})}
 
+/* own lists, kept on this TV */
+function loadLists(){try{return JSON.parse(localStorage.getItem('lists'))||[]}catch(e){return[]}}
+function saveLists(l){try{localStorage.setItem('lists',JSON.stringify(l))}catch(e){say('Could not save your list')}}
+function listed(l,item){return l.items.some(function(i){return i._id===item._id})}
+function copyOf(i){return{_id:i._id,type:i.type,name:i.name,poster:i.poster}}
+function picker(item){el('h1','',esc('Add '+item.name+' to a list'));
+  loadLists().forEach(function(l,n){line((listed(l,item)?'✓  ':'     ')+l.name,function(){
+    var all=loadLists(),x=all[n];
+    if(listed(x,item))x.items=x.items.filter(function(i){return i._id!==item._id});else x.items.unshift(copyOf(item));
+    saveLists(all);var at=r;show(function(){picker(item)});r=at;focus()})});
+  line('+  New list',function(){open_(function(){newList(item)})});
+  el('p','hint','OK ticks or unticks a list. Press Back when you are done.')}
+function newList(item){el('h1','','Name your new list');
+  var input=el('input','name','');input.maxLength=40;input.placeholder='For example: Christmas Films';
+  el('p','hint','Press Done on the keyboard to save, or Back to cancel.');
+  typing={input:input,done:function(){var name=input.value.trim();if(!name){back();return}
+    var all=loadLists(),x=all.filter(function(l){return l.name.toLowerCase()===name.toLowerCase()})[0];
+    if(!x){x={name:name,items:[]};all.push(x)}
+    if(!listed(x,item))x.items.unshift(copyOf(item));saveLists(all);say('Added to '+x.name);back()}};
+  setTimeout(function(){input.focus()},100)}
+function manageLists(){el('h1','','Your lists');
+  loadLists().forEach(function(l,n){line('Delete “'+l.name+'” ('+l.items.length+')',function(){open_(function(){
+    el('h1','',esc('Delete “'+l.name+'”?'));line('No, keep it',back);
+    line('Yes, delete this list',function(){var all=loadLists();all.splice(n,1);saveLists(all);stack.pop();back()})})})});
+  if(!grid.length){message('You have no lists. Open a film or show and choose Add to list.')}}
+
 function choose(item){open_(function(){detail(item)})}
 function getMeta(type,id){var k='meta'+id;if(cache[k])return Promise.resolve(cache[k]);
   return json(CINE+type+'/'+encodeURIComponent(id)+'.json').then(function(j){if(!j.meta)throw new Error('No details for this title');return cache[k]=j.meta})}
@@ -156,6 +185,7 @@ function actions(bar,item,m,watch){var cells=[];
   var t=trailerId(m);if(t)button('Trailer',function(){trailer(t)});
   var lib=button(inLibrary(item)?'Remove from library':'Add to library',function(){var on=!inLibrary(item);
     save(item,function(i){i.removed=!on;i.temp=false}).then(function(){say(on?'Added to library':'Removed from library');lib.el.textContent=on?'Remove from library':'Add to library'},function(){say('Could not update your library')})});
+  button('Add to list',function(){open_(function(){picker(item)})});
   grid.push(cells)}
 function mine(item){return items.filter(function(i){return i._id===item._id})[0]||item}
 function filmPage(item,m){item=mine(item);var bar=hero(m);
@@ -307,7 +337,9 @@ function menuKey(k){var d=k===38?-1:k===40?1:0;
 document.addEventListener('visibilitychange',function(){if(!playing)return;
   try{if(document.hidden){saveProgress();webapis.avplay.suspend()}else webapis.avplay.restore()}catch(e){stop()}});
 
-document.addEventListener('keydown',function(e){var k=e.keyCode;e.preventDefault();
+document.addEventListener('keydown',function(e){var k=e.keyCode;
+  if(typing){if(k===13||k===65376){e.preventDefault();typing.input.blur();typing.done()}else if(k===10009||k===65385){e.preventDefault();typing.input.blur();back()}return}
+  e.preventDefault();
   if(trailerBox){if(k===10009||k===413)closeTrailer();else if(k===13||k===10252)trailerBox.contentWindow.postMessage('toggle','*');return}
   if(playing){var av=webapis.avplay;
     if(menuItems){menuKey(k);return}
