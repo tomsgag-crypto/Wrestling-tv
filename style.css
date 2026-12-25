@@ -34,3 +34,7 @@ h1{font-size:46px;margin-bottom:20px}h2{font-size:30px;margin:20px 0 8px}
 #menu h2{margin-top:6px}
 #subs{position:absolute;left:0;width:1920px;bottom:80px;text-align:center;font-size:46px;line-height:1.35;text-shadow:0 0 4px #000,2px 2px 3px #000;white-space:pre-line;padding:0 160px}
 body.playing{background:transparent}body.playing #view{display:none}
+.line.link{display:flex;align-items:center;gap:18px}.link span{flex:none}
+.link .res,.link .size{width:130px;text-align:center;padding:5px 0;border-radius:8px;background:#6a46ee;font-weight:bold;font-size:23px}
+.link .size{width:150px;background:#0f0d20;border:2px solid #4a4380}
+.link .what{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.link .from{color:#aaa5cc;font-size:21px}

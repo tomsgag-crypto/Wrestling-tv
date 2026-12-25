@@ -132,12 +132,7 @@ function live(){navBar();var id=screenId,lists=[];
         open_(function(){links(m.type||x.k.type,m.id,m.name,0,null)})})});
       if(grid.length===1)message('Nothing is listed right now.');focus()})})}
 
-function choose(item,watching){
-  var vid=item.state&&item.state.video_id, resume=item.state&&item.state.timeOffset||0;
-  if(watching){
-    if(item.type!=='series'){open_(function(){links(item.type,item._id,item.name,resume,item)});return}
-    if(vid){open_(function(){links('series',vid,item.name+' '+vid.split(':').slice(1).join('x'),resume,item)});return}}
-  open_(function(){detail(item)})}
+function choose(item){open_(function(){detail(item)})}
 function getMeta(type,id){var k='meta'+id;if(cache[k])return Promise.resolve(cache[k]);
   return json(CINE+type+'/'+encodeURIComponent(id)+'.json').then(function(j){if(!j.meta)throw new Error('No details for this title');return cache[k]=j.meta})}
 function detail(item){var id=screenId,top=stack[stack.length-1],pos=top.pos;top.async=true;
@@ -219,6 +214,13 @@ function save(item,change){return fresh(item).then(function(i){change(i);i._mtim
 function inLibrary(item){return items.some(function(i){return i._id===item._id&&!i.removed&&!i.temp})}
 
 var SORTS=['Quality','File size','Default'], BANDS=[['All sizes',0,1e9],['50 GB+',50,1e9],['20-50 GB',20,50],['10-20 GB',10,20],['Under 10 GB',0,10]];
+var TAGS=[['Remux',/remux/i],['BluRay',/blu-?ray|bdrip|brrip/i],['WEB',/web-?(dl|rip)|\bweb\b/i],['HDTV',/hdtv/i],['Camera copy',/\b(cam|camrip|hdcam|telesync|hdts)\b/i],
+  ['Dolby Vision',/dolby.?vision|\bdv\b|dovi/i],['HDR',/\bhdr(10)?\+?\b/i],['Atmos',/atmos/i],['DTS',/\bdts/i],['5.1',/(^|[^\d])5\.1(?!\s?[gm]b)/i],['HEVC',/hevc|[xh]\.?265/i],['3D',/\b3d\b|\bsbs\b/i]];
+function plain(t){return String(t).replace(/[^\x20-\x7E\u00C0-\u024F]/g,' ').replace(/\s+/g,' ').trim()}
+function resolution(t){return/2160p|\b4k\b|\buhd\b/i.test(t)?'4K':/1080p/i.test(t)?'1080p':/720p/i.test(t)?'720p':/480p|\bsd\b/i.test(t)?'SD':quality(t)===3?'HD':'–'}
+function row(s,box){var t=textOf(s),g=sizeGB(s,t),tags=TAGS.filter(function(x){return x[1].test(t)}).map(function(x){return x[0]});
+  var label=tags.join('  •  ')||plain(s.name||s.title||'Link').slice(0,50)||'Link';
+  return el('div','line link','<span class="res">'+resolution(t)+'</span><span class="size">'+(g?(g<1?Math.round(g*1024)+' MB':g.toFixed(1)+' GB'):'–')+'</span><span class="what">'+esc(label)+'</span><span class="from">'+esc(plain(s.from||'').slice(0,24))+'</span>',box)}
 function links(type,vid,title,resume,item){var id=screenId,found=[],asked=addons.filter(function(a){return hasStream(a,type,vid)}),left=asked.length,failed=0;
   el('h1','',esc(title));var bar=el('div','bar',''),box=el('div','','');
   if(item)resume=(function(){var i=items.filter(function(x){return x._id===item._id})[0];
@@ -235,8 +237,7 @@ function links(type,vid,title,resume,item){var id=screenId,found=[],asked=addons
     function size(s){return sizeGB(s,textOf(s))}
     if(sortMode<2)list.sort(function(a,b){return (sortMode===0?quality(textOf(b))-quality(textOf(a)):0)||size(b)-size(a)});
     var at=0;
-    list.forEach(function(s){var t=textOf(s),g=sizeGB(s,t);
-      var e=el('div','line',esc((g?g.toFixed(1)+' GB  |  ':'')+t.replace(/\s+/g,' ')),box);
+    list.forEach(function(s){var e=row(s,box);
       grid.push([{el:e,s:s,go:function(){play(s.url,resume,item,vid)}}]);if(s===cur)at=grid.length-1});
     if(!list.length)el('div','center',left?'Finding links…':(found.length?'Nothing in that size. Change the filter.':failed?'No playable links ('+failed+' add-on(s) did not answer).':'No playable links. Torrents need a debrid add-on.'),box);
     if(onBar&&cur===undefined&&grid.length>1&&!touched){r=1;c=0}else if(onBar){r=0;c=col}else{r=at||1;c=0}
@@ -244,7 +245,7 @@ function links(type,vid,title,resume,item){var id=screenId,found=[],asked=addons
   var touched=false;view.onfocusmove=function(){touched=true};
   draw();
   asked.forEach(function(a){json(base(a)+'/stream/'+type+'/'+encodeURIComponent(vid)+'.json',{},25000)
-    .then(function(j){found=found.concat((j.streams||[]).filter(usable))},function(){failed++}).then(function(){left--;draw()})})}
+    .then(function(j){found=found.concat((j.streams||[]).filter(usable).map(function(s){s.from=a.manifest&&a.manifest.name;return s}))},function(){failed++}).then(function(){left--;draw()})})}
 
 function say(t,keep){osd.textContent=t;osd.style.display=t?'block':'none';clearTimeout(timer);if(t&&!keep)timer=setTimeout(function(){say('')},3000)}
 var subBox=document.getElementById('subs'), menu=document.getElementById('menu');
