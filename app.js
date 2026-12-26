@@ -160,6 +160,7 @@ function paint(){var s=guide.s,list=guide.list,now=Date.now()/1000,SPAN=9000,PX=
     ch.ev.forEach(function(e){if(e.e<=from||e.s>=from+SPAN||e.e<=now)return;var a=Math.max(e.s,from),b=Math.min(e.e,from+SPAN);
       h+='<div class="prog'+(guide.on&&e===sel?' focus':'')+(e.s<=now?' now':'')+'" style="left:'+(300+(a-from)*PX)+'px;width:'+Math.max(4,(b-a)*PX-4)+'px">'+((b-a)*PX>50?esc(e.t):'')+'</div>'});
     h+='</div>'});
+  h+='<div class="now-line" style="left:'+(300+(now-from)*PX)+'px;height:'+(Math.min(6,list.length-s.top)*84+10)+'px"></div>';
   guide.box.innerHTML=h}
 function enterGuide(){guide.on=true;if(lit){lit.classList.remove('focus');lit=null}paint()}
 function guideKey(k){var s=guide.s,ch=guide.list[s.ch],i=at(ch,s.t),now=Date.now()/1000;
@@ -175,11 +176,18 @@ var player=null;
 function tune(n,ev){var ch=guide.list[n],now=Date.now()/1000;
   if(ev.s>now+60){say(ev.t+' starts at '+clock(ev.s)+' on '+ch.name);return}
   var off=Math.max(0,Math.floor(now-ev.s-30));if(off<90)off=0;
-  if(!ch.embed){play({id:ev.yt,t:ev.t},off);return}
+  if(!ch.embed){play({id:ev.yt,t:ev.t},off);queueNext(ch,ev,off?ev.e*1000:Date.now()+(ev.e-ev.s-30)*1000,1);return}
   var ids=ch.ev.slice(ch.ev.indexOf(ev),ch.ev.indexOf(ev)+30).map(function(x){return x.yt}).filter(function(v,i,a){return a.indexOf(v)===i});
   closePlayer();var f=el('iframe','','',document.body);f.id='player';f.setAttribute('allow','autoplay; encrypted-media');f.tabIndex=-1;
   f.src=PAGES+'channel.html?v='+ev.yt+'&start='+off+'&list='+ids.join(',');player={f:f,n:n,ev:ev};window.focus();
   say(ch.name+' – '+ev.t+'.  Up/Down: change channel.  Right: open in YouTube app.  Back: guide.')}
+/* when a channel film should have finished, open the next one (three in a row at most).
+   Opening My Purchases again, or closing YouTube, cancels it. */
+var nextTimer=null;
+function queueNext(ch,ev,due,count){clearTimeout(nextTimer);var nx=ch.ev[ch.ev.indexOf(ev)+1];if(!nx||count>3)return;
+  nextTimer=setTimeout(function(){if(!document.hidden||Date.now()-due>9e4)return;
+    function go(){play({id:nx.yt,t:nx.t},0);queueNext(ch,nx,Math.max(nx.e*1000,Date.now()+(nx.e-nx.s-30)*1000),count+1)}
+    try{tizen.application.getAppsContext(function(list){if(list.some(function(a){return/youtube|111299001912/i.test(a.appId)||a.appId===ytId}))go()},go)}catch(e){go()}},Math.max(3e4,due-Date.now()))}
 function closePlayer(){if(player){player.f.remove();player=null;toast.style.display='none';window.focus()}}
 function playerKey(k){if(k===10009||k===27||k===413){closePlayer();return}
   if(k===13||k===10252||k===415||k===19){player.f.contentWindow.postMessage('toggle','*');return}
@@ -214,6 +222,6 @@ document.addEventListener('keydown',function(e){var k=e.keyCode;
   if(k===37){c--;focus()}else if(k===39){c++;focus()}else if(k===38){move(-1)}else if(k===40){move(1)}else if(k===13){grid[r][c].go()}else return;e.preventDefault()});
 /* a fresh set of Tonight's picks when you come back to the app */
 var away=0;document.addEventListener('visibilitychange',function(){if(document.hidden){away=Date.now();if(player)closePlayer()}
-  else if(away&&Date.now()-away>60000){mix=Math.floor(Math.random()*233280);if(!typing&&stack.length===1)redraw()}});
+  else{clearTimeout(nextTimer);if(away&&Date.now()-away>60000){mix=Math.floor(Math.random()*233280);if(!typing&&stack.length===1)redraw()}}});
 try{tizen.application.getAppsInfo(function(list){list.forEach(function(a){if(/^youtube$/i.test(a.name))ytId=a.id})},function(){})}catch(e){}
 load();

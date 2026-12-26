@@ -36,3 +36,4 @@ input{font:34px sans-serif;width:700px;padding:14px 20px;border-radius:12px;bord
 .prog{position:absolute;top:4px;height:76px;background:#2f2d2a;border:4px solid transparent;border-radius:10px;padding:18px 10px;font-size:21px;white-space:nowrap;overflow:hidden}
 .prog.now{background:#45423d}.prog.focus{border-color:#f2b63c;background:#b9791a}
 #player{position:fixed;left:0;top:0;width:1920px;height:1080px;border:0;background:#000;z-index:8}
+.now-line{position:absolute;top:208px;width:4px;margin-left:-2px;background:#ff4d3d;box-shadow:0 0 8px #ff4d3d;z-index:2;pointer-events:none}
