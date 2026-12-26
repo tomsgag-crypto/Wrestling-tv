@@ -6,8 +6,8 @@ h1{font-size:46px;margin-bottom:20px}h2{font-size:30px;margin:20px 0 8px}
 .card{flex:0 0 190px;width:190px;min-width:0;position:relative}
 .card img,.card .ph{width:190px;height:282px;object-fit:cover;background:#2a2927;border-radius:12px;display:block}
 .card p{font-size:20px;margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d6d2ca}
-.card,.season,.ep,.btn,.line{transition:transform .12s;border-radius:12px}
-.card.focus,.season.focus,.ep.focus{transform:scale(1.07);box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.card,.season,.ep,.btn,.line{border-radius:12px}
+.card.focus,.season.focus,.ep.focus{transform:scale(1.07)}
 .focus{outline:4px solid #f2b63c;outline-offset:2px}
 .prog{display:block;height:6px;background:#45423d;margin-top:6px;border-radius:3px;overflow:hidden}.prog i{display:block;height:6px;background:#f2b63c}
 .line{font-size:25px;padding:16px 22px;margin:0 6px 10px;background:rgba(70,66,60,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -12,9 +12,10 @@ function api(method,body){body.authKey=key;return json(API+method,{method:'POST'
   if(j.error){var e=new Error(j.error.message);e.code=j.error.code;throw e}return j.result})}
 
 /* focus: grid is a list of rows of {el, go} */
-function focus(){grid.forEach(function(row){row.forEach(function(i){i.el.classList.remove('focus')})});
-  if(!grid.length)return;r=Math.max(0,Math.min(r,grid.length-1));c=Math.max(0,Math.min(c,grid[r].length-1));
-  var cell=grid[r][c];cell.el.classList.add('focus');cell.el.scrollIntoView({block:'nearest',inline:'nearest'});if(r===0)view.scrollTop=0;if(cell.on)cell.on()}
+var lit=null;
+function focus(){if(lit){lit.classList.remove('focus');lit=null}
+  if(!grid.length)return;r=Math.max(0,Math.min(r,grid.length-1));if(grid[r].more)grid[r].more(c+14);c=Math.max(0,Math.min(c,grid[r].length-1));
+  var cell=grid[r][c];lit=cell.el;lit.classList.add('focus');cell.el.scrollIntoView({block:'nearest',inline:'nearest'});if(r===0)view.scrollTop=0;if(cell.on)cell.on()}
 function el(tag,cls,html,parent){var e=document.createElement(tag);e.className=cls;e.innerHTML=html;(parent||view).appendChild(e);return e}
 function show(fn){screenId++;typing=null;view.onfocusmove=null;view.innerHTML='';view.scrollTop=0;grid=[];r=0;c=0;fn();focus()}
 function open_(fn){var s=stack[stack.length-1];if(s){s.r=r;s.c=c;s.mem=grid.map(function(x){return x.pos})}stack.push({fn:fn});show(fn)}
@@ -29,7 +30,7 @@ function move(d){var to=r+d;if(to<0||to>=grid.length)return;if(grid[r])grid[r].p
 function message(t){el('div','center',esc(t))}
 function line(text,go){var e=el('div','line',esc(text));grid.push([{el:e,go:go}])}
 
-function signIn(){key=null;localStorage.removeItem('authKey');stack=[];open_(function(){
+function signIn(){key=null;localStorage.removeItem('authKey');localStorage.removeItem('home');stack=[];open_(function(){
   var id=screenId;message('Getting a sign-in code…');
   json(LINK+'create?type=Create').then(function(j){
     if(id!==screenId)return;var d=j.result;
@@ -40,12 +41,21 @@ function signIn(){key=null;localStorage.removeItem('authKey');stack=[];open_(fun
       },function(){setTimeout(poll,3000)})})();
   }).catch(function(e){view.innerHTML='';message('Could not get a code: '+e.message+'. Close the app and try again.')})})}
 
-function load(){stack=[];show(function(){message('Loading your library…')});
+function start(){section('home');r=grid.length>2?1:0;c=0;focus()}
+function load(){var old=stored('home');stack=[];
+  if(old){addons=old.addons;items=old.items;start();touched=false}else show(function(){message('Loading your library…')});
   Promise.all([api('addonCollectionGet',{update:true}),api('datastoreGet',{collection:'libraryItem',ids:[],all:true})]).then(function(res){
-    addons=res[0].addons||[];items=res[1]||[];section('home');r=grid.length>2?1:0;c=0;focus()
+    var fresh={addons:res[0].addons||[],items:res[1]||[]},changed=!old||JSON.stringify(fresh)!==JSON.stringify(old);
+    addons=fresh.addons;items=fresh.items;keep('home',fresh);
+    if(!old)start();else if(changed&&!touched&&!playing&&nav==='home'&&stack.length===1)start();
+    setTimeout(warm,4000)
   }).catch(function(e){if(e.code===1){signIn();return}
+    if(old){say('Couldn’t refresh your library. Showing the saved one.');return}
     show(function(){message('Could not load: '+e.message);line('Try again',load);line('Sign in again',signIn)})})}
-
+/* get Films and TV Shows ready before you ask for them */
+function warm(){if(playing){setTimeout(warm,60000);return}
+  var next=['movie','series'].filter(function(t){var x=stored('rows-'+t);return!x||Date.now()-x.at>36e5})[0];
+  if(next)fetchRows(next,function(){},true).then(function(){setTimeout(warm,1500)},function(){})}
 function navBar(){var box=el('div','nav',''),cells=[];
   [['home','Home'],['movie','Films'],['series','TV Shows'],['live','Live'],['search','Search']].forEach(function(n){
     var b=el('div','btn'+(nav===n[0]?' on':''),n[1],box);cells.push({el:b,go:function(){section(n[0])}})});
@@ -56,10 +66,11 @@ function section(n){nav=n;stack=[];open_(n==='home'?home:n==='live'?live:n==='se
 function when(i){return Date.parse((i.state&&i.state.lastWatched)||i._mtime||0)||0}
 function progress(s){return s&&s.timeOffset>0&&s.duration>0?'<span class="prog"><i style="width:'+Math.min(100,s.timeOffset/s.duration*100)+'%"></i></span>':''}
 function cardRow(title,list,go){if(!list.length)return;el('h2','',esc(title));var box=el('div','row',''),cells=[];
-  list.slice(0,100).forEach(function(i){
-    var card=el('div','card',(i.poster?'<img loading="lazy" src="'+esc(i.poster)+'">':'<div class="ph"></div>')+progress(i.state)+'<p>'+esc(i.name)+'</p>',box);
-    cells.push({el:card,go:function(){go(i)}})});
-  grid.push(cells)}
+  var all=list.slice(0,100);
+  cells.more=function(upto){while(cells.length<Math.min(upto,all.length))(function(i){
+    var card=el('div','card',(i.poster?'<img loading="lazy" decoding="async" src="'+esc(i.poster)+'">':'<div class="ph"></div>')+progress(i.state)+'<p>'+esc(i.name)+'</p>',box);
+    cells.push({el:card,go:function(){go(i)}})})(all[cells.length])};
+  cells.more(12);grid.push(cells)}
 function home(){navBar();touched=false;featured();
   var sorted=items.slice().sort(function(a,b){return when(b)-when(a)});
   function row(title,type,watching){cardRow(title,sorted.filter(function(i){return i.type===type&&
@@ -86,8 +97,16 @@ var SUBS={
  'Drama':['Romantic Drama|Romance+Drama','True Stories|~true story|true events|real[- ]life','Sport|~boxing|boxer|football|champion|olympic','Courtroom|~courtroom|lawyer|on trial|attorney'],
  'Fantasy':['Magic & Witches|~magic|witch|wizard|sorcer'],
  'War':['World War II|~world war ii|world war 2|wwii|nazi|1939|1944']};
-function fetchRows(type,progress){
-  if(cache[type])return Promise.resolve(cache[type]);
+var pending={};
+function stored(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function keep(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+/* show the lists saved last time straight away; fetch newer ones behind the scenes if they are old */
+function savedRows(type){var s=stored('rows-'+type);if(s&&!cache[type])cache[type]=s.rows;
+  if(s&&Date.now()-s.at>36e5)fetchRows(type,function(){},true).catch(function(){});return cache[type]}
+function fetchRows(type,progress,fresh){
+  if(cache[type]&&!fresh)return Promise.resolve(cache[type]);
+  if(pending[type]){pending[type].tell=progress;return pending[type].p}
+  var job=pending[type]={tell:progress};
   var names=['Popular','New','Last'].concat(type==='movie'?FILM:SHOW), jobs=[], got={}, done=0, total;
   names.forEach(function(n){for(var p=0;p<4;p++)jobs.push({n:n,p:p})});total=jobs.length;
   function url(j){var skip=j.p?'skip='+j.p*50:'';
@@ -97,11 +116,11 @@ function fetchRows(type,progress){
   function worker(){var j=jobs.shift();if(!j)return Promise.resolve();
     return json(url(j),{},20000).then(function(x){got[j.n+j.p]=(x.metas||[]).map(function(m){
       return{id:m.id,name:m.name,poster:m.poster,genres:m.genres||m.genre||[],released:m.released||'',popularity:+m.popularity||0,text:(m.name+' '+(m.description||'')).toLowerCase()}})},function(){})
-    .then(function(){progress(Math.round(++done/total*100));return worker()})}
+    .then(function(){job.tell(Math.round(++done/total*100));return worker()})}
   var w=[];for(var i=0;i<8;i++)w.push(worker());
   var brit=[];w.push(json(RAW+'british.json',{},20000).then(function(x){brit=x[type]||[]},function(){}));
   var pinned=[];w.push(json(RAW+'featured.json',{},20000).then(function(x){pinned=(x||[]).filter(function(m){return m.type===type})},function(){}));
-  return Promise.all(w).then(function(){
+  return job.p=Promise.all(w).then(function(){delete pending[type];
     function pages(n){var seen={},out=[];for(var p=0;p<4;p++)(got[n+p]||[]).forEach(function(m){if(m.id&&!seen[m.id]){seen[m.id]=1;out.push(m)}});return out}
     var pool={},all=[];names.forEach(function(n){pages(n).forEach(function(m){if(!pool[m.id]){pool[m.id]=1;all.push(m)}})});
     var rows=[],genre=[];
@@ -122,7 +141,10 @@ function fetchRows(type,progress){
     /* hand-picked big launches go first, before the popularity figures catch up */
     var first={};pinned.forEach(function(m){first[m.id]=1});recent=pinned.concat(recent.filter(function(m){return!first[m.id]})).slice(0,60);
     rows=[['New Releases',recent,1],['Popular',pages('Popular'),1]].concat(genre).filter(function(x){return x[1].length>=x[2]});
-    if(rows.length>2)cache[type]=rows;
+    /* only replace the saved lists when nearly everything arrived */
+    if(rows.length>2&&(Object.keys(got).length>total*0.8||!cache[type])){
+      cache[type]=rows.map(function(x){return[x[0],x[1].slice(0,100).map(function(m){return{id:m.id,name:m.name,poster:m.poster}})]});
+      if(Object.keys(got).length>total*0.8)keep('rows-'+type,{at:Date.now(),rows:cache[type]})}
     return rows})}
 function genres(type){navBar();var id=screenId,msg=el('div','center','Loading…');
   function fill(rows){if(id!==screenId)return;msg.remove();
@@ -130,7 +152,7 @@ function genres(type){navBar();var id=screenId,msg=el('div','center','Loading…
       var mine=items.filter(function(i){return i._id===m.id})[0];
       choose(mine||{_id:m.id,type:type,name:m.name,poster:m.poster},false)})});
     if(!rows.length)message('Could not load the lists. Go to another section and come back.');focus()}
-  if(cache[type])fill(cache[type]);
+  if(savedRows(type))fill(cache[type]);
   else fetchRows(type,function(p){if(id===screenId)msg.textContent='Loading lists… '+p+'%'}).then(fill)}
 
 /* live section: whatever non-film, non-series lists the installed add-ons provide */
