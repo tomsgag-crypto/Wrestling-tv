@@ -40,3 +40,6 @@ body.playing{background:transparent}body.playing #view{display:none}
 .link .what{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.link .from{color:#aaa5cc;font-size:21px}
 .name{display:block;width:900px;font-size:36px;padding:18px 24px;border-radius:12px;border:4px solid #a58bff;background:#1d1a38;color:#fff;margin:10px 0 20px}
 .hint{font-size:24px;color:#aaa5cc;margin:14px 6px}
+.line.link{white-space:normal}.link .what b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.link .what small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:20px;line-height:1.4;color:#bcb7dc;margin-top:4px;overflow-wrap:anywhere}
+.hero.film{height:auto;min-height:690px;padding-top:48px;padding-bottom:10px}.hero.film h1{font-size:60px}.hero.film .plot{-webkit-line-clamp:4;font-size:28px}.hero.film .bar{margin-top:26px}

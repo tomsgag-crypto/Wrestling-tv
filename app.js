@@ -189,7 +189,25 @@ function actions(bar,item,m,watch){var cells=[];
   grid.push(cells)}
 function mine(item){return items.filter(function(i){return i._id===item._id})[0]||item}
 function filmPage(item,m){item=mine(item);var bar=hero(m);
-  actions(bar,item,m,function(){open_(function(){var i=mine(item);links(i.type,i._id,i.name,i.state&&i.state.timeOffset||0,i)})})}
+  bar.parentNode.classList.add('film');actions(bar,item,m,function(){open_(function(){var i=mine(item);links(i.type,i._id,i.name,i.state&&i.state.timeOffset||0,i)})});
+  suggest(item,m)}
+/* films that share genres, director or cast */
+function similar(m,id){if(cache['like'+id])return Promise.resolve(cache['like'+id]);
+  var genres=[].concat(m.genres||m.genre||[]).slice(0,3);if(!genres.length)return Promise.resolve([]);
+  var urls=[];genres.forEach(function(g){[0,50].forEach(function(skip){urls.push(CATS+'movie/top/genre='+encodeURIComponent(g)+(skip?'&skip='+skip:'')+'.json')})});
+  function shared(a,b){return [].concat(a||[]).filter(function(v){return [].concat(b||[]).indexOf(v)>=0}).length}
+  var year=parseInt(m.releaseInfo||m.year,10)||0;
+  return Promise.all(urls.map(function(u){return json(u,{},15000).then(function(x){return x.metas||[]},function(){return[]})})).then(function(all){
+    var seen={},out=[];seen[id]=1;
+    [].concat.apply([],all).forEach(function(x){if(!x.id||seen[x.id]||!x.poster)return;seen[x.id]=1;
+      var y=parseInt(x.releaseInfo||x.year,10)||0;
+      var score=shared(genres,x.genres||x.genre)*3+shared(m.director,x.director)*6+shared(m.cast,x.cast)*3+(y&&year?Math.max(0,3-Math.abs(y-year)/5):0)+(parseFloat(x.imdbRating)||0)/5;
+      out.push({score:score,_id:x.id,type:'movie',name:x.name,poster:x.poster})});
+    out.sort(function(a,b){return b.score-a.score});out=out.slice(0,20);
+    if(out.length)cache['like'+id]=out;return out})}
+function suggest(item,m){var screen=screenId;
+  function add(list){if(screen!==screenId)return;cardRow('More like this',list,function(i){choose(mine(i))})}
+  if(cache['like'+item._id])add(cache['like'+item._id]);else similar(m,item._id).then(add)}
 function showPage(item,m){item=mine(item);var bar=hero(m,true);actions(bar,item,m);
   var vids=(m.videos||[]).filter(function(v){return v.id});
   var nums=vids.map(function(v){return v.season||0}).filter(function(v,i,a){return a.indexOf(v)===i}).sort(function(a,b){return(a||999)-(b||999)});
@@ -248,9 +266,15 @@ var TAGS=[['Remux',/remux/i],['BluRay',/blu-?ray|bdrip|brrip/i],['WEB',/web-?(dl
   ['Dolby Vision',/dolby.?vision|\bdv\b|dovi/i],['HDR',/\bhdr(10)?\+?\b/i],['Atmos',/atmos/i],['DTS',/\bdts/i],['5.1',/(^|[^\d])5\.1(?!\s?[gm]b)/i],['HEVC',/hevc|[xh]\.?265/i],['3D',/\b3d\b|\bsbs\b/i]];
 function plain(t){return String(t).replace(/[^\x20-\x7E\u00C0-\u024F]/g,' ').replace(/\s+/g,' ').trim()}
 function resolution(t){return/2160p|\b4k\b|\buhd\b/i.test(t)?'4K':/1080p/i.test(t)?'1080p':/720p/i.test(t)?'720p':/480p|\bsd\b/i.test(t)?'SD':quality(t)===3?'HD':'–'}
+/* the add-on's own wording, without emojis, dots between words or repeated text */
+function details(s){var h=s.behaviorHints||{},seen={},out=[];
+  [s.title,s.description,h.filename].filter(Boolean).join('\n').split('\n').forEach(function(part){
+    var t=plain(part.replace(/\ud83d\udc64\s*/g,'Seeders ').replace(/\ud83d\udcbe\s*[\d.]+\s?[GM]B/gi,' ').replace(/\u2699\ufe0f?\s*/g,'Source: ')).replace(/\.(mkv|mp4|avi|ts)$/i,'').replace(/[._]+(?=[A-Za-z])|(?<=[A-Za-z])[._]+/g,' ').replace(/\s+/g,' ').trim(), k=t.toLowerCase().replace(/[^a-z0-9]/g,'');
+    if(k&&!seen[k]){seen[k]=1;out.push(t)}});
+  return out.join('  |  ')}
 function row(s,box){var t=textOf(s),g=sizeGB(s,t),tags=TAGS.filter(function(x){return x[1].test(t)}).map(function(x){return x[0]});
   var label=tags.join('  •  ')||plain(s.name||s.title||'Link').slice(0,50)||'Link';
-  return el('div','line link','<span class="res">'+resolution(t)+'</span><span class="size">'+(g?(g<1?Math.round(g*1024)+' MB':g.toFixed(1)+' GB'):'–')+'</span><span class="what">'+esc(label)+'</span><span class="from">'+esc(plain(s.from||'').slice(0,24))+'</span>',box)}
+  return el('div','line link','<span class="res">'+resolution(t)+'</span><span class="size">'+(g?(g<1?Math.round(g*1024)+' MB':g.toFixed(1)+' GB'):'–')+'</span><span class="what"><b>'+esc(label)+'</b><small>'+esc(details(s))+'</small></span><span class="from">'+esc(plain(s.from||'').slice(0,24))+'</span>',box)}
 function links(type,vid,title,resume,item){var id=screenId,found=[],asked=addons.filter(function(a){return hasStream(a,type,vid)}),left=asked.length,failed=0;
   el('h1','',esc(title));var bar=el('div','bar',''),box=el('div','','');
   if(item)resume=(function(){var i=items.filter(function(x){return x._id===item._id})[0];
