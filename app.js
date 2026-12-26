@@ -144,8 +144,11 @@ function ytChannels(grp){return Object.keys(ytch||{}).map(function(k,ci){var v=y
     function mk(f,s,e){return{s:s,e:e,t:f.t.replace(/\s*\|\s*(WWE|AEW|TNA|NJPW|ROH)\b.*$/i,''),sub:v.n+' · YouTube',desc:f.t,img:'https://i.ytimg.com/vi/'+f.yt+'/mqdefault.jpg',yt:f.yt}}
     return{name:v.n.replace(/ \(YouTube\)$/,''),embed:true,ev:v.f?fresh(list,mk):loop(shuffle(list,11+ci*97),0,mk)}}).filter(Boolean)}
 function groupList(g){if(!made[g]||Date.now()-made[g].at>36e5)made[g]={at:Date.now(),list:g?ytChannels(g):movieChannels()};return made[g].list}
+/* the YouTube app is signed in, so Premium means no adverts; the built-in player is not */
+function inApp(){return store('inapp')===true}
 function channels(s){loadYt();s.grp=s.grp||'';
-  row(GROUPS.map(function(g){return{cls:g[1]===s.grp?'on':'',html:g[0],go:function(){if(s.grp!==g[1]){s.grp=g[1];s.ch=0;s.top=0;s.mem=null;draw();r=1;c=GROUPS.indexOf(g);focus()}}}}),'btns');
+  row(GROUPS.map(function(g){return{cls:g[1]===s.grp?'on':'',html:g[0],go:function(){if(s.grp!==g[1]){s.grp=g[1];s.ch=0;s.top=0;s.mem=null;draw();r=1;c=GROUPS.indexOf(g);focus()}}}}).concat(s.grp?[{html:inApp()?'Plays in: My Purchases':'Plays in: YouTube app (Premium)',
+    go:function(){store('inapp',!inApp());redraw()}}]:[]),'btns');
   var list=groupList(s.grp);if(!list.length){el('div','center','Loading channels…');return}
   s.ch=Math.min(s.ch||0,list.length-1);s.top=s.top||0;if(!s.t||s.t<Date.now()/1000)s.t=Date.now()/1000;
   guide={s:s,list:list,on:false,box:el('div','guide','')};paint()}
@@ -176,6 +179,7 @@ var player=null;
 function tune(n,ev){var ch=guide.list[n],now=Date.now()/1000;
   if(ev.s>now+60){say(ev.t+' starts at '+clock(ev.s)+' on '+ch.name);return}
   var off=Math.max(0,Math.floor(now-ev.s-30));if(off<90)off=0;
+  if(ch.embed&&!inApp()){play({id:ev.yt,t:ev.t},off);queueNext(ch,ev,off?ev.e*1000+2e4:Date.now()+(ev.e-ev.s+20)*1000,1);return}
   if(!ch.embed){play({id:ev.yt,t:ev.t},off);queueNext(ch,ev,off?ev.e*1000:Date.now()+(ev.e-ev.s-30)*1000,1);return}
   var ids=ch.ev.slice(ch.ev.indexOf(ev),ch.ev.indexOf(ev)+30).map(function(x){return x.yt}).filter(function(v,i,a){return a.indexOf(v)===i});
   closePlayer();var f=el('iframe','','',document.body);f.id='player';f.setAttribute('allow','autoplay; encrypted-media');f.tabIndex=-1;
@@ -186,7 +190,7 @@ function tune(n,ev){var ch=guide.list[n],now=Date.now()/1000;
 var nextTimer=null;
 function queueNext(ch,ev,due,count){clearTimeout(nextTimer);var nx=ch.ev[ch.ev.indexOf(ev)+1];if(!nx||count>3)return;
   nextTimer=setTimeout(function(){if(!document.hidden||Date.now()-due>9e4)return;
-    function go(){play({id:nx.yt,t:nx.t},0);queueNext(ch,nx,Math.max(nx.e*1000,Date.now()+(nx.e-nx.s-30)*1000),count+1)}
+    function go(){play({id:nx.yt,t:nx.t},0);queueNext(ch,nx,Math.max(nx.e*1000,Date.now()+(nx.e-nx.s+(ch.embed?20:-30))*1000),count+1)}
     try{tizen.application.getAppsContext(function(list){if(list.some(function(a){return/youtube|111299001912/i.test(a.appId)||a.appId===ytId}))go()},go)}catch(e){go()}},Math.max(3e4,due-Date.now()))}
 function closePlayer(){if(player){player.f.remove();player=null;toast.style.display='none';window.focus()}}
 function playerKey(k){if(k===10009||k===27||k===413){closePlayer();return}
