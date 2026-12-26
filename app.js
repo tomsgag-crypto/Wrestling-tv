@@ -206,14 +206,14 @@ var WAYS=[function(v){return['view','https://www.youtube.com/watch?v='+v,null]},
   function(v){return['view',null,JSON.stringify({values:'v='+v})]}];
 function way(){return(store('way')||1)%WAYS.length}
 function play(f,from){var w=WAYS[way()](f.id+(from?'&t='+from+'s':'')),ids=[ytId,'9Ur5IzDKqV.TizenYouTube','111299001912'].filter(Boolean),i=0;
-  say('Opening '+f.t+' in YouTube'+(from?' ('+Math.round(from/60)+' mins in)':'')+' (way '+(way()+1)+')…');
-  (function next(){if(i>=ids.length){say('The TV wouldn’t open YouTube. Try “Play another way”.');return}var id=ids[i++];
+  say('Opening '+f.t+' in YouTube'+(from?' ('+Math.round(from/60)+' mins in)':'')+'…');
+  (function next(){if(i>=ids.length){say('The TV wouldn’t open YouTube.');return}var id=ids[i++];
     try{var data=w[2]?[new tizen.ApplicationControlData('PAYLOAD',[w[2]])]:[];
       tizen.application.launchAppControl(new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/'+w[0],w[1],null,null,data),id,function(){},next)}catch(e){next()}})()}
 function detail(f){var bg=el('div','backdrop');bg.style.backgroundImage='url("https://i.ytimg.com/vi/'+f.id+'/hqdefault.jpg")';
   el('h1','',esc(f.t));el('div','meta',esc([f.y,f.mn?Math.floor(f.mn/60)+'h '+(f.mn%60)+'m':'',f.r?'★ '+f.r:'',f.cert.replace(/^..:/,''),GENRES.filter(function(g){return f.g.indexOf(g[1])>=0}).map(function(g){return g[0]}).join(', ')].filter(Boolean).join('  •  ')));
   el('p','about',esc(f.o));
-  row([{html:'▶ Play',go:function(){play(f)}},{html:'Play another way',go:function(){store('way',way()+1);play(f)}},{html:'+ Add to list',go:function(){open_(function(){chooseList(f)})}}],'btns');
+  row([{html:'▶ Play',go:function(){play(f)}},{html:'+ Add to list',go:function(){open_(function(){chooseList(f)})}}],'btns');
   titled('More like this',like(f))}
 function start(){stack=[];open_(home)}
 
