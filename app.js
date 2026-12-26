@@ -20,6 +20,11 @@ function show(fn){screenId++;typing=null;view.onfocusmove=null;view.innerHTML=''
 function open_(fn){var s=stack[stack.length-1];if(s){s.r=r;s.c=c}stack.push({fn:fn});show(fn)}
 function back(){if(stack.length<2){try{tizen.application.getCurrentApplication().exit()}catch(e){}return}
   stack.pop();var s=stack[stack.length-1];s.back=true;show(s.fn);if(!s.async){r=s.r||0;c=s.c||0;focus()}s.back=false}
+/* a new row of posters always starts at its first title */
+function move(d){var to=r+d;if(to<0||to>=grid.length)return;r=to;var first=grid[r][0].el;
+  if(first.classList.contains('card')){c=0;first.parentNode.scrollLeft=0}
+  else if(r===0&&stack.length===1&&first.parentNode.classList.contains('nav'))c=['home','movie','series','live'].indexOf(nav);
+  focus()}
 function message(t){el('div','center',esc(t))}
 function line(text,go){var e=el('div','line',esc(text));grid.push([{el:e,go:go}])}
 
@@ -81,15 +86,15 @@ var SUBS={
  'War':['World War II|~world war ii|world war 2|wwii|nazi|1939|1944']};
 function fetchRows(type,progress){
   if(cache[type])return Promise.resolve(cache[type]);
-  var names=['Popular','New'].concat(type==='movie'?FILM:SHOW), jobs=[], got={}, done=0, total;
+  var names=['Popular','New','Last'].concat(type==='movie'?FILM:SHOW), jobs=[], got={}, done=0, total;
   names.forEach(function(n){for(var p=0;p<4;p++)jobs.push({n:n,p:p})});total=jobs.length;
   function url(j){var skip=j.p?'skip='+j.p*50:'';
     if(j.n==='Popular')return CATS+type+'/top'+(skip?'/'+skip:'')+'.json';
-    if(j.n==='New')return 'https://v3-cinemeta.strem.io/catalog/'+type+'/year/genre='+new Date().getFullYear()+(skip?'&'+skip:'')+'.json';
+    if(j.n==='New'||j.n==='Last')return 'https://v3-cinemeta.strem.io/catalog/'+type+'/year/genre='+(new Date().getFullYear()-(j.n==='Last'?1:0))+(skip?'&'+skip:'')+'.json';
     return CATS+type+'/top/genre='+j.n+(skip?'&'+skip:'')+'.json'}
   function worker(){var j=jobs.shift();if(!j)return Promise.resolve();
     return json(url(j),{},20000).then(function(x){got[j.n+j.p]=(x.metas||[]).map(function(m){
-      return{id:m.id,name:m.name,poster:m.poster,genres:m.genres||m.genre||[],text:(m.name+' '+(m.description||'')).toLowerCase()}})},function(){})
+      return{id:m.id,name:m.name,poster:m.poster,genres:m.genres||m.genre||[],released:m.released||'',popularity:+m.popularity||0,text:(m.name+' '+(m.description||'')).toLowerCase()}})},function(){})
     .then(function(){progress(Math.round(++done/total*100));return worker()})}
   var w=[];for(var i=0;i<8;i++)w.push(worker());
   var brit=[];w.push(json(RAW+'british.json',{},20000).then(function(x){brit=x[type]||[]},function(){}));
@@ -108,7 +113,10 @@ function fetchRows(type,progress){
         genre.push([t,found,6])})});
     brit.forEach(function(b){genre.push([b[0],b[1],1])});
     genre.sort(function(a,b){return a[0].localeCompare(b[0])});
-    rows=[['Popular',pages('Popular'),1],['New This Year',pages('New'),1]].concat(genre).filter(function(x){return x[1].length>=x[2]});
+    /* major new releases: out in the last 12 months, most popular first */
+    var now=Date.now(),recent=all.filter(function(m){var t=Date.parse(m.released);return t<=now&&t>now-365*864e5&&m.popularity>=0.5})
+      .sort(function(a,b){return b.popularity-a.popularity}).slice(0,60);
+    rows=[['New Releases',recent,1],['Popular',pages('Popular'),1]].concat(genre).filter(function(x){return x[1].length>=x[2]});
     if(rows.length>2)cache[type]=rows;
     return rows})}
 function genres(type){navBar();var id=screenId,msg=el('div','center','Loading…');
@@ -379,7 +387,7 @@ document.addEventListener('keydown',function(e){var k=e.keyCode;
     else if(!top&&grid[r]&&grid[r][0].s){r=0;c=0;view.scrollTop=0;focus()}
     else back()}
   else if(k===13){if(view.onfocusmove)view.onfocusmove();if(grid[r]&&grid[r][c])grid[r][c].go()}
-  else if(k===38){r--;focus()}else if(k===40){r++;focus()}
+  else if(k===38)move(-1);else if(k===40)move(1);
   else if(k===37){c--;focus()}else if(k===39){c++;focus()}
   if(k===13){return}
   if(k>=37&&k<=40&&view.onfocusmove)view.onfocusmove()});
