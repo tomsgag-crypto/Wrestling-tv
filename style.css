@@ -52,3 +52,7 @@ body.playing{background:transparent}body.playing #view{display:none}
 #bar b{display:block;font-size:32px;margin-bottom:14px}#bar em{float:right;font-style:normal;color:#f0cd86}
 #bar .track{height:12px;border-radius:6px;background:rgba(255,255,255,.28);margin-bottom:12px;overflow:hidden}#bar .track i{display:block;height:100%;background:#f2b63c}
 body.barred #osd{bottom:230px}body.barred #subs{bottom:220px}
+#bar .icons{position:absolute;right:60px;bottom:122px;display:flex}
+#bar .ic{width:110px;margin-left:12px;text-align:center;padding:8px 0;border:3px solid transparent;border-radius:12px;background:rgba(0,0,0,.45)}
+#bar .ic.focus{border-color:#f2b63c;background:#b9791a}#bar .ic svg{width:42px;height:42px;fill:none;stroke:#f5f3ef;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#bar .ic small{display:block;font-size:18px}#bar b{padding-right:280px}
