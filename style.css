@@ -48,3 +48,7 @@ body.playing{background:transparent}body.playing #view{display:none}
 .card.big .shade{position:absolute;left:0;right:0;bottom:0;padding:90px 26px 20px;background:linear-gradient(transparent,rgba(0,0,0,.85) 45%,rgba(0,0,0,.95))}
 .card.big h3{font-size:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card.big small{display:block;font-size:19px;color:#f0cd86;margin:4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card.big p{font-size:20px;line-height:1.4;margin:0;white-space:normal;color:#e4e0d8;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#bar{position:absolute;left:0;right:0;bottom:0;display:none;padding:60px 60px 34px;background:linear-gradient(transparent,rgba(0,0,0,.85) 45%);font-size:28px;z-index:5}
+#bar b{display:block;font-size:32px;margin-bottom:14px}#bar em{float:right;font-style:normal;color:#f0cd86}
+#bar .track{height:12px;border-radius:6px;background:rgba(255,255,255,.28);margin-bottom:12px;overflow:hidden}#bar .track i{display:block;height:100%;background:#f2b63c}
+body.barred #osd{bottom:230px}body.barred #subs{bottom:220px}
