@@ -22,7 +22,7 @@ function back(){if(stack.length<2){try{tizen.application.getCurrentApplication()
   stack.pop();var s=stack[stack.length-1];s.back=true;show(s.fn);if(!s.async){(s.mem||[]).forEach(function(v,i){if(grid[i])grid[i].pos=v});r=s.r||0;c=s.c||0;focus()}s.back=false}
 /* each row remembers where you were in it; a row you haven't visited starts at its first title */
 function move(d){var to=r+d;if(to<0||to>=grid.length)return;if(grid[r])grid[r].pos=c;r=to;var row=grid[r],first=row[0].el;
-  if(r===0&&stack.length===1&&first.parentNode.classList.contains('nav'))c=['home','movie','series','live'].indexOf(nav);
+  if(r===0&&stack.length===1&&first.parentNode.classList.contains('nav'))c=['home','movie','series','live','search'].indexOf(nav);
   else if(row.pos!==undefined)c=row.pos;
   else if(first.classList.contains('card'))c=0;
   focus()}
@@ -47,11 +47,12 @@ function load(){stack=[];show(function(){message('Loading your library…')});
     show(function(){message('Could not load: '+e.message);line('Try again',load);line('Sign in again',signIn)})})}
 
 function navBar(){var box=el('div','nav',''),cells=[];
-  [['home','Home'],['movie','Films'],['series','TV Shows'],['live','Live']].forEach(function(n){
+  [['home','Home'],['movie','Films'],['series','TV Shows'],['live','Live'],['search','Search']].forEach(function(n){
     var b=el('div','btn'+(nav===n[0]?' on':''),n[1],box);cells.push({el:b,go:function(){section(n[0])}})});
   grid.push(cells)}
-function section(n){nav=n;stack=[];open_(n==='home'?home:n==='live'?live:function(){genres(n)});
-  c=['home','movie','series','live'].indexOf(n);focus()}
+function section(n){nav=n;stack=[];open_(n==='home'?home:n==='live'?live:n==='search'?searchPage:function(){genres(n)});
+  c=['home','movie','series','live','search'].indexOf(n);focus();
+  if(n==='search'&&!query)open_(searchBox)}
 function when(i){return Date.parse((i.state&&i.state.lastWatched)||i._mtime||0)||0}
 function progress(s){return s&&s.timeOffset>0&&s.duration>0?'<span class="prog"><i style="width:'+Math.min(100,s.timeOffset/s.duration*100)+'%"></i></span>':''}
 function cardRow(title,list,go){if(!list.length)return;el('h2','',esc(title));var box=el('div','row',''),cells=[];
@@ -170,6 +171,25 @@ function manageLists(){el('h1','','Your lists');
     line('Yes, delete this list',function(){var all=loadLists();all.splice(n,1);saveLists(all);stack.pop();back()})})})});
   if(!grid.length){message('You have no lists. Open a film or show and choose Add to list.')}}
 
+/* search every film and TV show */
+var query='';
+function searchBox(){el('h1','','Search films and TV shows');
+  var input=el('input','name','');input.maxLength=60;input.value=query;input.placeholder='Type a title';
+  el('p','hint','Press Done on the keyboard to search, or Back to cancel.');
+  typing={input:input,done:function(){query=input.value.trim();back()}};
+  setTimeout(function(){input.focus()},100)}
+function searchPage(){navBar();line(query?'Search: '+query+'  (OK to change)':'Type a title to search',function(){open_(searchBox)});
+  if(!query)return;var q=query,id=screenId,key='find'+q.toLowerCase();
+  function results(x){var rows=0;[['Films',x[0]],['TV Shows',x[1]]].forEach(function(t){if(t[1].length)rows++;cardRow(t[0],t[1],function(i){choose(mine(i))})});
+    if(!rows)message('Nothing found for “'+q+'”.')}
+  if(cache[key]){results(cache[key]);return}
+  var wait=el('p','hint','Searching…');
+  Promise.all(['movie','series'].map(function(type){
+    return json('https://v3-cinemeta.strem.io/catalog/'+type+'/top/search='+encodeURIComponent(q)+'.json',{},15000)
+      .then(function(j){return(j.metas||[]).map(function(m){return{_id:m.id,type:type,name:m.name,poster:m.poster}})},function(){return null})}))
+    .then(function(x){var failed=!x[0]||!x[1];x=[x[0]||[],x[1]||[]];if(!failed)cache[key]=x;if(id!==screenId)return;wait.remove();
+      if(failed&&!x[0].length&&!x[1].length){message('Search didn’t work. Check the internet connection and try again.');return}
+      var before=grid.length;results(x);if(grid.length>before){r=before;c=0;focus()}})}
 function choose(item){open_(function(){detail(item)})}
 function getMeta(type,id){var k='meta'+id;if(cache[k])return Promise.resolve(cache[k]);
   return json(CINE+type+'/'+encodeURIComponent(id)+'.json').then(function(j){if(!j.meta)throw new Error('No details for this title');return cache[k]=j.meta})}
@@ -410,7 +430,7 @@ document.addEventListener('keydown',function(e){var k=e.keyCode;touched=true;
     else if(k===39||k===417){av.jumpForward(30000);say('Forward 30 seconds')}
     return}
   if(k===10009){var top=stack.length===1;
-    if(top&&r>0){r=0;c=['home','movie','series','live'].indexOf(nav);view.scrollTop=0;focus()}
+    if(top&&r>0){r=0;c=['home','movie','series','live','search'].indexOf(nav);view.scrollTop=0;focus()}
     else if(top&&nav!=='home')section('home');
     else if(!top&&grid[r]&&grid[r][0].s){r=0;c=0;view.scrollTop=0;focus()}
     else back()}
