@@ -21,3 +21,7 @@ h1{margin:10px 0;font-size:46px}h2{margin:18px 0 6px;font-size:30px}
 input{font:34px sans-serif;width:700px;padding:14px 20px;border-radius:12px;border:4px solid #f2b63c;background:#141312;color:#fff}
 .center{text-align:center;margin-top:300px;font-size:32px}
 #toast{position:fixed;left:60px;bottom:40px;background:#141312;border:2px solid #f2b63c;border-radius:12px;padding:14px 24px;display:none;z-index:9}
+
+.tile{width:330px;height:150px;background:#45423d;padding:30px 24px;text-align:center}.tile b{display:block;font-size:34px}.tile small{color:#f0cd86}
+.tile.focus{background:#b9791a}.tile.focus small{color:#fff}
+.card.all .pic{display:flex;align-items:center;justify-content:center;text-align:center;font-size:28px;line-height:1.5;background:#45423d}
