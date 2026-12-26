@@ -45,8 +45,7 @@ var OP='http://tizen.org/appcontrol/operation/';
 var WAYS=[
   {name:'TV web browser',go:function(u,no){launch('view',u,null,'org.tizen.browser',no)}},
   {name:'TV web browser (2)',go:function(u,no){launch('default',null,[new tizen.ApplicationControlData('url',[u])],'org.tizen.browser',no)}},
-  {name:'Let the TV choose',go:function(u,no){launch('view',u,null,null,no)}},
-  {name:'Inside this app',go:function(u){location.href=u}}];
+  {name:'Let the TV choose',go:function(u,no){launch('view',u,null,null,no)}}];
 function launch(op,uri,data,id,no){try{tizen.application.launchAppControl(new tizen.ApplicationControl(OP+op,uri,null,null,data||[]),id,function(){},no)}catch(e){no(e)}}
 function way(){return(store('way')||0)%WAYS.length}
 function open_(url,name){var w=WAYS[way()];say('Opening '+name+' – '+w.name+'…');
