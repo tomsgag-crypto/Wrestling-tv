@@ -73,7 +73,7 @@ var WAYS=[function(v){return['view','https://www.youtube.com/watch?v='+v,null]},
   function(v){return['default',null,JSON.stringify({values:'v='+v})]},
   function(v){return['view',null,'v='+v]},
   function(v){return['view',null,JSON.stringify({values:'v='+v})]}];
-function way(){return(store('way')||0)%WAYS.length}
+function way(){return(store('way')||1)%WAYS.length}
 function play(f){var w=WAYS[way()](f.id),ids=[ytId,'9Ur5IzDKqV.TizenYouTube','111299001912'].filter(Boolean),i=0;
   say('Opening '+f.t+' in YouTube (way '+(way()+1)+')…');
   (function next(){if(i>=ids.length){say('The TV wouldn’t open YouTube. Try “Play another way”.');return}var id=ids[i++];
