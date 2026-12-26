@@ -4,17 +4,20 @@ import json, math, os, re, sys, urllib.request, urllib.parse
 
 YT = os.environ.get("YT_API_KEY", ""); TM = os.environ.get("TMDB_KEY", "")
 PL = "PLayBy19w9yIU"
-old = {}
-try: old = json.loads(urllib.request.urlopen("https://github.com/tomsgag-crypto/Wrestling-tv/releases/download/purchases-meta/purchases.json", timeout=60).read()).get("m", {})
+STW = "PLvqSczg2hPAQVzESGmmjPbuxII3Ba2r0k"   # "1. Still to Watch", for the Samsung My Purchases app
+old, old_stw = {}, []
+try:
+    last = json.loads(urllib.request.urlopen("https://github.com/tomsgag-crypto/Wrestling-tv/releases/download/purchases-meta/purchases.json", timeout=60).read())
+    old, old_stw = last.get("m", {}), last.get("stw", [])
 except Exception: pass
 
 def get(u):
     return json.loads(urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}), timeout=60).read())
 
-def read_playlist():
+def read_playlist(pl=PL):
     films, tok, pos, total = [], "", 0, 0
     while YT:
-        j = get("https://www.googleapis.com/youtube/v3/playlistItems?" + urllib.parse.urlencode({"part": "snippet,contentDetails", "maxResults": 50, "playlistId": PL, "key": YT, "pageToken": tok}))
+        j = get("https://www.googleapis.com/youtube/v3/playlistItems?" + urllib.parse.urlencode({"part": "snippet,contentDetails", "maxResults": 50, "playlistId": pl, "key": YT, "pageToken": tok}))
         total = (j.get("pageInfo") or {}).get("totalResults", total)
         for it in j.get("items", []):
             t = it["snippet"]["title"]
@@ -366,4 +369,13 @@ for key, vids in groups.items():
 print("duplicates hidden", dups)
 for vid in out:
     if INFO.get(vid) and INFO[vid][0]: out[vid]["mn"] = INFO[vid][0]   # running time in minutes (for the guide's movie channels)
-json.dump({"n": len(films), "m": out}, open(sys.argv[1], "w"), separators=(",", ":"))
+# Still to Watch, in playlist order; if YouTube won't give it today, keep yesterday's
+stw = []
+try:
+    for attempt in range(3):
+        f, total, n = read_playlist(STW)
+        if len(f) > len(stw): stw = [[x[0], x[1]] for x in f]
+        if not total or n >= total - 2: break
+except Exception as e: print("still to watch fail", e)
+print("still to watch", len(stw))
+json.dump({"n": len(films), "m": out, "stw": stw or old_stw}, open(sys.argv[1], "w"), separators=(",", ":"))
