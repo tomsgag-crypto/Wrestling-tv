@@ -24,9 +24,9 @@ function focus(){if(lit){lit.classList.remove('focus');lit=null}
   if(!grid.length)return;r=Math.max(0,Math.min(r,grid.length-1));c=Math.max(0,Math.min(c,grid[r].length-1));var e=grid[r][c].el,box=e.parentNode;lit=e;e.classList.add('focus');
   var left=e.offsetLeft-box.offsetLeft;if(left<box.scrollLeft+4)box.scrollLeft=Math.max(0,left-4);if(left+e.offsetWidth>box.scrollLeft+box.clientWidth)box.scrollLeft=left+e.offsetWidth-box.clientWidth+14;
   view.scrollTop=0;var bottom=e.getBoundingClientRect().bottom;if(box.className.indexOf('head')>=0){if(bottom>600)view.scrollTop=bottom-600}else if(bottom>1050)view.scrollTop=bottom-1010+(e.offsetHeight>300?0:40)}
-function move(d){var to=r+d;if(guide&&to>=grid.length){enterGuide();return}if(to<0||to>=grid.length)return;grid[r].pos=c;var across=grid[r].tiles&&grid[to].tiles;r=to;c=across?c:grid[r].pos||0;focus()}
+function move(d){var to=r+d;if(guide&&to>=grid.length){enterGuide();return}if(grid[to]&&grid[to].skip)to+=d;if(to<0||to>=grid.length)return;grid[r].pos=c;var across=grid[r].tiles&&grid[to].tiles;r=to;c=across?c:grid[r].pos||0;focus()}
 function open_(fn){if(stack.length){var s=stack[stack.length-1];s.r=r;s.c=c;s.mem=grid.map(function(x){return x.pos})}stack.push({fn:fn});draw()}
-function draw(){var s=stack[stack.length-1];view.innerHTML='';view.scrollTop=0;grid=[];r=0;c=0;guide=null;nav(s);if(grid[0])grid[0].pos=Math.max(0,TABS.map(function(t){return t[1]}).indexOf(s.fn));s.fn(s);r=grid.length>1?1:0;
+function draw(){var s=stack[stack.length-1];view.innerHTML='';view.scrollTop=0;grid=[];r=0;c=0;guide=null;nav(s);if(grid[0])grid[0].pos=Math.max(0,TABS.map(function(t){return t[1]}).indexOf(s.fn));s.fn(s);r=grid.length>1?1:0;if(grid[r]&&grid[r].skip)r++;
   if(s.mem){s.mem.forEach(function(v,i){if(grid[i])grid[i].pos=v});r=s.r;c=s.c}focus()}
 /* Back on Home goes to the top menu first, then asks before closing */
 var leaving=null;
@@ -46,7 +46,8 @@ function lazy(e,src){e.setAttribute('data-src',src);if(seen)seen.observe(e);else
 function row(items,cls){if(!items.length)return;var box=el('div','row '+(cls||''));grid.push(items.map(function(i){var e=el('div',i.cls||'',i.html,box);if(i.pic)lazy(i.cls==='card'?e.firstChild:e,i.pic);return{el:e,go:i.go}}))}
 function cards(list){return list.map(function(f){return{cls:'card',html:'<div class="pic"></div><span>'+esc(f.t)+'</span>',pic:f.p,go:function(){open_(function(){detail(f)})}}})}
 function head(name,note,go){row([{html:esc(name)+'<small>'+esc(note)+'  ›</small>',go:go}],'head')}
-function titled(name,list,go){if(!list.length&&!go)return;head(name,'See all '+list.length,go||function(){open_(function(){allPage(name,list)})});row(cards(list.slice(0,40)))}
+function titled(name,list,go){if(!list.length&&!go)return;head(name,'See all '+list.length,go||function(){open_(function(){allPage(name,list)})});
+  if(list.length){grid[grid.length-1].skip=true;row(cards(list.slice(0,40)));grid[grid.length-1].titled=true}}
 function allPage(name,list){el('h1','',esc(name)+'  ('+list.length+')');gridRows(list)}
 
 /* ---- screens ---- */
@@ -234,7 +235,9 @@ document.addEventListener('keydown',function(e){var k=e.keyCode;
   if(k===10009||k===27){e.preventDefault();back();return}
   if(guide&&guide.on){e.preventDefault();guideKey(k);return}
   if(!grid.length)return;
-  if(k===37){c--;focus()}else if(k===39){c++;focus()}else if(k===38){move(-1)}else if(k===40){move(1)}else if(k===13){grid[r][c].go()}else return;e.preventDefault()});
+  if(k===37&&c===0&&grid[r].titled){grid[r].pos=0;r--;focus()}
+  else if(grid[r].skip&&(k===37||k===39)){r++;c=grid[r].pos||0;focus()}
+  else if(k===37){c--;focus()}else if(k===39){c++;focus()}else if(k===38){move(-1)}else if(k===40){move(1)}else if(k===13){grid[r][c].go()}else return;e.preventDefault()});
 /* a fresh set of Tonight's picks when you come back to the app */
 var away=0;document.addEventListener('visibilitychange',function(){if(document.hidden){away=Date.now();if(player)closePlayer()}
   else{clearTimeout(nextTimer);if(away&&Date.now()-away>60000){mix=Math.floor(Math.random()*233280);if(!typing&&stack.length===1)redraw()}}});
