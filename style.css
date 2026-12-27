@@ -52,6 +52,12 @@ body.look-cinema{--bg:#000;--fg:#fff;--accent:#fff;--on:#000;--panel:#1b1b1d;--m
 body.look-video{--bg:#10206b;--fg:#fff8e1;--accent:#ffd400;--on:#14123a;--panel:#1f338f;--muted:#aebcff;--head:'Righteous',sans-serif;--font:sans-serif;--radius:4px}
 body.look-magazine{--bg:#f3ede2;--fg:#191512;--accent:#c2261f;--on:#fff;--panel:#e4dac8;--muted:#7a5f45;--head:'Playfair Display',serif;--font:Georgia,serif;--radius:2px}
 body.look-wall{--bg:#08080a;--fg:#eee;--accent:#27d3a2;--on:#04120d;--panel:#1a1c22;--muted:#8d93a0;--head:sans-serif;--font:sans-serif;--radius:0px}
+body.look-flow{--bg:#0a0d16;--fg:#fff;--accent:#8ea6ff;--on:#000;--panel:#232a40;--muted:#b6c2e8;--head:sans-serif;--font:sans-serif;--radius:10px}
+body.look-crate{--bg:#1f160d;--fg:#fff;--accent:#ffb347;--on:#1f160d;--panel:#4a3320;--muted:#e8cfa6;--head:sans-serif;--font:sans-serif;--radius:10px}
+body.look-table{--bg:#3a2414;--fg:#fff;--accent:#fbf9f2;--on:#222;--panel:#5c3b22;--muted:#e9d3b8;--head:sans-serif;--font:sans-serif;--radius:10px}
+body.look-telly{--bg:#1f2a22;--fg:#fff;--accent:#39ff5a;--on:#04160a;--panel:#3a4a3e;--muted:#b9d8bf;--head:sans-serif;--font:sans-serif;--radius:10px}
+body.look-board{--bg:#0b0b0c;--fg:#fff;--accent:#ffc51a;--on:#111;--panel:#26262a;--muted:#ffc51a;--head:sans-serif;--font:sans-serif;--radius:10px}
+body.look-wheel{--bg:#0f0820;--fg:#fff;--accent:#ffb22b;--on:#1c0f36;--panel:#33205e;--muted:#d6c4ff;--head:sans-serif;--font:sans-serif;--radius:10px}
 
 body.themed{background:var(--bg);color:var(--fg);font-family:var(--font)}
 body.themed h1,body.themed h2,body.themed h3,body.themed .row.head>div{font-family:var(--head);color:var(--fg)}
@@ -128,6 +134,12 @@ body.playing #menubar{display:none!important}
 #view .nav{visibility:hidden}
 .card,.season,.ep,.btn,.line,.lk{scroll-margin-top:170px}
 #spot .words{top:108px!important}
+/* Old Telly: the picture plays inside the set */
+#crt{display:none;position:absolute;left:240px;top:100px;width:1440px;height:810px;border-radius:44px;pointer-events:none;z-index:2;
+  background:repeating-linear-gradient(rgba(0,0,0,.3) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 130px rgba(0,0,0,.8),0 0 0 22px #15120f,0 0 0 84px #6b4423,0 0 0 92px #3c2410,0 0 0 2000px #2c372f}
+body.crt #crt{display:block}
+body.crt object#player,body.crt iframe#player,body.crt iframe#trailer{left:240px;top:100px;width:1440px;height:810px}
+body.crt.app-p #crt{z-index:9}body.crt #toast{z-index:11}body.crt #subs{z-index:3;bottom:210px}body.crt #menu{z-index:6}
 /* ---- looks that replace the shelves with a whole scene ---- */
 #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;display:none;z-index:3;overflow:hidden;color:#fff;font-family:sans-serif}
 body.playing #stage{display:none!important}

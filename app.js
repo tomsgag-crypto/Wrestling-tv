@@ -265,7 +265,7 @@ function trailerFor(f){say('Finding the trailer…');var C='https://v3-cinemeta.
 
 /* ---- the Looks page ---- */
 function spotOf(f){return{key:f.id,title:f.t,sub:[f.y,f.mn?Math.floor(f.mn/60)+'h '+(f.mn%60)+'m':'',f.r?'★ '+f.r:''].filter(Boolean).join('   •   '),text:f.o,pic:f.p}}
-function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 27 Dec 19:40');
+function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 27 Dec 19:55');
   for(var i=0;i<LOOKS.length;i+=4){row(LOOKS.slice(i,i+4).map(function(x){return{cls:'lk',html:lookTile(x),go:function(){setLook(x[0]);redraw()}}}),'looks')}
   row([{html:'Hide watched films from Tonight’s picks and channels: '+(hideSeen()?'On':'Off'),go:function(){store('hideSeen',!hideSeen());made={};redraw()}}],'btns')}
 document.body.classList.add('app-p');
@@ -275,7 +275,7 @@ var LOOKS=[['classic','Classic','The one you started with','#1c1b1a','#f5f3ef','
   ['flow','Cover Flow','Posters swing past in 3D','radial-gradient(#2b3550,#05060a)','#fff','#6c86c9','sans-serif'],
   ['crate','Tape Crate','Flick through a wooden box','#4a3320','#ffe9c8','#a9713a','Righteous'],
   ['table','Photo Table','Snapshots spread on a desk','#8a5a30','#fff','#fbf9f2','Playfair Display'],
-  ['telly','Old Telly','A wooden TV; flick the channels','#3d4a3f','#39ff5a','#8a5a30','VT323'],
+  ['telly','Old Telly','A wooden TV, scanlines and all','#3d4a3f','#39ff5a','#8a5a30','VT323'],
   ['board','Departures','An airport flip board','#0b0b0c','#ffc51a','#ffc51a','VT323'],
   ['wheel','Arcade Wheel','Spin a wheel of titles','#1c0f36','#ffb22b','#ff2b6b','Orbitron'],
   ['cinema','Cinema','A huge picture that follows you','#000','#fff','#777','Bebas Neue'],
@@ -342,6 +342,9 @@ function paintStage(){paintMenu();var v=look(),menu=isMenu(grid[0])?grid[0]:null
   if(v==='board')stage.querySelector('.art').style.backgroundImage=css_(now.pic);
   if(v==='wheel'){stage.querySelector('.art').style.backgroundImage=css_(now.pic);stage.querySelector('.big').style.backgroundImage=css_(now.pic)}}
 /* in the list-shaped looks, up and down walk the films and left and right change list */
+var crt=document.createElement('div');crt.id='crt';document.body.appendChild(crt);
+new MutationObserver(function(){var b=document.body,on=look()==='telly'&&(b.classList.contains('playing')||!!document.querySelector('iframe#player,iframe#trailer'));
+  if(b.classList.contains('crt')!==on)b.classList.toggle('crt',on)}).observe(document.body,{childList:true,attributes:true,attributeFilter:['class']});
 function turn(k){return stageOn&&VERT[look()]&&isCards(grid[r])?({38:37,40:39,37:38,39:40}[k]||k):k}
 applyLook();
 
