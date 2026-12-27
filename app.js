@@ -531,7 +531,7 @@ function spotOf(i){var id=i._id||i.id,m=cache['meta'+id];
       if(spotKey!==id)return;var p=spot.querySelector('p'),sm=spot.querySelector('small');if(p)p.textContent=x.description||'';if(sm)sm.textContent=facts_(i,x)}).catch(function(){})},350)}
   return{key:id,title:i.name,sub:facts_(i,m),text:i.text||(m&&m.description)||'',pic:i.poster||'',wide:/^tt/.test(id)?'https://images.metahub.space/background/medium/'+id+'/img':''}}
 function facts_(i,m){return[i.note,(m&&(m.releaseInfo||m.year))||i.year,m&&m.imdbRating?'★ '+m.imdbRating:'',m?list(m.genres||m.genre):''].filter(Boolean).join('   •   ')}
-function looksPage(){navBar();el('h1','','Choose a look');
+function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 27 Dec 19:40');
   for(var i=0;i<LOOKS.length;i+=4)(function(set){var box=el('div','row looks','');
     grid.push(set.map(function(x){return{el:el('div','lk',lookTile(x),box),go:function(){setLook(x[0]);var rr=r,cc=c;show(looksPage);r=rr;c=cc;focus()}}}))})(LOOKS.slice(i,i+4))}
 document.body.classList.add('app-s');
@@ -578,14 +578,18 @@ function place(v,i,d){var side=d<0?-1:1,far=Math.abs(d);
   return''}
 function isCards(x){return!!(x&&x[0]&&x[0].el._film)}
 function isMenu(x){return!!(x&&x[0]&&x[0].el.parentNode.classList.contains('nav'))}
-function paintStage(){var v=look(),menu=isMenu(grid[0])?grid[0]:null,onMenu=!!(menu&&r===0),row=grid[r],at=c;
+var menubar=document.createElement('div');menubar.id='menubar';document.body.appendChild(menubar);
+function paintMenu(){var menu=isMenu(grid[0])&&view.querySelector('.nav')?grid[0]:null;
+  menubar.style.display=menu?'flex':'none';if(!menu)return;
+  menubar.innerHTML=menu.map(function(m,i){return'<span class="'+(m.el.classList.contains('on')?'on ':'')+(r===0&&i===c?'focus':'')+'">'+m.el.innerHTML+'</span>'}).join('')}
+new MutationObserver(function(){if(!view.querySelector('.nav'))menubar.style.display='none'}).observe(view,{childList:true});
+function paintStage(){paintMenu();var v=look(),menu=isMenu(grid[0])?grid[0]:null,onMenu=!!(menu&&r===0),row=grid[r],at=c;
   if(onMenu){row=grid.filter(isCards)[0];at=row?Math.min(row.pos||0,row.length-1):0}
   var cell=isCards(row)&&row[at];stageOn=!!(STAGE[v]&&cell);stage.style.display=stageOn?'block':'none';if(!stageOn)return;
   if(row.more)row.more(at+14);
   if(stageRow!==row||stage.className!==v){stageRow=row;stageEls={};stage.className=v;
     stage.innerHTML='<div class="art"></div>'+(v==='telly'?'<div class="set"><i style="top:90px"></i><i style="top:270px"></i><u></u></div>':'')+'<div class="well"></div>'+(v==='crate'?'<div class="box"></div>':'')+(v==='wheel'?'<div class="big"></div>':'')+
-      '<div class="menu"></div><div class="cat">'+esc(catName(row))+'</div><div class="help">'+(VERT[v]?'▲ ▼ films    ◀ ▶ change list':'◀ ▶ films    ▲ ▼ change list')+'</div><div class="say"><b></b><small></small></div>'}
-  stage.querySelector('.menu').innerHTML=(menu||[]).map(function(m,i){return'<span class="'+(m.el.classList.contains('on')?'on ':'')+(onMenu&&i===c?'focus':'')+'">'+esc(m.el.textContent)+'</span>'}).join('');
+      '<div class="cat">'+esc(catName(row))+'</div><div class="help">'+(VERT[v]?'▲ ▼ films    ◀ ▶ change list':'◀ ▶ films    ▲ ▼ change list')+'</div><div class="say"><b></b><small></small></div>'}
   var well=stage.querySelector('.well'),from=at,to=at;
   if(v==='flow'){from=at-5;to=at+5}else if(v==='crate'){from=at-1;to=at+7}else if(v==='table'){from=at-at%10;to=from+9}else if(v==='board'){from=Math.max(0,Math.min(at-5,row.length-11));to=from+10}else if(v==='wheel'){from=at-4;to=at+4}
   from=Math.max(0,from);to=Math.min(row.length-1,to);

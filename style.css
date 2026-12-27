@@ -134,6 +134,14 @@ body.look-magazine .hero{background-color:#14110f}body.look-magazine .hero,body.
 body.look-wall.app-s .hero,body.look-wall #view>.hero{margin-left:-24px;margin-right:-24px}
 body.themed .season.on p{color:var(--accent)}
 
+/* the menu, always on screen */
+#menubar{position:fixed;left:0;top:0;width:1920px;height:112px;padding:24px 60px 0;display:none;align-items:flex-start;z-index:4;background:linear-gradient(rgba(0,0,0,.95) 68%,rgba(0,0,0,0))}
+#menubar span{margin-right:12px;padding:10px 24px;border-radius:40px;background:#34312c;border:4px solid transparent;font:27px sans-serif;color:#fff;white-space:nowrap}
+#menubar span.on{border-color:#f2b63c}#menubar span.focus{background:#fff;color:#111;border-color:#f2b63c}
+body.playing #menubar{display:none!important}
+#view .nav{visibility:hidden}
+.card,.season,.ep,.btn,.line,.lk{scroll-margin-top:170px}
+#spot .words{top:108px!important}
 /* ---- looks that replace the shelves with a whole scene ---- */
 #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;display:none;z-index:3;overflow:hidden;color:#fff;font-family:sans-serif}
 body.playing #stage{display:none!important}
@@ -141,9 +149,6 @@ body.playing #stage{display:none!important}
 #stage .help{position:absolute;right:70px;top:118px;font-size:22px;opacity:.65;white-space:pre;z-index:300}
 #stage .say{position:absolute;left:0;width:1920px;bottom:36px;text-align:center;z-index:300}
 #stage .say b{display:block;font-size:46px}#stage .say small{font-size:24px;opacity:.8}
-#stage .menu{position:absolute;left:60px;top:22px;display:flex;z-index:400}
-#stage .menu span{margin-right:12px;padding:11px 24px;border-radius:40px;background:rgba(0,0,0,.6);border:3px solid rgba(255,255,255,.18);font:26px sans-serif;color:#fff}
-#stage .menu span.on{border-color:#f2b63c}#stage .menu span.focus{background:#fff;color:#111;border-color:#fff}
 #stage .it{position:absolute;background:#2a2927 center/cover;transition:transform .22s,opacity .22s}
 #stage .tick{position:absolute;right:8px;top:8px}
 
