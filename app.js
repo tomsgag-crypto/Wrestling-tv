@@ -297,39 +297,43 @@ function catName(row){var p=row[0].el.parentNode.previousElementSibling,n='';
   if(p)n=p.classList.contains('head')?p.firstElementChild.firstChild.textContent:/^H[12]$/.test(p.tagName)?p.textContent:'';
   if(!n){var h=view.querySelector('h1');n=h?h.textContent:''}return n}
 function place(v,i,d){var side=d<0?-1:1,far=Math.abs(d);
-  if(v==='flow')return d?'translateX('+side*(330+(far-1)*125)+'px) translateZ(-260px) rotateY('+(-side*56)+'deg)':'translateZ(90px)';
-  if(v==='crate')return d<0?'translateY(420px)':d?'translateY('+(-d*46)+'px) scale('+(1-d*.04)+')':'translate(810px,-170px) rotate(4deg) scale(1.12)';
-  if(v==='table'){var n=i%10,x=130+(n%5)*345+((i*53)%50-25),y=150+Math.floor(n/5)*430+((i*31)%40-20),a=(i*47)%17-8;
+  if(v==='flow')return d?'translateX('+side*(340+(far-1)*115)+'px) perspective(1300px) rotateY('+(-side*55)+'deg) scale(.84)':'translateX(0px) perspective(1300px) rotateY(0deg) scale(1.08)';
+  if(v==='crate')return d<0?'translateY(420px)':d?'translateY('+(-d*30)+'px) scale('+(1-d*.04)+')':'translate(810px,-130px) rotate(4deg) scale(1.08)';
+  if(v==='table'){var n=i%10,x=130+(n%5)*345+((i*53)%50-25),y=185+Math.floor(n/5)*440+((i*31)%40-20),a=(i*47)%17-8;
     return'translate('+x+'px,'+y+'px) '+(d?'rotate('+a+'deg)':'rotate(0deg) scale(1.22)')}
   if(v==='board')return'';
-  if(v==='wheel')return'translate('+Math.round(-far*far*9)+'px,'+d*96+'px) rotate('+d*3.2+'deg)'+(d?'':' scale(1.08)');
+  if(v==='wheel')return'translate('+Math.round(-far*far*2)+'px,'+d*96+'px) rotate('+d*3.2+'deg)'+(d?'':' scale(1.08)');
   return''}
-function paintStage(){var v=look(),row=grid[r],cell=row&&row[c];
-  stageOn=!!(STAGE[v]&&cell&&cell.el._film);stage.style.display=stageOn?'block':'none';if(!stageOn)return;
-  if(row.more)row.more(c+14);
+function isCards(x){return!!(x&&x[0]&&x[0].el._film)}
+function isMenu(x){return!!(x&&x[0]&&x[0].el.parentNode.classList.contains('nav'))}
+function paintStage(){var v=look(),menu=isMenu(grid[0])?grid[0]:null,onMenu=!!(menu&&r===0),row=grid[r],at=c;
+  if(onMenu){row=grid.filter(isCards)[0];at=row?Math.min(row.pos||0,row.length-1):0}
+  var cell=isCards(row)&&row[at];stageOn=!!(STAGE[v]&&cell);stage.style.display=stageOn?'block':'none';if(!stageOn)return;
+  if(row.more)row.more(at+14);
   if(stageRow!==row||stage.className!==v){stageRow=row;stageEls={};stage.className=v;
     stage.innerHTML='<div class="art"></div>'+(v==='telly'?'<div class="set"><i style="top:90px"></i><i style="top:270px"></i><u></u></div>':'')+'<div class="well"></div>'+(v==='crate'?'<div class="box"></div>':'')+(v==='wheel'?'<div class="big"></div>':'')+
-      '<div class="cat">'+esc(catName(row))+'</div><div class="help">'+(VERT[v]?'▲ ▼ films    ◀ ▶ change list':'◀ ▶ films    ▲ ▼ change list')+'</div><div class="say"><b></b><small></small></div>'}
-  var well=stage.querySelector('.well'),from=c,to=c;
-  if(v==='flow'){from=c-5;to=c+5}else if(v==='crate'){from=c-1;to=c+7}else if(v==='table'){from=c-c%10;to=from+9}else if(v==='board'){from=Math.max(0,Math.min(c-5,row.length-11));to=from+10}else if(v==='wheel'){from=c-5;to=c+5}
+      '<div class="menu"></div><div class="cat">'+esc(catName(row))+'</div><div class="help">'+(VERT[v]?'▲ ▼ films    ◀ ▶ change list':'◀ ▶ films    ▲ ▼ change list')+'</div><div class="say"><b></b><small></small></div>'}
+  stage.querySelector('.menu').innerHTML=(menu||[]).map(function(m,i){return'<span class="'+(m.el.classList.contains('on')?'on ':'')+(onMenu&&i===c?'focus':'')+'">'+esc(m.el.textContent)+'</span>'}).join('');
+  var well=stage.querySelector('.well'),from=at,to=at;
+  if(v==='flow'){from=at-5;to=at+5}else if(v==='crate'){from=at-1;to=at+7}else if(v==='table'){from=at-at%10;to=from+9}else if(v==='board'){from=Math.max(0,Math.min(at-5,row.length-11));to=from+10}else if(v==='wheel'){from=at-4;to=at+4}
   from=Math.max(0,from);to=Math.min(row.length-1,to);
   if(v==='telly')stageEls={},well.innerHTML='';
   Object.keys(stageEls).forEach(function(k){if(k<from||k>to){stageEls[k].remove();delete stageEls[k]}});
-  for(var i=from;i<=to;i++){var f=row[i].el._film;if(!f)continue;var m=mini(f),d=i-c,e=stageEls[i];
+  for(var i=from;i<=to;i++){var f=row[i].el._film;if(!f)continue;var m=mini(f),d=i-at,e=stageEls[i];
     if(!e){e=stageEls[i]=document.createElement('div');e.className='it';
       if(v==='board')e.innerHTML='<span>'+esc(m.title)+'</span><em>'+esc([m.year,m.rating?'★'+m.rating:''].filter(Boolean).join('  '))+'</em>';
       else if(v==='wheel')e.textContent=m.title;
       else{e.style.backgroundImage=css_(v==='telly'?m.wide:m.pic);if(v==='table')e.innerHTML='<span>'+esc(m.title)+'</span>';if(v==='telly')e.innerHTML='<em>CH '+(i<9?'0':'')+(i+1)+'</em>'}
       well.appendChild(e)}
     e.classList.toggle('on',!d);
-    if(v==='board')e.style.top=(130+(i-from)*78)+'px';else e.style.transform=place(v,i,d);
+    if(v==='board')e.style.top=(180+(i-from)*78)+'px';else e.style.transform=place(v,i,d);
     e.style.zIndex=v==='telly'?1:v==='crate'&&!d?250:100-Math.abs(d);
     if(v==='crate')e.style.opacity=d<0?0:1}
-  var now=mini(cell.el._film);stage.querySelector('.say b').textContent=now.title;stage.querySelector('.say small').textContent=now.sub;
+  var now=mini(cell.el._film);stage.querySelector('.help').textContent=onMenu?'◀ ▶ menu    ▼ into the films':(VERT[v]?'▲ ▼ films    ◀ ▶ change list    BACK menu':'◀ ▶ films    ▲ ▼ change list    BACK menu');stage.querySelector('.say b').textContent=now.title;stage.querySelector('.say small').textContent=now.sub;
   if(v==='board')stage.querySelector('.art').style.backgroundImage=css_(now.pic);
   if(v==='wheel'){stage.querySelector('.art').style.backgroundImage=css_(now.pic);stage.querySelector('.big').style.backgroundImage=css_(now.pic)}}
 /* in the list-shaped looks, up and down walk the films and left and right change list */
-function turn(k){return stageOn&&VERT[look()]?({38:37,40:39,37:38,39:40}[k]||k):k}
+function turn(k){return stageOn&&VERT[look()]&&isCards(grid[r])?({38:37,40:39,37:38,39:40}[k]||k):k}
 applyLook();
 
 function start(){stack=[];open_(home)}
