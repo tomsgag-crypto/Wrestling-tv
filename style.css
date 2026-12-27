@@ -172,8 +172,6 @@ body.playing #stage{display:none!important}
 #stage .it{position:absolute;background:#2a2927 center/cover;transition:transform .22s,opacity .22s}
 #stage .tick{position:absolute;right:8px;top:8px}
 
-#stage.flow{background:radial-gradient(ellipse at 50% 45%,#2b3550,#05060a 70%)}
-#stage.flow .it{left:760px;top:225px;width:400px;height:600px;-webkit-box-reflect:below 6px linear-gradient(transparent 72%,rgba(255,255,255,.28))}
 
 #stage.crate{background:radial-gradient(ellipse at 50% 20%,#6b5136,#1c130b 75%)}
 #stage.crate .it{left:360px;top:360px;width:400px;height:560px;border:8px solid #111;border-radius:6px;box-shadow:0 -6px 18px rgba(0,0,0,.55)}
