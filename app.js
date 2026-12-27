@@ -20,7 +20,8 @@ function load(){view.innerHTML='<div class="center">Loading your films…</div>'
   x.onerror=x.ontimeout=fail;x.send()}
 
 /* ---- moving around: every row remembers where you were ---- */
-function focus(){if(lit){lit.classList.remove('focus');lit=null}
+function focus(){focus_();paintStage()}
+function focus_(){if(lit){lit.classList.remove('focus');lit=null}
   if(!grid.length)return;r=Math.max(0,Math.min(r,grid.length-1));c=Math.max(0,Math.min(c,grid[r].length-1));var e=grid[r][c].el,box=e.parentNode;lit=e;e.classList.add('focus');if(e._film)showSpot(spotOf(e._film));
   var left=e.offsetLeft-box.offsetLeft;if(left<box.scrollLeft+4)box.scrollLeft=Math.max(0,left-4);if(left+e.offsetWidth>box.scrollLeft+box.clientWidth)box.scrollLeft=left+e.offsetWidth-box.clientWidth+14;
   view.scrollTop=0;var bottom=e.getBoundingClientRect().bottom;if(box.className.indexOf('head')>=0){if(bottom>600)view.scrollTop=bottom-600}else if(bottom>1050)view.scrollTop=bottom-1010+(e.offsetHeight>300?0:40)}
@@ -44,7 +45,7 @@ function leaveKey(k){if(k===37||k===39){leaving.pick=k===39?1:0;paintLeave();ret
 /* ---- pictures load only when they are about to be seen ---- */
 var seen=window.IntersectionObserver?new IntersectionObserver(function(list){list.forEach(function(x){if(x.isIntersecting){x.target.style.backgroundImage='url("'+x.target.getAttribute('data-src')+'")';seen.unobserve(x.target)}})},{rootMargin:'400px'}):null;
 function lazy(e,src){e.setAttribute('data-src',src);if(seen)seen.observe(e);else e.style.backgroundImage='url("'+src+'")'}
-function row(items,cls){if(!items.length)return;var box=el('div','row '+(cls||''));grid.push(items.map(function(i){var e=el('div',i.cls||'',i.html,box);if(i.pic)lazy(i.cls==='card'?e.firstChild:e,i.pic);if(i.film)e._film=i.film;return{el:e,go:i.go}}))}
+function row(items,cls){if(!items.length)return;var box=el('div','row '+(cls||''));grid.push(items.map(function(i){var e=el('div',i.cls||'',i.html,box);if(i.pic)lazy(/^card/.test(i.cls)?e.firstChild:e,i.pic);if(i.film)e._film=i.film;return{el:e,go:i.go}}))}
 function cards(list){return list.map(function(f){return{cls:'card',film:f,html:'<div class="pic">'+(seen_[f.id]?'<i class="tick">✓</i>':'')+'</div><span>'+esc(f.t)+'</span>',pic:f.p,go:function(){open_(function(){detail(f)})}}})}
 function head(name,note,go){row([{html:esc(name)+'<small>'+esc(note)+'  ›</small>',go:go}],'head')}
 function titled(name,list,go){if(!list.length&&!go)return;head(name,'See all '+list.length,go||function(){open_(function(){allPage(name,list)})});
@@ -74,7 +75,7 @@ function home(){var day=Math.floor(Date.now()/864e5);
  
   [1970,1980,1990,2000,2010,2020].forEach(function(d){titled(d+'s',by(function(a,b){return b.r-a.r}).filter(function(f){return+f.y>=d&&+f.y<d+10}))})}
 function letter(f){var x=f.sort.charAt(0).toUpperCase();return/[A-Z]/.test(x)?x:'#'}
-function gridRows(list){for(var i=0;i<list.length;i+=8){row(cards(list.slice(i,i+8)));grid[grid.length-1].tiles=true}}
+function gridRows(list){var n=STAGE[look()]?Math.max(1,list.length):8;for(var i=0;i<list.length;i+=n){row(cards(list.slice(i,i+n)));grid[grid.length-1].tiles=true}}
 
 /* ---- genres, A–Z ---- */
 function inGenre(g){return films.filter(function(f){return f.g.indexOf(g[1])>=0})}
@@ -241,7 +242,10 @@ function setFilms(id){return id?films.filter(function(f){return f.set===id}).sor
 function series(){var by_={};films.forEach(function(f){if(f.set)(by_[f.set]=by_[f.set]||[]).push(f)});
   var list=Object.keys(by_).filter(function(k){return by_[k].length>1}).map(function(k){return{name:by_[k][0].setName.replace(/ Collection$/i,''),films:setFilms(+k)}})
     .sort(function(a,b){return key_(a.name).localeCompare(key_(b.name))});
-  el('h1','','Film series  ('+list.length+')');list.forEach(function(x){titled(x.name,x.films)})}
+  el('h1','','Film series  ('+list.length+')');
+  var tiles=list.map(function(x){var f=x.films[0],n=x.films.length+' films',face={id:'set'+f.set,t:x.name,y:f.y,r:0,mn:0,o:n,p:f.p,sub:n};
+    return{cls:'card set',film:face,html:'<div class="pic"></div><span>'+esc(x.name)+'</span><small>'+n+'</small>',pic:f.p,go:function(){open_(function(){el('h1','',esc(x.name)+'  ('+x.films.length+')');gridRows(x.films)})}}});
+  var per=STAGE[look()]?Math.max(1,tiles.length):8;for(var i=0;i<tiles.length;i+=per){row(tiles.slice(i,i+per));grid[grid.length-1].tiles=true}}
 
 /* ---- trailers, looked up by title and year ---- */
 function trailerFor(f){say('Finding the trailer…');var C='https://v3-cinemeta.strem.io/',page=stack[stack.length-1];
@@ -261,13 +265,19 @@ function looksPage(){el('h1','','Choose a look');
   row([{html:'Hide watched films from Tonight’s picks and channels: '+(hideSeen()?'On':'Off'),go:function(){store('hideSeen',!hideSeen());made={};redraw()}}],'btns')}
 document.body.classList.add('app-p');
 /* ---- looks: completely different designs to choose from ---- */
-var LOOKS=[['classic','Classic','The one you have now','#1c1b1a','#f5f3ef','#f2b63c','sans-serif'],
-  ['cinema','Cinema','A huge picture that follows what you highlight','#000','#fff','#777','Bebas Neue'],
-  ['video','Video Shop','VHS boxes on wooden shelves','#10206b','#ffd400','#8a5424','Righteous'],
+var LOOKS=[['classic','Classic','The one you started with','#1c1b1a','#f5f3ef','#f2b63c','sans-serif'],
+  ['video','Video Shop','Tape spines; yours turns round','#10206b','#ffd400','#8a5424','Righteous'],
+  ['flow','Cover Flow','Posters swing past in 3D','radial-gradient(#2b3550,#05060a)','#fff','#6c86c9','sans-serif'],
+  ['crate','Tape Crate','Flick through a wooden box','#4a3320','#ffe9c8','#a9713a','Righteous'],
+  ['table','Photo Table','Snapshots spread on a desk','#8a5a30','#fff','#fbf9f2','Playfair Display'],
+  ['telly','Old Telly','A wooden TV; flick the channels','#3d4a3f','#39ff5a','#8a5a30','VT323'],
+  ['board','Departures','An airport flip board','#0b0b0c','#ffc51a','#ffc51a','VT323'],
+  ['wheel','Arcade Wheel','Spin a wheel of titles','#1c0f36','#ffb22b','#ff2b6b','Orbitron'],
+  ['cinema','Cinema','A huge picture that follows you','#000','#fff','#777','Bebas Neue'],
+  ['wall','Poster Wall','Nothing but big posters','#08080a','#eee','#27d3a2','sans-serif'],
   ['neon','Neon','Eighties sunset and glowing edges','linear-gradient(#12032b,#a3176f)','#fff','#ff2bd6','Orbitron'],
   ['teletext','Teletext','Ceefax, with posters','#000','#ffff00','#0000c8','VT323'],
-  ['magazine','Magazine','Cream pages and serif headlines','#f3ede2','#191512','#c2261f','Playfair Display'],
-  ['wall','Poster Wall','Nothing but big posters','#08080a','#eee','#27d3a2','sans-serif']];
+  ['magazine','Magazine','Cream pages and serif headlines','#f3ede2','#191512','#c2261f','Playfair Display']];
 var HERO={cinema:1,magazine:1};
 function look(){try{return JSON.parse(localStorage.getItem('look'))||'classic'}catch(e){return'classic'}}
 function applyLook(){var b=document.body,v=look();LOOKS.forEach(function(x){b.classList.remove('look-'+x[0])});b.classList.remove('themed','spot');
@@ -278,18 +288,62 @@ var spot=document.createElement('div');spot.id='spot';document.body.appendChild(
 function showSpot(f){if(!f||spotKey===f.key)return;spotKey=f.key;
   spot.innerHTML='<div class="art"></div><div class="fade"></div>'+(f.wide?'':'<img src="'+esc(f.pic)+'">')+'<div class="words"><h1>'+esc(f.title)+'</h1><small>'+esc(f.sub||'')+'</small><p>'+esc(f.text||'')+'</p></div>';
   var a=spot.firstChild;a.style.backgroundImage='url("'+String(f.wide||f.pic).replace(/["\\\n]/g,'')+'")';if(!f.wide){a.style.filter='blur(14px) brightness(.55)'}}
+
+/* scene looks: draw the row you're on as a crate, a telly, a board and so on */
+var STAGE={flow:1,crate:1,table:1,telly:1,board:1,wheel:1}, VERT={board:1,wheel:1}, stageOn=false, stageRow=null, stageEls={};
+var stage=document.createElement('div');stage.id='stage';document.body.appendChild(stage);
+function mini(f){return f.t!==undefined?{title:f.t,pic:f.p,wide:/^[\w-]{11}$/.test(f.id)?'https://i.ytimg.com/vi/'+f.id+'/hqdefault.jpg':f.p,year:f.y,rating:f.r,sub:f.sub||[f.y,f.mn?Math.floor(f.mn/60)+'h '+(f.mn%60)+'m':'',f.r?'★ '+f.r:''].filter(Boolean).join('   •   ')}
+  :{title:f.name,pic:f.poster,wide:/^tt/.test(f._id)?'https://images.metahub.space/background/medium/'+f._id+'/img':f.poster,year:f.year||'',rating:'',sub:[f.note,f.year].filter(Boolean).join('   •   ')}}
+function css_(u){return'url("'+String(u||'').replace(/["\\\n]/g,'')+'")'}
+function catName(row){var p=row[0].el.parentNode.previousElementSibling,n='';
+  if(p)n=p.classList.contains('head')?p.firstElementChild.firstChild.textContent:/^H[12]$/.test(p.tagName)?p.textContent:'';
+  if(!n){var h=view.querySelector('h1');n=h?h.textContent:''}return n}
+function place(v,i,d){var side=d<0?-1:1,far=Math.abs(d);
+  if(v==='flow')return d?'translateX('+side*(330+(far-1)*125)+'px) translateZ(-260px) rotateY('+(-side*56)+'deg)':'translateZ(90px)';
+  if(v==='crate')return d<0?'translateY(420px)':d?'translateY('+(-d*46)+'px) scale('+(1-d*.04)+')':'translate(810px,-170px) rotate(4deg) scale(1.12)';
+  if(v==='table'){var n=i%10,x=130+(n%5)*345+((i*53)%50-25),y=150+Math.floor(n/5)*430+((i*31)%40-20),a=(i*47)%17-8;
+    return'translate('+x+'px,'+y+'px) '+(d?'rotate('+a+'deg)':'rotate(0deg) scale(1.22)')}
+  if(v==='board')return'';
+  if(v==='wheel')return'translate('+Math.round(-far*far*9)+'px,'+d*96+'px) rotate('+d*3.2+'deg)'+(d?'':' scale(1.08)');
+  return''}
+function paintStage(){var v=look(),row=grid[r],cell=row&&row[c];
+  stageOn=!!(STAGE[v]&&cell&&cell.el._film);stage.style.display=stageOn?'block':'none';if(!stageOn)return;
+  if(row.more)row.more(c+14);
+  if(stageRow!==row||stage.className!==v){stageRow=row;stageEls={};stage.className=v;
+    stage.innerHTML='<div class="art"></div>'+(v==='telly'?'<div class="set"><i style="top:90px"></i><i style="top:270px"></i><u></u></div>':'')+'<div class="well"></div>'+(v==='crate'?'<div class="box"></div>':'')+(v==='wheel'?'<div class="big"></div>':'')+
+      '<div class="cat">'+esc(catName(row))+'</div><div class="help">'+(VERT[v]?'▲ ▼ films    ◀ ▶ change list':'◀ ▶ films    ▲ ▼ change list')+'</div><div class="say"><b></b><small></small></div>'}
+  var well=stage.querySelector('.well'),from=c,to=c;
+  if(v==='flow'){from=c-5;to=c+5}else if(v==='crate'){from=c-1;to=c+7}else if(v==='table'){from=c-c%10;to=from+9}else if(v==='board'){from=Math.max(0,Math.min(c-5,row.length-11));to=from+10}else if(v==='wheel'){from=c-5;to=c+5}
+  from=Math.max(0,from);to=Math.min(row.length-1,to);
+  if(v==='telly')stageEls={},well.innerHTML='';
+  Object.keys(stageEls).forEach(function(k){if(k<from||k>to){stageEls[k].remove();delete stageEls[k]}});
+  for(var i=from;i<=to;i++){var f=row[i].el._film;if(!f)continue;var m=mini(f),d=i-c,e=stageEls[i];
+    if(!e){e=stageEls[i]=document.createElement('div');e.className='it';
+      if(v==='board')e.innerHTML='<span>'+esc(m.title)+'</span><em>'+esc([m.year,m.rating?'★'+m.rating:''].filter(Boolean).join('  '))+'</em>';
+      else if(v==='wheel')e.textContent=m.title;
+      else{e.style.backgroundImage=css_(v==='telly'?m.wide:m.pic);if(v==='table')e.innerHTML='<span>'+esc(m.title)+'</span>';if(v==='telly')e.innerHTML='<em>CH '+(i<9?'0':'')+(i+1)+'</em>'}
+      well.appendChild(e)}
+    e.classList.toggle('on',!d);
+    if(v==='board')e.style.top=(130+(i-from)*78)+'px';else e.style.transform=place(v,i,d);
+    e.style.zIndex=v==='telly'?1:v==='crate'&&!d?250:100-Math.abs(d);
+    if(v==='crate')e.style.opacity=d<0?0:1}
+  var now=mini(cell.el._film);stage.querySelector('.say b').textContent=now.title;stage.querySelector('.say small').textContent=now.sub;
+  if(v==='board')stage.querySelector('.art').style.backgroundImage=css_(now.pic);
+  if(v==='wheel'){stage.querySelector('.art').style.backgroundImage=css_(now.pic);stage.querySelector('.big').style.backgroundImage=css_(now.pic)}}
+/* in the list-shaped looks, up and down walk the films and left and right change list */
+function turn(k){return stageOn&&VERT[look()]?({38:37,40:39,37:38,39:40}[k]||k):k}
 applyLook();
 
 function start(){stack=[];open_(home)}
 
-document.addEventListener('keydown',function(e){var k=e.keyCode;
+document.addEventListener('keydown',function(e){var k=turn(e.keyCode);
   if(typing){if(k===13||k===65376){e.preventDefault();typing(true)}else if(k===10009||k===65385){e.preventDefault();typing(false)}return}
   if(player){e.preventDefault();playerKey(k);return}
   if(leaving){e.preventDefault();leaveKey(k);return}
   if(k===10009||k===27){e.preventDefault();back();return}
   if(guide&&guide.on){e.preventDefault();guideKey(k);return}
   if(!grid.length)return;
-  if(k===37&&c===0&&grid[r].titled){grid[r].pos=0;r--;focus()}
+  if(k===37&&c===0&&grid[r].titled&&!stageOn){grid[r].pos=0;r--;focus()}
   else if(grid[r].skip&&(k===37||k===39)){r++;c=grid[r].pos||0;focus()}
   else if(k===37){c--;focus()}else if(k===39){c++;focus()}else if(k===38){move(-1)}else if(k===40){move(1)}else if(k===13){grid[r][c].go()}else return;e.preventDefault()});
 /* a fresh set of Tonight's picks when you come back to the app */
