@@ -10,7 +10,7 @@ function key_(t){return String(t).replace(/^[^A-Za-z0-9]+/,'').replace(/^(the|a|
 
 /* ---- the film list ---- */
 function build(m){var had={};films=Object.keys(m).map(function(id){var x=m[id];if(!x.t||x.dup||x.x||(x.tm&&had[x.tm]))return null;if(x.tm)had[x.tm]=1;
-    return{id:id,t:x.t,sort:key_(x.t),y:x.y||'',r:x.r||0,g:x.g||[],k:x.k||[],o:x.o||'',mn:x.mn||0,rd:x.rd||'',d:x.d||'',a:x.a||0,cert:x.cr||'',set:x.c?x.c[0]:0,setName:x.c?x.c[1]:'',
+    return{id:id,t:x.t,sort:key_(x.t),y:x.y||'',r:x.r||0,g:x.g||[],k:x.k||[],o:x.o||'',mn:x.mn||0,vc:x.vc||0,rd:x.rd||'',d:x.d||'',a:x.a||0,cert:x.cr||'',set:x.c?x.c[0]:0,setName:x.c?x.c[1]:'',
       p:x.p?'https://image.tmdb.org/t/p/w342'+x.p:'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg'}}).filter(Boolean);
   films.sort(function(a,b){return a.sort.localeCompare(b.sort,'en',{numeric:true})})}
 function load(){view.innerHTML='<div class="center">Loading your films…</div>';
@@ -80,9 +80,14 @@ function gridRows(list){var n=STAGE[look()]?Math.max(1,list.length):8;for(var i=
 /* ---- genres, A–Z ---- */
 function inGenre(g){return films.filter(function(f){return f.g.indexOf(g[1])>=0})}
 function genres(){GENRES.forEach(function(g){var list=inGenre(g);if(list.length)titled(g[0],list,function(){open_(function(){genrePage(g)})})})}
-function genrePage(g){var list=inGenre(g),letters=[],first={};el('h1','',esc(g[0])+'  ('+list.length+')');
-  list.forEach(function(f,i){var l=letter(f);if(first[l]==null){first[l]=i;letters.push(l)}});
-  var base=grid.length+1;row(letters.map(function(l){return{html:l,go:function(){r=base+Math.floor(first[l]/8);c=first[l]%8;focus()}}}),'letters');
+var SORTS_=[['A–Z'],['Most popular',function(a,b){return b.vc-a.vc}],['Top rated',function(a,b){return(b.vc>=50)-(a.vc>=50)||b.r-a.r}],
+  ['Newest',function(a,b){return(b.rd||b.y).localeCompare(a.rd||a.y)}],['Oldest',function(a,b){return(a.rd||a.y||'9').localeCompare(b.rd||b.y||'9')}],
+  ['Shortest',function(a,b){return(a.mn||999)-(b.mn||999)}],['Longest',function(a,b){return b.mn-a.mn}],['Recently bought',function(a,b){return b.d.localeCompare(a.d)||b.a-a.a}]];
+function genrePage(g){var list=inGenre(g),by_=Math.max(0,Math.min(SORTS_.length-1,store('gsort')||0));el('h1','',esc(g[0])+'  ('+list.length+')');
+  row(SORTS_.map(function(x,i){return{cls:i===by_?'on':'',html:x[0],go:function(){store('gsort',i);redraw()}}}),'btns sorts');
+  if(by_){gridRows(list.sort(SORTS_[by_][1]));return}
+  var letters=[],first={};list.forEach(function(f,i){var l=letter(f);if(first[l]==null){first[l]=i;letters.push(l)}});
+  var base=grid.length+1,n=STAGE[look()]?list.length:8;row(letters.map(function(l){return{html:l,go:function(){r=base+Math.floor(first[l]/n);c=first[l]%n;focus()}}}),'letters');
   gridRows(list)}
 
 /* ---- Still to Watch (from YouTube) and your own lists ---- */
