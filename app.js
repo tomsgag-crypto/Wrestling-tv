@@ -24,7 +24,7 @@ function focus(){focus_();paintStage()}
 function focus_(){if(lit){lit.classList.remove('focus');lit=null}
   if(!grid.length)return;r=Math.max(0,Math.min(r,grid.length-1));c=Math.max(0,Math.min(c,grid[r].length-1));var e=grid[r][c].el,box=e.parentNode;lit=e;e.classList.add('focus');if(e._film)showSpot(spotOf(e._film));
   var left=e.offsetLeft-box.offsetLeft;if(left<box.scrollLeft+4)box.scrollLeft=Math.max(0,left-4);if(left+e.offsetWidth>box.scrollLeft+box.clientWidth)box.scrollLeft=left+e.offsetWidth-box.clientWidth+14;
-  view.scrollTop=0;var bottom=e.getBoundingClientRect().bottom;if(box.className.indexOf('head')>=0){if(bottom>600)view.scrollTop=bottom-600}else if(bottom>1050)view.scrollTop=bottom-1010+(e.offsetHeight>300?0:40)}
+  view.scrollTop=0;var page=document.body.getBoundingClientRect(),bottom=(e.getBoundingClientRect().bottom-page.top)*1920/page.width;if(box.className.indexOf('head')>=0){if(bottom>600)view.scrollTop=bottom-600}else if(bottom>1050)view.scrollTop=bottom-1010+(e.offsetHeight>300?0:40)}
 function move(d){var to=r+d;if(guide&&to>=grid.length){enterGuide();return}if(grid[to]&&grid[to].skip)to+=d;if(to<0||to>=grid.length)return;grid[r].pos=c;var across=grid[r].tiles&&grid[to].tiles;r=to;c=across?c:grid[r].pos||0;focus()}
 function open_(fn){if(stack.length){var s=stack[stack.length-1];s.r=r;s.c=c;s.mem=grid.map(function(x){return x.pos})}stack.push({fn:fn});draw()}
 function draw(){var s=stack[stack.length-1];view.innerHTML='';view.scrollTop=0;grid=[];r=0;c=0;guide=null;nav(s);if(grid[0])grid[0].pos=Math.max(0,TABS.map(function(t){return t[1]}).indexOf(s.fn));s.fn(s);r=grid.length>1?1:0;if(grid[r]&&grid[r].skip)r++;
@@ -265,7 +265,7 @@ function trailerFor(f){say('Finding the trailer…');var C='https://v3-cinemeta.
 
 /* ---- the Looks page ---- */
 function spotOf(f){return{key:f.id,title:f.t,sub:[f.y,f.mn?Math.floor(f.mn/60)+'h '+(f.mn%60)+'m':'',f.r?'★ '+f.r:''].filter(Boolean).join('   •   '),text:f.o,pic:f.p}}
-function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 27 Dec 20:30');
+function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 27 Dec 20:45');
   for(var i=0;i<LOOKS.length;i+=4){row(LOOKS.slice(i,i+4).map(function(x){return{cls:'lk',html:lookTile(x),go:function(){setLook(x[0]);redraw()}}}),'looks')}
   row([{html:'Hide watched films from Tonight’s picks and channels: '+(hideSeen()?'On':'Off'),go:function(){store('hideSeen',!hideSeen());made={};redraw()}}],'btns')}
 document.body.classList.add('app-p');
@@ -293,7 +293,7 @@ function showSpot(f){if(!f||spotKey===f.key)return;spotKey=f.key;
   var a=spot.firstChild;a.style.backgroundImage='url("'+String(f.wide||f.pic).replace(/["\\\n]/g,'')+'")';if(!f.wide){a.style.filter='blur(14px) brightness(.55)'}}
 
 /* scene looks: draw the row you're on as a crate, a telly, a board and so on */
-var STAGE={flow:1,crate:1,table:1,telly:1,board:1,wheel:1}, VERT={board:1,wheel:1}, stageOn=false, stageRow=null, stageEls={};
+var STAGE={flow:1,crate:1,table:1,board:1,wheel:1}, VERT={board:1,wheel:1}, stageOn=false, stageRow=null, stageEls={};
 var stage=document.createElement('div');stage.id='stage';document.body.appendChild(stage);
 function mini(f){return f.t!==undefined?{title:f.t,pic:f.p,wide:/^[\w-]{11}$/.test(f.id)?'https://i.ytimg.com/vi/'+f.id+'/hqdefault.jpg':f.p,year:f.y,rating:f.r,sub:f.sub||[f.y,f.mn?Math.floor(f.mn/60)+'h '+(f.mn%60)+'m':'',f.r?'★ '+f.r:''].filter(Boolean).join('   •   ')}
   :{title:f.name,pic:f.poster,wide:/^tt/.test(f._id)?'https://images.metahub.space/background/medium/'+f._id+'/img':f.poster,year:f.year||'',rating:'',sub:[f.note,f.year].filter(Boolean).join('   •   ')}}
@@ -317,16 +317,16 @@ function paintMenu(){var menu=isMenu(grid[0])&&view.querySelector('.nav')?grid[0
   menubar.innerHTML=menu.map(function(m,i){return'<span class="'+(m.el.classList.contains('on')?'on ':'')+(r===0&&i===c?'focus':'')+'">'+m.el.innerHTML+'</span>'}).join('')}
 new MutationObserver(function(){if(!view.querySelector('.nav'))menubar.style.display='none'}).observe(view,{childList:true});
 function paintStage(){paintMenu();var v=look(),menu=isMenu(grid[0])?grid[0]:null,onMenu=!!(menu&&r===0),row=grid[r],at=c;
+  if(v==='telly')vcrBrowse(onMenu,row,at);
   if(onMenu){row=grid.filter(isCards)[0];at=row?Math.min(row.pos||0,row.length-1):0}
   var cell=isCards(row)&&row[at];stageOn=!!(STAGE[v]&&cell);stage.style.display=stageOn?'block':'none';if(!stageOn)return;
   if(row.more)row.more(at+14);
   if(stageRow!==row||stage.className!==v){stageRow=row;stageEls={};stage.className=v;
-    stage.innerHTML='<div class="art"></div>'+(v==='telly'?'<div class="set"><div class="vfd"></div></div>':'')+'<div class="well"></div>'+(v==='crate'?'<div class="box"></div>':'')+(v==='wheel'?'<div class="big"></div>':'')+
+    stage.innerHTML='<div class="art"></div>'+'<div class="well"></div>'+(v==='crate'?'<div class="box"></div>':'')+(v==='wheel'?'<div class="big"></div>':'')+
       '<div class="cat">'+esc(catName(row))+'</div><div class="help">'+(VERT[v]?'▲ ▼ films    ◀ ▶ change list':'◀ ▶ films    ▲ ▼ change list')+'</div><div class="say"><b></b><small></small></div>'}
   var well=stage.querySelector('.well'),from=at,to=at;
   if(v==='flow'){from=at-5;to=at+5}else if(v==='crate'){from=at-1;to=at+7}else if(v==='table'){from=at-at%10;to=from+9}else if(v==='board'){from=Math.max(0,Math.min(at-5,row.length-11));to=from+10}else if(v==='wheel'){from=at-4;to=at+4}
   from=Math.max(0,from);to=Math.min(row.length-1,to);
-  if(v==='telly')stageEls={},well.innerHTML='',stage.querySelector('.vfd').innerHTML=vfd('CH '+(at<9?'0':'')+(at+1),'■ STOP',(at+1)+' OF '+row.length);
   Object.keys(stageEls).forEach(function(k){if(k<from||k>to){stageEls[k].remove();delete stageEls[k]}});
   for(var i=from;i<=to;i++){var f=row[i].el._film;if(!f)continue;var m=mini(f),d=i-at,e=stageEls[i];
     if(!e){e=stageEls[i]=document.createElement('div');e.className='it';
@@ -342,8 +342,9 @@ function paintStage(){paintMenu();var v=look(),menu=isMenu(grid[0])?grid[0]:null
   if(v==='board')stage.querySelector('.art').style.backgroundImage=css_(now.pic);
   if(v==='wheel'){stage.querySelector('.art').style.backgroundImage=css_(now.pic);stage.querySelector('.big').style.backgroundImage=css_(now.pic)}}
 /* in the list-shaped looks, up and down walk the films and left and right change list */
-var crt=document.createElement('div');crt.id='crt';crt.innerHTML='<div class="vfd"></div>';document.body.appendChild(crt);
+var crt=document.createElement('div');crt.id='crt';crt.innerHTML='<div class="vfd"></div>';document.documentElement.appendChild(crt);
 new MutationObserver(function(){var b=document.body,on=look()==='telly'&&(b.classList.contains('playing')||!!document.querySelector('iframe#player,iframe#trailer'));
+  var tv=look()==='telly'&&!on;if(b.classList.contains('tv')!==tv)b.classList.toggle('tv',tv);
   if(b.classList.contains('crt')!==on){b.classList.toggle('crt',on);vcrTick()}}).observe(document.body,{childList:true,attributes:true,attributeFilter:['class']});
 /* the video recorder's display: seven-segment digits */
 var SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg',C:'afed',H:'fegbc',' ':''};
@@ -362,7 +363,11 @@ var vcrLast='';
 function vcrTick(){if(!document.body.classList.contains('crt'))return;var v=vcrNow();if(!v)return;
   var s=Math.max(0,Math.floor(v.s||0)),two=function(n){return(n<10?'0':'')+n},m=Math.floor(s/60);
   var h=vfd(Math.floor(s/3600)+':'+two(m%60)+':'+two(s%60),v.p?'❚❚ PAUSE':'▶ PLAY',m+(m===1?' MINUTE':' MINUTES'));
-  if(h!==vcrLast)crt.querySelector('.vfd').innerHTML=vcrLast=h}
+  vcrShow(h)}
+function vcrShow(h){if(h!==vcrLast)crt.querySelector('.vfd').innerHTML=vcrLast=h}
+/* while browsing, the recorder shows where you are in the list */
+function vcrBrowse(onMenu,row,at){if(document.body.classList.contains('crt'))return;var n=onMenu||!row?0:at+1;
+  vcrShow(vfd('CH '+(n<10?'0':'')+n,'■ STOP',n&&isCards(row)?n+' OF '+row.length:'MENU'))}
 setInterval(vcrTick,500);
 if(look()==='telly')(new Image()).src=PAGES+'crt.webp?v=1';
 function turn(k){return stageOn&&VERT[look()]&&isCards(grid[r])?({38:37,40:39,37:38,39:40}[k]||k):k}
