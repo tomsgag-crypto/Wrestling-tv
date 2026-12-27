@@ -149,11 +149,17 @@ body.playing #menubar{display:none!important}
 .card,.season,.ep,.btn,.line,.lk{scroll-margin-top:170px}
 #spot .words{top:108px!important}
 /* Old Telly: the picture plays inside the set */
-#crt{display:none;position:absolute;left:240px;top:100px;width:1440px;height:810px;border-radius:44px;pointer-events:none;z-index:2;
-  background:repeating-linear-gradient(rgba(0,0,0,.3) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 130px rgba(0,0,0,.8),0 0 0 22px #15120f,0 0 0 84px #6b4423,0 0 0 92px #3c2410,0 0 0 2000px #2c372f}
+#crt{display:none;position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;z-index:2;background:url(https://tomsgag-crypto.github.io/Wrestling-tv/crt.webp?v=1) center/1920px 1080px}
+#crt::after{content:'';position:absolute;left:112px;top:44px;width:1472px;height:828px;border-radius:44px;background:repeating-linear-gradient(rgba(0,0,0,.2) 0 2px,transparent 2px 5px)}
+#crt .vfd{position:absolute;left:1116px;top:944px;width:396px;height:96px}
+.vfd svg{display:block;width:100%;height:100%;filter:drop-shadow(0 0 5px rgba(80,255,215,.7))}
 body.crt #crt{display:block}
-body.crt object#player,body.crt iframe#player,body.crt iframe#trailer{left:240px;top:100px;width:1440px;height:810px}
-body.crt.app-p #crt{z-index:9}body.crt #toast{z-index:11}body.crt #subs{z-index:3;bottom:210px}body.crt #menu{z-index:6}
+body.crt object#player,body.crt iframe#player,body.crt iframe#trailer{left:112px;top:44px;width:1472px;height:828px}
+body.crt iframe#trailer{z-index:3}body.crt #crt{z-index:4}body.crt.app-p #crt{z-index:9}body.crt #toast{z-index:11}
+body.crt #menu{z-index:9}
+body.crt #subs{z-index:5;left:112px;width:1472px;bottom:232px;padding:0 100px}body.crt.barred #subs{bottom:420px}
+body.crt #bar{left:112px;right:336px;bottom:208px;z-index:6;padding:50px 50px 26px;border-radius:0 0 44px 44px}body.crt #bar .icons{right:40px;bottom:112px}
+body.crt #osd{left:160px;bottom:250px;z-index:7}body.crt.barred #osd{bottom:420px}body.crt #next{right:370px;bottom:240px;z-index:8}
 /* ---- looks that replace the shelves with a whole scene ---- */
 #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;display:none;z-index:3;overflow:hidden;color:#fff;font-family:sans-serif}
 body.playing #stage{display:none!important}
@@ -178,15 +184,14 @@ body.playing #stage{display:none!important}
 #stage.table .it span{position:absolute;left:0;right:0;bottom:-48px;text-align:center;color:#222;font:22px cursive;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 #stage.table .say{display:none}
-#stage.telly{background:linear-gradient(#3d4a3f 0 800px,#4b2f1c 800px)}
-#stage.telly .set{position:absolute;left:250px;top:165px;width:1420px;height:760px;border-radius:44px;background:linear-gradient(135deg,#8a5a30,#4d2f17);box-shadow:0 40px 60px rgba(0,0,0,.6)}
-#stage.telly .set i{position:absolute;right:70px;width:130px;height:130px;border-radius:70px;background:radial-gradient(#ddd 20%,#555);border:8px solid #222}
-#stage.telly .set u{position:absolute;right:60px;bottom:60px;width:150px;height:230px;background:repeating-linear-gradient(#1d120a 0 10px,transparent 10px 24px)}
-#stage.telly .it{left:330px;top:220px;width:1040px;height:650px;border-radius:70px;background-color:#000;box-shadow:inset 0 0 90px #000,0 0 0 16px #15120f;animation:zap .35s steps(4)}
-#stage.telly .it::after{content:'';position:absolute;inset:0;border-radius:70px;background:repeating-linear-gradient(rgba(0,0,0,.28) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 120px rgba(0,0,0,.85)}
-#stage.telly .it em{position:absolute;right:60px;top:36px;z-index:2;font:bold 54px monospace;color:#39ff5a;text-shadow:0 0 10px #000}
+#stage.telly{background:#141a15}
+#stage.telly .set{position:absolute;left:100px;top:112px;width:1720px;height:968px;z-index:2;background:url(https://tomsgag-crypto.github.io/Wrestling-tv/crt.webp?v=1) center/100% 100%}
+#stage.telly .set .vfd{position:absolute;left:1000px;top:846px;width:355px;height:86px}
+#stage.telly .it{left:199px;top:150px;width:1321px;height:744px;background-color:#000;animation:zap .35s steps(4)}
+#stage.telly .it::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(rgba(0,0,0,.24) 0 2px,transparent 2px 5px)}
 @keyframes zap{0%{filter:brightness(3) contrast(0)}50%{filter:brightness(.3) contrast(2)}100%{filter:none}}
-#stage.telly .say{bottom:40px}#stage.telly .cat,#stage.telly .help{top:108px}
+#stage.telly .say{left:199px;width:1321px;bottom:186px;padding:60px 0 14px;border-radius:0 0 34px 34px;background:linear-gradient(transparent,rgba(0,0,0,.85));text-shadow:0 2px 6px #000}
+#stage.telly .cat{left:236px;top:176px;text-shadow:0 2px 8px #000}#stage.telly .help{right:540px;top:188px;opacity:.9;text-shadow:0 2px 6px #000}
 
 #stage.board{background:#0b0b0c;font-family:monospace}
 #stage.board .cat{color:#ffc51a;text-transform:uppercase;letter-spacing:6px}

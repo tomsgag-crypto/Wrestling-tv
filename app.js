@@ -432,19 +432,22 @@ function fail(t){stop();say(t)}
 function play(url,resume,item,vid){
   try{var av=webapis.avplay;playing=true;now={item:item,vid:vid,ready:false,subs:[]};cues=[];embedded=false;subChoice='Off';audioChoice=null;
     document.body.classList.add('playing');player.style.display='block';say('Loading…',true);screensaver(false);
-    av.open(url);if(look()==='telly')av.setDisplayRect(240,100,1440,810);else av.setDisplayRect(0,0,1920,1080);
+    av.open(url);if(look()==='telly')av.setDisplayRect(112,44,1472,828);else av.setDisplayRect(0,0,1920,1080);
+    keepShape();
     av.setListener({onbufferingstart:function(){say('Buffering…',true)},onbufferingcomplete:function(){say('')},
       oncurrentplaytime:function(ms){if(now&&bar.style.display==='block')drawBar(seek?seek.to:ms);if(embedded||!cues.length)return;var q=cues.filter(function(x){return ms>=x.a&&ms<=x.b});
         subBox.textContent=q.map(function(x){return x.t}).join('\n')},
       onsubtitlechange:function(d,text){if(!embedded)return;subBox.textContent=String(text).replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'');
         var was=subBox.textContent;setTimeout(function(){if(subBox.textContent===was)subBox.textContent=''},+d||4000)},
       onstreamcompleted:function(){var done=now,len=0;try{len=av.getDuration()}catch(e){}stop();if(done&&done.item&&done.item.type==='series'&&len>300000)nextUp(done)},onerror:function(e){fail('That link would not play. Try another.')}});
-    av.prepareAsync(function(){if(!playing)return;var go=function(){av.play();now.ready=true;say('');showBar();english(now)};
+    av.prepareAsync(function(){if(!playing)return;keepShape();var go=function(){av.play();now.ready=true;say('');showBar();english(now)};
       if(resume>0&&resume<av.getDuration())av.seekTo(resume,go,go);else go()},
       function(){fail('That link would not open. Try another.')});
     subTimer=setInterval(saveProgress,60000);
     if(vid)findSubs(now,vid);
   }catch(e){fail('Could not start the player: '+e.message)}}
+/* never stretch the picture: black bars instead */
+function keepShape(){try{webapis.avplay.setDisplayMethod('PLAYER_DISPLAY_MODE_LETTER_BOX')}catch(e){}}
 /* start on the English soundtrack when the file has more than one */
 function english(p){setTimeout(function(){if(now!==p)return;try{
     var audio=webapis.avplay.getTotalTrackInfo().filter(function(t){return t.type==='AUDIO'});if(audio.length<2)return;
@@ -531,7 +534,7 @@ function spotOf(i){var id=i._id||i.id,m=cache['meta'+id];
       if(spotKey!==id)return;var p=spot.querySelector('p'),sm=spot.querySelector('small');if(p)p.textContent=x.description||'';if(sm)sm.textContent=facts_(i,x)}).catch(function(){})},350)}
   return{key:id,title:i.name,sub:facts_(i,m),text:i.text||(m&&m.description)||'',pic:i.poster||'',wide:/^tt/.test(id)?'https://images.metahub.space/background/medium/'+id+'/img':''}}
 function facts_(i,m){return[i.note,(m&&(m.releaseInfo||m.year))||i.year,m&&m.imdbRating?'★ '+m.imdbRating:'',m?list(m.genres||m.genre):''].filter(Boolean).join('   •   ')}
-function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 27 Dec 19:55');
+function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 27 Dec 20:30');
   for(var i=0;i<LOOKS.length;i+=4)(function(set){var box=el('div','row looks','');
     grid.push(set.map(function(x){return{el:el('div','lk',lookTile(x),box),go:function(){setLook(x[0]);var rr=r,cc=c;show(looksPage);r=rr;c=cc;focus()}}}))})(LOOKS.slice(i,i+4))}
 document.body.classList.add('app-s');
@@ -588,18 +591,18 @@ function paintStage(){paintMenu();var v=look(),menu=isMenu(grid[0])?grid[0]:null
   var cell=isCards(row)&&row[at];stageOn=!!(STAGE[v]&&cell);stage.style.display=stageOn?'block':'none';if(!stageOn)return;
   if(row.more)row.more(at+14);
   if(stageRow!==row||stage.className!==v){stageRow=row;stageEls={};stage.className=v;
-    stage.innerHTML='<div class="art"></div>'+(v==='telly'?'<div class="set"><i style="top:90px"></i><i style="top:270px"></i><u></u></div>':'')+'<div class="well"></div>'+(v==='crate'?'<div class="box"></div>':'')+(v==='wheel'?'<div class="big"></div>':'')+
+    stage.innerHTML='<div class="art"></div>'+(v==='telly'?'<div class="set"><div class="vfd"></div></div>':'')+'<div class="well"></div>'+(v==='crate'?'<div class="box"></div>':'')+(v==='wheel'?'<div class="big"></div>':'')+
       '<div class="cat">'+esc(catName(row))+'</div><div class="help">'+(VERT[v]?'▲ ▼ films    ◀ ▶ change list':'◀ ▶ films    ▲ ▼ change list')+'</div><div class="say"><b></b><small></small></div>'}
   var well=stage.querySelector('.well'),from=at,to=at;
   if(v==='flow'){from=at-5;to=at+5}else if(v==='crate'){from=at-1;to=at+7}else if(v==='table'){from=at-at%10;to=from+9}else if(v==='board'){from=Math.max(0,Math.min(at-5,row.length-11));to=from+10}else if(v==='wheel'){from=at-4;to=at+4}
   from=Math.max(0,from);to=Math.min(row.length-1,to);
-  if(v==='telly')stageEls={},well.innerHTML='';
+  if(v==='telly')stageEls={},well.innerHTML='',stage.querySelector('.vfd').innerHTML=vfd('CH '+(at<9?'0':'')+(at+1),'■ STOP',(at+1)+' OF '+row.length);
   Object.keys(stageEls).forEach(function(k){if(k<from||k>to){stageEls[k].remove();delete stageEls[k]}});
   for(var i=from;i<=to;i++){var f=row[i].el._film;if(!f)continue;var m=mini(f),d=i-at,e=stageEls[i];
     if(!e){e=stageEls[i]=document.createElement('div');e.className='it';
       if(v==='board')e.innerHTML='<span>'+esc(m.title)+'</span><em>'+esc([m.year,m.rating?'★'+m.rating:''].filter(Boolean).join('  '))+'</em>';
       else if(v==='wheel')e.textContent=m.title;
-      else{e.style.backgroundImage=css_(v==='telly'?m.wide:m.pic);if(v==='table')e.innerHTML='<span>'+esc(m.title)+'</span>';if(v==='telly')e.innerHTML='<em>CH '+(i<9?'0':'')+(i+1)+'</em>'}
+      else{e.style.backgroundImage=css_(v==='telly'?m.wide:m.pic);if(v==='table')e.innerHTML='<span>'+esc(m.title)+'</span>'}
       well.appendChild(e)}
     e.classList.toggle('on',!d);
     if(v==='board')e.style.top=(180+(i-from)*78)+'px';else e.style.transform=place(v,i,d);
@@ -609,9 +612,29 @@ function paintStage(){paintMenu();var v=look(),menu=isMenu(grid[0])?grid[0]:null
   if(v==='board')stage.querySelector('.art').style.backgroundImage=css_(now.pic);
   if(v==='wheel'){stage.querySelector('.art').style.backgroundImage=css_(now.pic);stage.querySelector('.big').style.backgroundImage=css_(now.pic)}}
 /* in the list-shaped looks, up and down walk the films and left and right change list */
-var crt=document.createElement('div');crt.id='crt';document.body.appendChild(crt);
+var crt=document.createElement('div');crt.id='crt';crt.innerHTML='<div class="vfd"></div>';document.body.appendChild(crt);
 new MutationObserver(function(){var b=document.body,on=look()==='telly'&&(b.classList.contains('playing')||!!document.querySelector('iframe#player,iframe#trailer'));
-  if(b.classList.contains('crt')!==on)b.classList.toggle('crt',on)}).observe(document.body,{childList:true,attributes:true,attributeFilter:['class']});
+  if(b.classList.contains('crt')!==on){b.classList.toggle('crt',on);vcrTick()}}).observe(document.body,{childList:true,attributes:true,attributeFilter:['class']});
+/* the video recorder's display: seven-segment digits */
+var SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg',C:'afed',H:'fegbc',' ':''};
+var BARS={a:'5,0 29,0 24,7 10,7',b:'34,4 34,28 30,32 27,28 27,10',c:'34,34 34,58 27,52 27,34 30,31',d:'10,55 24,55 29,62 5,62',e:'0,34 4,31 7,34 7,52 0,58',f:'0,4 7,10 7,28 4,31 0,28',g:'6,31 10,28 24,28 28,31 24,35 10,35'};
+function vfd(digits,left,right){var w=0,out='';
+  digits.split('').forEach(function(ch){
+    if(ch===':'){out+='<g transform="translate('+w+',0)" fill="#7dffdc"><rect x="3" y="17" width="7" height="8"/><rect x="1" y="39" width="7" height="8"/></g>';w+=20;return}
+    out+='<g transform="translate('+w+',0)">'+'abcdefg'.split('').map(function(s){return'<polygon points="'+BARS[s]+'" fill="'+((SEG[ch]||'').indexOf(s)>=0?'#7dffdc':'rgba(125,255,220,.07)')+'"/>'}).join('')+'</g>';w+=44});
+  return'<svg viewBox="0 0 396 96"><g transform="translate('+((396-w+10)/2+4)+',9) skewX(-5)">'+out+'</g><g fill="#7dffdc" font-family="sans-serif" font-size="17" font-weight="bold"><text x="14" y="89">'+left+'</text><text x="382" y="89" text-anchor="end">'+right+'</text></g></svg>'}
+function vcrNow(){
+  if(document.body.classList.contains('playing')){try{var av=webapis.avplay;return{s:av.getCurrentTime()/1000,p:av.getState()==='PAUSED'}}catch(e){return{s:0}}}
+  var f=document.querySelector('iframe#player,iframe#trailer');if(!f)return null;
+  if(f.sec===undefined){var m=f.src.match(/[?&]start=(\d+)/);f.sec=m?+m[1]:0;f.at=Date.now()}
+  if(!f.paused)f.sec+=(Date.now()-f.at)/1000;f.at=Date.now();return{s:f.sec,p:f.paused}}
+var vcrLast='';
+function vcrTick(){if(!document.body.classList.contains('crt'))return;var v=vcrNow();if(!v)return;
+  var s=Math.max(0,Math.floor(v.s||0)),two=function(n){return(n<10?'0':'')+n},m=Math.floor(s/60);
+  var h=vfd(Math.floor(s/3600)+':'+two(m%60)+':'+two(s%60),v.p?'❚❚ PAUSE':'▶ PLAY',m+(m===1?' MINUTE':' MINUTES'));
+  if(h!==vcrLast)crt.querySelector('.vfd').innerHTML=vcrLast=h}
+setInterval(vcrTick,500);
+if(look()==='telly')(new Image()).src=PAGES+'crt.webp?v=1';
 function turn(k){return stageOn&&VERT[look()]&&isCards(grid[r])?({38:37,40:39,37:38,39:40}[k]||k):k}
 applyLook();
 document.addEventListener('visibilitychange',function(){if(!playing)return;
@@ -622,7 +645,7 @@ document.addEventListener('keydown',function(e){var k=playing?e.keyCode:turn(e.k
   if(playing)autoCount=0;
   if(typing){if(k===13||k===65376){e.preventDefault();typing.input.blur();typing.done()}else if(k===10009||k===65385){e.preventDefault();typing.input.blur();back()}return}
   e.preventDefault();
-  if(trailerBox){if(k===10009||k===413)closeTrailer();else if(k===13||k===10252)trailerBox.contentWindow.postMessage('toggle','*');return}
+  if(trailerBox){if(k===10009||k===413)closeTrailer();else if(k===13||k===10252){trailerBox.paused=!trailerBox.paused;trailerBox.contentWindow.postMessage('toggle','*')}return}
   if(playing){var av=webapis.avplay;
     if(menuItems){menuKey(k);return}
     var shown=bar.style.display==='block';
