@@ -547,11 +547,9 @@ var LOOKS=[['classic','Classic','The one you started with','#1c1b1a','#f5f3ef','
   ['wheel','Arcade Wheel','Spin a wheel of titles','#1c0f36','#ffb22b','#ff2b6b','Orbitron'],
   ['cinema','Cinema','A huge picture that follows you','#000','#fff','#777','Bebas Neue'],
   ['wall','Poster Wall','Nothing but big posters','#08080a','#eee','#27d3a2','sans-serif'],
-  ['neon','Neon','Eighties sunset and glowing edges','linear-gradient(#12032b,#a3176f)','#fff','#ff2bd6','Orbitron'],
-  ['teletext','Teletext','Ceefax, with posters','#000','#ffff00','#0000c8','VT323'],
   ['magazine','Magazine','Cream pages and serif headlines','#f3ede2','#191512','#c2261f','Playfair Display']];
 var HERO={cinema:1,magazine:1};
-function look(){try{return JSON.parse(localStorage.getItem('look'))||'classic'}catch(e){return'classic'}}
+function look(){var v;try{v=JSON.parse(localStorage.getItem('look'))}catch(e){}return LOOKS.some(function(x){return x[0]===v})?v:'classic'}
 function applyLook(){var b=document.body,v=look();LOOKS.forEach(function(x){b.classList.remove('look-'+x[0])});b.classList.remove('themed','spot');
   b.classList.add('look-'+v);if(v!=='classic')b.classList.add('themed')}
 function setLook(v){try{localStorage.setItem('look',JSON.stringify(v))}catch(e){}applyLook()}
