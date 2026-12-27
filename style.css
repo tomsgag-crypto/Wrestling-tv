@@ -49,8 +49,6 @@ input{font:34px sans-serif;width:700px;padding:14px 20px;border-radius:12px;bord
 /* ===== LOOKS ===== */
 body.look-cinema{--bg:#000;--fg:#fff;--accent:#fff;--on:#000;--panel:#1b1b1d;--muted:#a9a9ae;--head:'Bebas Neue',sans-serif;--font:sans-serif;--radius:6px}
 body.look-video{--bg:#10206b;--fg:#fff8e1;--accent:#ffd400;--on:#14123a;--panel:#1f338f;--muted:#aebcff;--head:'Righteous',sans-serif;--font:sans-serif;--radius:4px}
-body.look-neon{--bg:#12032b;--fg:#f4e9ff;--accent:#ff2bd6;--on:#fff;--panel:rgba(45,10,90,.85);--muted:#6ff3ff;--head:'Orbitron',sans-serif;--font:sans-serif;--radius:4px}
-body.look-teletext{--bg:#000;--fg:#fff;--accent:#ffff00;--on:#000;--panel:#0000c8;--muted:#00ffff;--head:'VT323',monospace;--font:'VT323',monospace;--radius:0px}
 body.look-magazine{--bg:#f3ede2;--fg:#191512;--accent:#c2261f;--on:#fff;--panel:#e4dac8;--muted:#7a5f45;--head:'Playfair Display',serif;--font:Georgia,serif;--radius:2px}
 body.look-wall{--bg:#08080a;--fg:#eee;--accent:#27d3a2;--on:#04120d;--panel:#1a1c22;--muted:#8d93a0;--head:sans-serif;--font:sans-serif;--radius:0px}
 
@@ -102,27 +100,6 @@ body.look-video .card.focus:not(.big) span,body.look-video .card.focus:not(.big)
 body.look-video .tick{right:2px;top:2px}
 body.look-video.app-p .row.head>div,body.look-video.app-s #view h2{display:inline-block;background:#ffd400;color:#14123a;border-radius:4px;padding:4px 22px;transform:rotate(-1deg)}
 body.look-video .row.head small{color:#14123a}body.look-video.app-p .row.head>div.focus{background:#fff;color:#14123a}body.look-video.app-p .row.head>div.focus small{color:#14123a}
-
-/* Neon: eighties sunset and grid */
-body.look-neon{background:linear-gradient(rgba(255,43,214,.16) 2px,transparent 2px) 0 0/100% 54px,linear-gradient(90deg,rgba(111,243,255,.12) 2px,transparent 2px) 0 0/80px 100%,linear-gradient(#12032b,#3b0a5e 60%,#a3176f)}
-body.look-neon h1,body.look-neon h2,body.look-neon .row.head>div{text-shadow:0 0 14px #ff2bd6;text-transform:uppercase;letter-spacing:2px}
-body.look-neon .nav>div,body.look-neon .btn{border:2px solid #6ff3ff}
-body.look-neon.app-p .row>div.card.focus,body.look-neon.app-s .card.focus{box-shadow:0 0 0 3px #6ff3ff,0 0 34px 10px #ff2bd6}
-body.look-neon .card .pic,body.look-neon.app-s .card img{border:2px solid #7a3cff}
-
-/* Teletext */
-body.look-teletext h1,body.look-teletext h2,body.look-teletext .row.head>div{color:#ffff00;text-transform:uppercase;font-size:44px}
-body.look-teletext #view h2{background:#0000c8;padding:0 18px;display:inline-block}
-body.look-teletext .row.head>div{background:#0000c8}body.look-teletext .row.head>div.focus{background:#ffff00;color:#000}
-body.look-teletext.app-p .nav>div:nth-child(4n+1),body.look-teletext.app-s .nav>.btn:nth-child(4n+1){background:#c00;color:#fff}
-body.look-teletext.app-p .nav>div:nth-child(4n+2),body.look-teletext.app-s .nav>.btn:nth-child(4n+2){background:#0a0;color:#000}
-body.look-teletext.app-p .nav>div:nth-child(4n+3),body.look-teletext.app-s .nav>.btn:nth-child(4n+3){background:#cc0;color:#000}
-body.look-teletext.app-p .nav>div:nth-child(4n),body.look-teletext.app-s .nav>.btn:nth-child(4n){background:#0cc;color:#000}
-body.look-teletext .nav>div.focus,body.look-teletext .nav>.btn.focus{background:#fff!important;color:#000!important}
-body.look-teletext .card .pic,body.look-teletext.app-s .card img{border:4px solid #00ffff}
-body.look-teletext .card span,body.look-teletext .card:not(.big) p{font-size:28px;text-transform:uppercase;color:#00ff00}
-body.look-teletext .focus span,body.look-teletext .focus:not(.big) p{background:#ffff00;color:#000}
-body.look-teletext.app-p .row>div.focus{border-color:#ffff00;border-width:6px}
 
 /* Poster Wall: nothing but posters */
 body.look-wall #view{padding-left:24px;padding-right:24px}
