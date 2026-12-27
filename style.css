@@ -56,6 +56,9 @@ body.look-flow{--bg:#0a0d16;--fg:#fff;--accent:#8ea6ff;--on:#000;--panel:#232a40
 body.look-crate{--bg:#1f160d;--fg:#fff;--accent:#ffb347;--on:#1f160d;--panel:#4a3320;--muted:#e8cfa6;--head:sans-serif;--font:sans-serif;--radius:10px}
 body.look-table{--bg:#3a2414;--fg:#fff;--accent:#fbf9f2;--on:#222;--panel:#5c3b22;--muted:#e9d3b8;--head:sans-serif;--font:sans-serif;--radius:10px}
 body.look-telly{--bg:#1f2a22;--fg:#fff;--accent:#39ff5a;--on:#04160a;--panel:#3a4a3e;--muted:#b9d8bf;--head:sans-serif;--font:sans-serif;--radius:10px}
+body.look-tv90{--bg:#14151d;--fg:#fff;--accent:#7db4ff;--on:#04102a;--panel:#2a2d3d;--muted:#b8c4e6;--head:sans-serif;--font:sans-serif;--radius:10px}
+body.look-bed80{--bg:#24150c;--fg:#fff;--accent:#ffb347;--on:#1f1000;--panel:#4a2f1b;--muted:#e8cfa6;--head:sans-serif;--font:sans-serif;--radius:10px}
+body.look-neon{--bg:#140d26;--fg:#fff;--accent:#ff4fa3;--on:#1c0018;--panel:#33214f;--muted:#d9c2ff;--head:sans-serif;--font:sans-serif;--radius:10px}
 body.look-board{--bg:#0b0b0c;--fg:#fff;--accent:#ffc51a;--on:#111;--panel:#26262a;--muted:#ffc51a;--head:sans-serif;--font:sans-serif;--radius:10px}
 body.look-wheel{--bg:#0f0820;--fg:#fff;--accent:#ffb22b;--on:#1c0f36;--panel:#33205e;--muted:#d6c4ff;--head:sans-serif;--font:sans-serif;--radius:10px}
 
@@ -135,19 +138,20 @@ body.playing #menubar{display:none!important}
 .card,.season,.ep,.btn,.line,.lk{scroll-margin-top:170px}
 #spot .words{top:108px!important}
 /* Old Telly: the picture plays inside the set */
-#crt{display:none;position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;z-index:2;background:url(https://tomsgag-crypto.github.io/Wrestling-tv/crt.webp?v=1) center/1920px 1080px}
-#crt::after{content:'';position:absolute;left:112px;top:44px;width:1472px;height:828px;border-radius:44px;background:repeating-linear-gradient(rgba(0,0,0,.2) 0 2px,transparent 2px 5px)}
-#crt .vfd{position:absolute;left:1116px;top:944px;width:396px;height:96px}
+#crt{display:none;position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;z-index:2;background:center/1920px 1080px no-repeat}
+#crt::after{content:'';position:absolute;left:var(--tx);top:var(--ty);width:var(--tw);height:var(--th);border-radius:var(--tr);background:repeating-linear-gradient(rgba(0,0,0,.2) 0 2px,transparent 2px 5px)}
+#crt .vfd{position:absolute}
 .vfd svg{display:block;width:100%;height:100%;filter:drop-shadow(0 0 5px rgba(80,255,215,.7))}
 body.crt~#crt,body.tv~#crt{display:block}
-body.tv{position:absolute;left:0;top:0;transform-origin:0 0;transform:translate(112px,44px) scale(.766667)}
+body.tv{position:absolute;left:0;top:0;transform-origin:0 0;transform:translate(var(--tx),var(--ty)) scale(var(--ts))}
 body.tv~#crt{z-index:50}
-body.crt object#player,body.crt iframe#player,body.crt iframe#trailer{left:112px;top:44px;width:1472px;height:828px}
+body.crt object#player,body.crt iframe#player,body.crt iframe#trailer{left:var(--tx);top:var(--ty);width:var(--tw);height:var(--th)}
 body.crt iframe#trailer{z-index:3}body.crt~#crt{z-index:4}body.crt.app-p~#crt{z-index:9}body.crt #toast{z-index:11}
 body.crt #menu{z-index:9}
-body.crt #subs{z-index:5;left:112px;width:1472px;bottom:232px;padding:0 100px}body.crt.barred #subs{bottom:420px}
-body.crt #bar{left:112px;right:336px;bottom:208px;z-index:6;padding:50px 50px 26px;border-radius:0 0 44px 44px}body.crt #bar .icons{right:40px;bottom:112px}
-body.crt #osd{left:160px;bottom:250px;z-index:7}body.crt.barred #osd{bottom:420px}body.crt #next{right:370px;bottom:240px;z-index:8}
+body.crt #subs{z-index:5;left:var(--tx);width:var(--tw);bottom:calc(1104px - var(--ty) - var(--th));padding:0 80px}body.crt.barred #subs{bottom:calc(1292px - var(--ty) - var(--th))}
+body.crt #bar{left:var(--tx);right:calc(1920px - var(--tx) - var(--tw));bottom:calc(1080px - var(--ty) - var(--th));z-index:6;padding:50px 50px 26px;border-radius:0 0 var(--tr) var(--tr)}body.crt #bar .icons{right:40px;bottom:112px}
+body.crt #osd{left:calc(var(--tx) + 48px);bottom:calc(1122px - var(--ty) - var(--th));z-index:7}body.crt.barred #osd{bottom:calc(1292px - var(--ty) - var(--th))}
+body.crt #next{right:calc(1954px - var(--tx) - var(--tw));bottom:calc(1112px - var(--ty) - var(--th));z-index:8}
 /* ---- looks that replace the shelves with a whole scene ---- */
 #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;display:none;z-index:3;overflow:hidden;color:#fff;font-family:sans-serif}
 body.playing #stage{display:none!important}

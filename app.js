@@ -265,7 +265,7 @@ function trailerFor(f){say('Finding the trailer…');var C='https://v3-cinemeta.
 
 /* ---- the Looks page ---- */
 function spotOf(f){return{key:f.id,title:f.t,sub:[f.y,f.mn?Math.floor(f.mn/60)+'h '+(f.mn%60)+'m':'',f.r?'★ '+f.r:''].filter(Boolean).join('   •   '),text:f.o,pic:f.p}}
-function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 27 Dec 20:55');
+function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 27 Dec 21:05');
   for(var i=0;i<LOOKS.length;i+=4){row(LOOKS.slice(i,i+4).map(function(x){return{cls:'lk',html:lookTile(x),go:function(){setLook(x[0]);redraw()}}}),'looks')}
   row([{html:'Hide watched films from Tonight’s picks and channels: '+(hideSeen()?'On':'Off'),go:function(){store('hideSeen',!hideSeen());made={};redraw()}}],'btns')}
 document.body.classList.add('app-p');
@@ -275,6 +275,9 @@ var LOOKS=[['classic','Classic','The one you started with','#1c1b1a','#f5f3ef','
   ['crate','Tape Crate','Flick through a wooden box','#4a3320','#ffe9c8','#a9713a','Righteous'],
   ['table','Photo Table','Snapshots spread on a desk','#8a5a30','#fff','#fbf9f2','Playfair Display'],
   ['telly','Old Telly','A wooden TV, scanlines and all','#3d4a3f','#39ff5a','#8a5a30','VT323'],
+  ['tv90','90s TV','A big black set with stereo speakers','#23252f','#7db4ff','#111218','VT323'],
+  ['bed80','80s Bedroom','Wood panelling, posters and a lava lamp','#5a341c','#ffb347','#2a170b','VT323'],
+  ['neon','Neon Bedroom','Neon signs and fairy lights','linear-gradient(120deg,#5b1247,#123a6b)','#ff4fa3','#140d26','VT323'],
   ['board','Departures','An airport flip board','#0b0b0c','#ffc51a','#ffc51a','VT323'],
   ['wheel','Arcade Wheel','Spin a wheel of titles','#1c0f36','#ffb22b','#ff2b6b','Orbitron'],
   ['cinema','Cinema','A huge picture that follows you','#000','#fff','#777','Bebas Neue'],
@@ -315,7 +318,7 @@ function paintMenu(){var menu=isMenu(grid[0])&&view.querySelector('.nav')?grid[0
   menubar.innerHTML=menu.map(function(m,i){return'<span class="'+(m.el.classList.contains('on')?'on ':'')+(r===0&&i===c?'focus':'')+'">'+m.el.innerHTML+'</span>'}).join('')}
 new MutationObserver(function(){if(!view.querySelector('.nav'))menubar.style.display='none'}).observe(view,{childList:true});
 function paintStage(){paintMenu();var v=look(),menu=isMenu(grid[0])?grid[0]:null,onMenu=!!(menu&&r===0),row=grid[r],at=c;
-  if(v==='telly')vcrBrowse(onMenu,row,at);
+  if(TVS[v])vcrBrowse(onMenu,row,at);
   if(onMenu){row=grid.filter(isCards)[0];at=row?Math.min(row.pos||0,row.length-1):0}
   var cell=isCards(row)&&row[at];stageOn=!!(STAGE[v]&&cell);stage.style.display=stageOn?'block':'none';if(!stageOn)return;
   if(row.more)row.more(at+14);
@@ -330,19 +333,27 @@ function paintStage(){paintMenu();var v=look(),menu=isMenu(grid[0])?grid[0]:null
     if(!e){e=stageEls[i]=document.createElement('div');e.className='it';
       if(v==='board')e.innerHTML='<span>'+esc(m.title)+'</span><em>'+esc([m.year,m.rating?'★'+m.rating:''].filter(Boolean).join('  '))+'</em>';
       else if(v==='wheel')e.textContent=m.title;
-      else{e.style.backgroundImage=css_(v==='telly'?m.wide:m.pic);if(v==='table')e.innerHTML='<span>'+esc(m.title)+'</span>'}
+      else{e.style.backgroundImage=css_(m.pic);if(v==='table')e.innerHTML='<span>'+esc(m.title)+'</span>'}
       well.appendChild(e)}
     e.classList.toggle('on',!d);
     if(v==='board')e.style.top=(180+(i-from)*78)+'px';else e.style.transform=place(v,i,d);
-    e.style.zIndex=v==='telly'?1:v==='crate'&&!d?250:100-Math.abs(d);
+    e.style.zIndex=v==='crate'&&!d?250:100-Math.abs(d);
     if(v==='crate')e.style.opacity=d<0?0:1}
   var now=mini(cell.el._film);stage.querySelector('.help').textContent=onMenu?'◀ ▶ menu    ▼ into the films':(VERT[v]?'▲ ▼ films    ◀ ▶ change list    BACK menu':'◀ ▶ films    ▲ ▼ change list    BACK menu');stage.querySelector('.say b').textContent=now.title;stage.querySelector('.say small').textContent=now.sub;
   if(v==='board')stage.querySelector('.art').style.backgroundImage=css_(now.pic);
   if(v==='wheel'){stage.querySelector('.art').style.backgroundImage=css_(now.pic);stage.querySelector('.big').style.backgroundImage=css_(now.pic)}}
 /* in the list-shaped looks, up and down walk the films and left and right change list */
+/* each TV: its picture, where the screen is, and where the recorder's display is */
+var TVS={telly:{img:'crt',x:112,y:44,w:1472,h:828,r:44,v:[1116,944,396,96]},tv90:{img:'tv90',x:224,y:30,w:1472,h:828,r:38,v:[1210,964,330,80]},
+  bed80:{img:'bed80',x:480,y:220,w:960,h:540,r:26,v:[972,884,330,80]},neon:{img:'neon',x:480,y:220,w:960,h:540,r:26,v:[972,884,330,80]}};
+var dressed='';
+function tvPicture(t){return PAGES+t.img+'.webp?v=2'}
+function dressTv(){var id=look(),t=TVS[id];if(!t||dressed===id)return;dressed=id;var s=document.documentElement.style;
+  s.setProperty('--tx',t.x+'px');s.setProperty('--ty',t.y+'px');s.setProperty('--tw',t.w+'px');s.setProperty('--th',t.h+'px');s.setProperty('--tr',t.r+'px');s.setProperty('--ts',String(t.w/1920));
+  crt.style.backgroundImage='url('+tvPicture(t)+')';var v=crt.querySelector('.vfd').style;v.left=t.v[0]+'px';v.top=t.v[1]+'px';v.width=t.v[2]+'px';v.height=t.v[3]+'px'}
 var crt=document.createElement('div');crt.id='crt';crt.innerHTML='<div class="vfd"></div>';document.documentElement.appendChild(crt);
-new MutationObserver(function(){var b=document.body,on=look()==='telly'&&(b.classList.contains('playing')||!!document.querySelector('iframe#player,iframe#trailer'));
-  var tv=look()==='telly'&&!on;if(b.classList.contains('tv')!==tv)b.classList.toggle('tv',tv);
+new MutationObserver(function(){var b=document.body,on=!!TVS[look()]&&(b.classList.contains('playing')||!!document.querySelector('iframe#player,iframe#trailer'));
+  dressTv();var tv=!!TVS[look()]&&!on;if(b.classList.contains('tv')!==tv)b.classList.toggle('tv',tv);
   if(b.classList.contains('crt')!==on){b.classList.toggle('crt',on);vcrTick()}}).observe(document.body,{childList:true,attributes:true,attributeFilter:['class']});
 /* the video recorder's display: seven-segment digits */
 var SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg',C:'afed',H:'fegbc',' ':''};
@@ -367,7 +378,7 @@ function vcrShow(h){if(h!==vcrLast)crt.querySelector('.vfd').innerHTML=vcrLast=h
 function vcrBrowse(onMenu,row,at){if(document.body.classList.contains('crt'))return;var n=onMenu||!row?0:at+1;
   vcrShow(vfd('CH '+(n<10?'0':'')+n,'■ STOP',n&&isCards(row)?n+' OF '+row.length:'MENU'))}
 setInterval(vcrTick,500);
-if(look()==='telly')(new Image()).src=PAGES+'crt.webp?v=1';
+if(TVS[look()])(new Image()).src=tvPicture(TVS[look()]);
 function turn(k){return stageOn&&VERT[look()]&&isCards(grid[r])?({38:37,40:39,37:38,39:40}[k]||k):k}
 applyLook();
 
