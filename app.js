@@ -265,14 +265,13 @@ function trailerFor(f){say('Finding the trailer…');var C='https://v3-cinemeta.
 
 /* ---- the Looks page ---- */
 function spotOf(f){return{key:f.id,title:f.t,sub:[f.y,f.mn?Math.floor(f.mn/60)+'h '+(f.mn%60)+'m':'',f.r?'★ '+f.r:''].filter(Boolean).join('   •   '),text:f.o,pic:f.p}}
-function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 27 Dec 20:45');
+function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 27 Dec 20:55');
   for(var i=0;i<LOOKS.length;i+=4){row(LOOKS.slice(i,i+4).map(function(x){return{cls:'lk',html:lookTile(x),go:function(){setLook(x[0]);redraw()}}}),'looks')}
   row([{html:'Hide watched films from Tonight’s picks and channels: '+(hideSeen()?'On':'Off'),go:function(){store('hideSeen',!hideSeen());made={};redraw()}}],'btns')}
 document.body.classList.add('app-p');
 /* ---- looks: completely different designs to choose from ---- */
 var LOOKS=[['classic','Classic','The one you started with','#1c1b1a','#f5f3ef','#f2b63c','sans-serif'],
   ['video','Video Shop','Tape spines; yours turns round','#10206b','#ffd400','#8a5424','Righteous'],
-  ['flow','Cover Flow','Posters swing past in 3D','radial-gradient(#2b3550,#05060a)','#fff','#6c86c9','sans-serif'],
   ['crate','Tape Crate','Flick through a wooden box','#4a3320','#ffe9c8','#a9713a','Righteous'],
   ['table','Photo Table','Snapshots spread on a desk','#8a5a30','#fff','#fbf9f2','Playfair Display'],
   ['telly','Old Telly','A wooden TV, scanlines and all','#3d4a3f','#39ff5a','#8a5a30','VT323'],
@@ -293,7 +292,7 @@ function showSpot(f){if(!f||spotKey===f.key)return;spotKey=f.key;
   var a=spot.firstChild;a.style.backgroundImage='url("'+String(f.wide||f.pic).replace(/["\\\n]/g,'')+'")';if(!f.wide){a.style.filter='blur(14px) brightness(.55)'}}
 
 /* scene looks: draw the row you're on as a crate, a telly, a board and so on */
-var STAGE={flow:1,crate:1,table:1,board:1,wheel:1}, VERT={board:1,wheel:1}, stageOn=false, stageRow=null, stageEls={};
+var STAGE={crate:1,table:1,board:1,wheel:1}, VERT={board:1,wheel:1}, stageOn=false, stageRow=null, stageEls={};
 var stage=document.createElement('div');stage.id='stage';document.body.appendChild(stage);
 function mini(f){return f.t!==undefined?{title:f.t,pic:f.p,wide:/^[\w-]{11}$/.test(f.id)?'https://i.ytimg.com/vi/'+f.id+'/hqdefault.jpg':f.p,year:f.y,rating:f.r,sub:f.sub||[f.y,f.mn?Math.floor(f.mn/60)+'h '+(f.mn%60)+'m':'',f.r?'★ '+f.r:''].filter(Boolean).join('   •   ')}
   :{title:f.name,pic:f.poster,wide:/^tt/.test(f._id)?'https://images.metahub.space/background/medium/'+f._id+'/img':f.poster,year:f.year||'',rating:'',sub:[f.note,f.year].filter(Boolean).join('   •   ')}}
@@ -302,7 +301,6 @@ function catName(row){var p=row[0].el.parentNode.previousElementSibling,n='';
   if(p)n=p.classList.contains('head')?p.firstElementChild.firstChild.textContent:/^H[12]$/.test(p.tagName)?p.textContent:'';
   if(!n){var h=view.querySelector('h1');n=h?h.textContent:''}return n}
 function place(v,i,d){var side=d<0?-1:1,far=Math.abs(d);
-  if(v==='flow')return d?'translateX('+side*(340+(far-1)*115)+'px) perspective(1300px) rotateY('+(-side*55)+'deg) scale(.84)':'translateX(0px) perspective(1300px) rotateY(0deg) scale(1.08)';
   if(v==='crate')return d<0?'translateY(420px)':d?'translateY('+(-d*30)+'px) scale('+(1-d*.04)+')':'translate(810px,-130px) rotate(4deg) scale(1.08)';
   if(v==='table'){var n=i%10,x=130+(n%5)*345+((i*53)%50-25),y=185+Math.floor(n/5)*440+((i*31)%40-20),a=(i*47)%17-8;
     return'translate('+x+'px,'+y+'px) '+(d?'rotate('+a+'deg)':'rotate(0deg) scale(1.22)')}
@@ -325,7 +323,7 @@ function paintStage(){paintMenu();var v=look(),menu=isMenu(grid[0])?grid[0]:null
     stage.innerHTML='<div class="art"></div>'+'<div class="well"></div>'+(v==='crate'?'<div class="box"></div>':'')+(v==='wheel'?'<div class="big"></div>':'')+
       '<div class="cat">'+esc(catName(row))+'</div><div class="help">'+(VERT[v]?'▲ ▼ films    ◀ ▶ change list':'◀ ▶ films    ▲ ▼ change list')+'</div><div class="say"><b></b><small></small></div>'}
   var well=stage.querySelector('.well'),from=at,to=at;
-  if(v==='flow'){from=at-5;to=at+5}else if(v==='crate'){from=at-1;to=at+7}else if(v==='table'){from=at-at%10;to=from+9}else if(v==='board'){from=Math.max(0,Math.min(at-5,row.length-11));to=from+10}else if(v==='wheel'){from=at-4;to=at+4}
+  if(v==='crate'){from=at-1;to=at+7}else if(v==='table'){from=at-at%10;to=from+9}else if(v==='board'){from=Math.max(0,Math.min(at-5,row.length-11));to=from+10}else if(v==='wheel'){from=at-4;to=at+4}
   from=Math.max(0,from);to=Math.min(row.length-1,to);
   Object.keys(stageEls).forEach(function(k){if(k<from||k>to){stageEls[k].remove();delete stageEls[k]}});
   for(var i=from;i<=to;i++){var f=row[i].el._film;if(!f)continue;var m=mini(f),d=i-at,e=stageEls[i];
