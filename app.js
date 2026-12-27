@@ -265,7 +265,7 @@ function trailerFor(f){say('Finding the trailer…');var C='https://v3-cinemeta.
 
 /* ---- the Looks page ---- */
 function spotOf(f){return{key:f.id,title:f.t,sub:[f.y,f.mn?Math.floor(f.mn/60)+'h '+(f.mn%60)+'m':'',f.r?'★ '+f.r:''].filter(Boolean).join('   •   '),text:f.o,pic:f.p}}
-function looksPage(){el('h1','','Choose a look');
+function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 27 Dec 19:40');
   for(var i=0;i<LOOKS.length;i+=4){row(LOOKS.slice(i,i+4).map(function(x){return{cls:'lk',html:lookTile(x),go:function(){setLook(x[0]);redraw()}}}),'looks')}
   row([{html:'Hide watched films from Tonight’s picks and channels: '+(hideSeen()?'On':'Off'),go:function(){store('hideSeen',!hideSeen());made={};redraw()}}],'btns')}
 document.body.classList.add('app-p');
@@ -311,14 +311,18 @@ function place(v,i,d){var side=d<0?-1:1,far=Math.abs(d);
   return''}
 function isCards(x){return!!(x&&x[0]&&x[0].el._film)}
 function isMenu(x){return!!(x&&x[0]&&x[0].el.parentNode.classList.contains('nav'))}
-function paintStage(){var v=look(),menu=isMenu(grid[0])?grid[0]:null,onMenu=!!(menu&&r===0),row=grid[r],at=c;
+var menubar=document.createElement('div');menubar.id='menubar';document.body.appendChild(menubar);
+function paintMenu(){var menu=isMenu(grid[0])&&view.querySelector('.nav')?grid[0]:null;
+  menubar.style.display=menu?'flex':'none';if(!menu)return;
+  menubar.innerHTML=menu.map(function(m,i){return'<span class="'+(m.el.classList.contains('on')?'on ':'')+(r===0&&i===c?'focus':'')+'">'+m.el.innerHTML+'</span>'}).join('')}
+new MutationObserver(function(){if(!view.querySelector('.nav'))menubar.style.display='none'}).observe(view,{childList:true});
+function paintStage(){paintMenu();var v=look(),menu=isMenu(grid[0])?grid[0]:null,onMenu=!!(menu&&r===0),row=grid[r],at=c;
   if(onMenu){row=grid.filter(isCards)[0];at=row?Math.min(row.pos||0,row.length-1):0}
   var cell=isCards(row)&&row[at];stageOn=!!(STAGE[v]&&cell);stage.style.display=stageOn?'block':'none';if(!stageOn)return;
   if(row.more)row.more(at+14);
   if(stageRow!==row||stage.className!==v){stageRow=row;stageEls={};stage.className=v;
     stage.innerHTML='<div class="art"></div>'+(v==='telly'?'<div class="set"><i style="top:90px"></i><i style="top:270px"></i><u></u></div>':'')+'<div class="well"></div>'+(v==='crate'?'<div class="box"></div>':'')+(v==='wheel'?'<div class="big"></div>':'')+
-      '<div class="menu"></div><div class="cat">'+esc(catName(row))+'</div><div class="help">'+(VERT[v]?'▲ ▼ films    ◀ ▶ change list':'◀ ▶ films    ▲ ▼ change list')+'</div><div class="say"><b></b><small></small></div>'}
-  stage.querySelector('.menu').innerHTML=(menu||[]).map(function(m,i){return'<span class="'+(m.el.classList.contains('on')?'on ':'')+(onMenu&&i===c?'focus':'')+'">'+esc(m.el.textContent)+'</span>'}).join('');
+      '<div class="cat">'+esc(catName(row))+'</div><div class="help">'+(VERT[v]?'▲ ▼ films    ◀ ▶ change list':'◀ ▶ films    ▲ ▼ change list')+'</div><div class="say"><b></b><small></small></div>'}
   var well=stage.querySelector('.well'),from=at,to=at;
   if(v==='flow'){from=at-5;to=at+5}else if(v==='crate'){from=at-1;to=at+7}else if(v==='table'){from=at-at%10;to=from+9}else if(v==='board'){from=Math.max(0,Math.min(at-5,row.length-11));to=from+10}else if(v==='wheel'){from=at-4;to=at+4}
   from=Math.max(0,from);to=Math.min(row.length-1,to);
