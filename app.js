@@ -265,7 +265,7 @@ function trailerFor(f){say('Finding the trailer…');var C='https://v3-cinemeta.
 
 /* ---- the Looks page ---- */
 function spotOf(f){return{key:f.id,title:f.t,sub:[f.y,f.mn?Math.floor(f.mn/60)+'h '+(f.mn%60)+'m':'',f.r?'★ '+f.r:''].filter(Boolean).join('   •   '),text:f.o,pic:f.p}}
-function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 27 Dec 21:35');
+function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 27 Dec 22:05');
   for(var i=0;i<LOOKS.length;i+=4){row(LOOKS.slice(i,i+4).map(function(x){return{cls:'lk',html:lookTile(x),go:function(){setLook(x[0]);redraw()}}}),'looks')}
   row([{html:'Hide watched films from Tonight’s picks and channels: '+(hideSeen()?'On':'Off'),go:function(){store('hideSeen',!hideSeen());made={};redraw()}}],'btns')}
 document.body.classList.add('app-p');
@@ -275,9 +275,13 @@ var LOOKS=[['classic','Classic','The one you started with','#1c1b1a','#f5f3ef','
   ['crate','Tape Crate','Flick through a wooden box','#4a3320','#ffe9c8','#a9713a','Righteous'],
   ['table','Photo Table','Snapshots spread on a desk','#8a5a30','#fff','#fbf9f2','Playfair Display'],
   ['telly','Old Telly','A wooden TV, scanlines and all','#3d4a3f','#39ff5a','#8a5a30','VT323'],
-  ['tv90','90s TV','A big black set with stereo speakers','#23252f','#7db4ff','#111218','VT323'],
+  ['tv90','90s TV','A silver nineties set on a glass stand','#23252f','#7db4ff','#111218','VT323'],
   ['bed80','80s Bedroom','Wood panelling, posters and a lava lamp','#5a341c','#ffb347','#2a170b','VT323'],
   ['fire','Fireside','A brick fireplace with a real flickering fire','linear-gradient(120deg,#123528,#6b2410)','#ffb050','#10231c','VT323'],
+  ['space','Space Room','Stars, a porthole and your sci-fi posters','linear-gradient(120deg,#060a24,#23357a)','#6fb8ff','#0a0f2c','VT323'],
+  ['horror','Horror Den','A dark cellar with a bare bulb and a pumpkin','linear-gradient(120deg,#160a08,#5a1f10)','#ff8a2a','#170d0b','VT323'],
+  ['den','School Den','Sunset blinds, a boombox and a lava lamp','linear-gradient(120deg,#8a3a22,#d98a4a)','#ffb45c','#3a1d16','VT323'],
+  ['city','Rainy City','A wet neon night through the window','linear-gradient(120deg,#081028,#4a1030)','#ff4f7a','#0b0f1a','VT323'],
   ['neon','Neon Bedroom','Neon signs and fairy lights','linear-gradient(120deg,#5b1247,#123a6b)','#ff4fa3','#140d26','VT323'],
   ['board','Departures','An airport flip board','#0b0b0c','#ffc51a','#ffc51a','VT323'],
   ['wheel','Arcade Wheel','Spin a wheel of titles','#1c0f36','#ffb22b','#ff2b6b','Orbitron'],
@@ -345,10 +349,10 @@ function paintStage(){paintMenu();var v=look(),menu=isMenu(grid[0])?grid[0]:null
   if(v==='wheel'){stage.querySelector('.art').style.backgroundImage=css_(now.pic);stage.querySelector('.big').style.backgroundImage=css_(now.pic)}}
 /* in the list-shaped looks, up and down walk the films and left and right change list */
 /* each TV: its picture, where the screen is, and where the recorder's display is */
-var TVS={telly:{img:'crt',x:112,y:44,w:1472,h:828,r:44,v:[1116,944,396,96]},tv90:{img:'tv90',x:224,y:30,w:1472,h:828,r:38,v:[1210,964,330,80]},
-  bed80:{img:'bed80',x:480,y:220,w:960,h:540,r:26,v:[972,884,330,80]},fire:{img:'fire',x:190,y:170,w:1040,h:585,r:26,v:[738,876,330,80],fire:[1505,672,290,246]},neon:{img:'neon',x:480,y:220,w:960,h:540,r:26,v:[972,884,330,80]}};
+var TVS={telly:{img:'crt',x:112,y:44,w:1472,h:828,r:44,v:[1116,944,396,96]},tv90:{img:'tv90',x:288,y:60,w:1344,h:756,r:30,v:[1210,964,330,80]},
+  bed80:{img:'bed80',x:480,y:220,w:960,h:540,r:26,v:[972,884,330,80]},fire:{img:'fire',x:190,y:170,w:1040,h:585,r:26,v:[738,876,330,80],fire:[1505,672,290,246]},space:{img:'space',x:190,y:170,w:1040,h:585,r:26,v:[738,876,330,80]},horror:{img:'horror',x:690,y:170,w:1040,h:585,r:26,v:[1238,876,330,80]},den:{img:'den',x:190,y:170,w:1040,h:585,r:26,v:[738,876,330,80]},city:{img:'city',x:690,y:170,w:1040,h:585,r:26,v:[1238,876,330,80]},neon:{img:'neon',x:480,y:220,w:960,h:540,r:26,v:[972,884,330,80]}};
 var dressed='';
-function tvPicture(t){return PAGES+t.img+'.webp?v=3'}
+function tvPicture(t){return PAGES+t.img+'.webp?v=4'}
 function dressTv(){var id=look(),t=TVS[id];if(!t||dressed===id)return;dressed=id;var s=document.documentElement.style;
   s.setProperty('--tx',t.x+'px');s.setProperty('--ty',t.y+'px');s.setProperty('--tw',t.w+'px');s.setProperty('--th',t.h+'px');s.setProperty('--tr',t.r+'px');s.setProperty('--ts',String(t.w/1920));
   crt.style.backgroundImage='url('+tvPicture(t)+')';var v=crt.querySelector('.vfd').style;v.left=t.v[0]+'px';v.top=t.v[1]+'px';v.width=t.v[2]+'px';v.height=t.v[3]+'px';
