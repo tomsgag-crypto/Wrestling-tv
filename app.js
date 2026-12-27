@@ -214,7 +214,7 @@ function queueNext(ch,ev,due,count){clearTimeout(nextTimer);var nx=ch.ev[ch.ev.i
 function closePlayer(){if(player){player.f.remove();player=null;toast.style.display='none';window.focus()}}
 function playerKey(k){if(k===10009||k===27||k===413){closePlayer();return}
   if(player.trailer&&k!==13&&k!==10252&&k!==415&&k!==19)return;
-  if(k===13||k===10252||k===415||k===19){player.f.contentWindow.postMessage('toggle','*');return}
+  if(k===13||k===10252||k===415||k===19){player.f.paused=!player.f.paused;player.f.contentWindow.postMessage('toggle','*');return}
   if(k===39){var ev=player.ev;closePlayer();play({id:ev.yt,t:ev.t},0);return}
   if(k===38||k===40||k===427||k===428){var n=(player.n+((k===38||k===427)?-1:1)+guide.list.length)%guide.list.length,ch=guide.list[n];
     guide.s.ch=n;guide.s.t=Date.now()/1000;paint();tune(n,ch.ev[at(ch,Date.now()/1000)])}}
@@ -265,7 +265,7 @@ function trailerFor(f){say('Finding the trailer…');var C='https://v3-cinemeta.
 
 /* ---- the Looks page ---- */
 function spotOf(f){return{key:f.id,title:f.t,sub:[f.y,f.mn?Math.floor(f.mn/60)+'h '+(f.mn%60)+'m':'',f.r?'★ '+f.r:''].filter(Boolean).join('   •   '),text:f.o,pic:f.p}}
-function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 27 Dec 19:55');
+function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 27 Dec 20:30');
   for(var i=0;i<LOOKS.length;i+=4){row(LOOKS.slice(i,i+4).map(function(x){return{cls:'lk',html:lookTile(x),go:function(){setLook(x[0]);redraw()}}}),'looks')}
   row([{html:'Hide watched films from Tonight’s picks and channels: '+(hideSeen()?'On':'Off'),go:function(){store('hideSeen',!hideSeen());made={};redraw()}}],'btns')}
 document.body.classList.add('app-p');
@@ -321,18 +321,18 @@ function paintStage(){paintMenu();var v=look(),menu=isMenu(grid[0])?grid[0]:null
   var cell=isCards(row)&&row[at];stageOn=!!(STAGE[v]&&cell);stage.style.display=stageOn?'block':'none';if(!stageOn)return;
   if(row.more)row.more(at+14);
   if(stageRow!==row||stage.className!==v){stageRow=row;stageEls={};stage.className=v;
-    stage.innerHTML='<div class="art"></div>'+(v==='telly'?'<div class="set"><i style="top:90px"></i><i style="top:270px"></i><u></u></div>':'')+'<div class="well"></div>'+(v==='crate'?'<div class="box"></div>':'')+(v==='wheel'?'<div class="big"></div>':'')+
+    stage.innerHTML='<div class="art"></div>'+(v==='telly'?'<div class="set"><div class="vfd"></div></div>':'')+'<div class="well"></div>'+(v==='crate'?'<div class="box"></div>':'')+(v==='wheel'?'<div class="big"></div>':'')+
       '<div class="cat">'+esc(catName(row))+'</div><div class="help">'+(VERT[v]?'▲ ▼ films    ◀ ▶ change list':'◀ ▶ films    ▲ ▼ change list')+'</div><div class="say"><b></b><small></small></div>'}
   var well=stage.querySelector('.well'),from=at,to=at;
   if(v==='flow'){from=at-5;to=at+5}else if(v==='crate'){from=at-1;to=at+7}else if(v==='table'){from=at-at%10;to=from+9}else if(v==='board'){from=Math.max(0,Math.min(at-5,row.length-11));to=from+10}else if(v==='wheel'){from=at-4;to=at+4}
   from=Math.max(0,from);to=Math.min(row.length-1,to);
-  if(v==='telly')stageEls={},well.innerHTML='';
+  if(v==='telly')stageEls={},well.innerHTML='',stage.querySelector('.vfd').innerHTML=vfd('CH '+(at<9?'0':'')+(at+1),'■ STOP',(at+1)+' OF '+row.length);
   Object.keys(stageEls).forEach(function(k){if(k<from||k>to){stageEls[k].remove();delete stageEls[k]}});
   for(var i=from;i<=to;i++){var f=row[i].el._film;if(!f)continue;var m=mini(f),d=i-at,e=stageEls[i];
     if(!e){e=stageEls[i]=document.createElement('div');e.className='it';
       if(v==='board')e.innerHTML='<span>'+esc(m.title)+'</span><em>'+esc([m.year,m.rating?'★'+m.rating:''].filter(Boolean).join('  '))+'</em>';
       else if(v==='wheel')e.textContent=m.title;
-      else{e.style.backgroundImage=css_(v==='telly'?m.wide:m.pic);if(v==='table')e.innerHTML='<span>'+esc(m.title)+'</span>';if(v==='telly')e.innerHTML='<em>CH '+(i<9?'0':'')+(i+1)+'</em>'}
+      else{e.style.backgroundImage=css_(v==='telly'?m.wide:m.pic);if(v==='table')e.innerHTML='<span>'+esc(m.title)+'</span>'}
       well.appendChild(e)}
     e.classList.toggle('on',!d);
     if(v==='board')e.style.top=(180+(i-from)*78)+'px';else e.style.transform=place(v,i,d);
@@ -342,9 +342,29 @@ function paintStage(){paintMenu();var v=look(),menu=isMenu(grid[0])?grid[0]:null
   if(v==='board')stage.querySelector('.art').style.backgroundImage=css_(now.pic);
   if(v==='wheel'){stage.querySelector('.art').style.backgroundImage=css_(now.pic);stage.querySelector('.big').style.backgroundImage=css_(now.pic)}}
 /* in the list-shaped looks, up and down walk the films and left and right change list */
-var crt=document.createElement('div');crt.id='crt';document.body.appendChild(crt);
+var crt=document.createElement('div');crt.id='crt';crt.innerHTML='<div class="vfd"></div>';document.body.appendChild(crt);
 new MutationObserver(function(){var b=document.body,on=look()==='telly'&&(b.classList.contains('playing')||!!document.querySelector('iframe#player,iframe#trailer'));
-  if(b.classList.contains('crt')!==on)b.classList.toggle('crt',on)}).observe(document.body,{childList:true,attributes:true,attributeFilter:['class']});
+  if(b.classList.contains('crt')!==on){b.classList.toggle('crt',on);vcrTick()}}).observe(document.body,{childList:true,attributes:true,attributeFilter:['class']});
+/* the video recorder's display: seven-segment digits */
+var SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg',C:'afed',H:'fegbc',' ':''};
+var BARS={a:'5,0 29,0 24,7 10,7',b:'34,4 34,28 30,32 27,28 27,10',c:'34,34 34,58 27,52 27,34 30,31',d:'10,55 24,55 29,62 5,62',e:'0,34 4,31 7,34 7,52 0,58',f:'0,4 7,10 7,28 4,31 0,28',g:'6,31 10,28 24,28 28,31 24,35 10,35'};
+function vfd(digits,left,right){var w=0,out='';
+  digits.split('').forEach(function(ch){
+    if(ch===':'){out+='<g transform="translate('+w+',0)" fill="#7dffdc"><rect x="3" y="17" width="7" height="8"/><rect x="1" y="39" width="7" height="8"/></g>';w+=20;return}
+    out+='<g transform="translate('+w+',0)">'+'abcdefg'.split('').map(function(s){return'<polygon points="'+BARS[s]+'" fill="'+((SEG[ch]||'').indexOf(s)>=0?'#7dffdc':'rgba(125,255,220,.07)')+'"/>'}).join('')+'</g>';w+=44});
+  return'<svg viewBox="0 0 396 96"><g transform="translate('+((396-w+10)/2+4)+',9) skewX(-5)">'+out+'</g><g fill="#7dffdc" font-family="sans-serif" font-size="17" font-weight="bold"><text x="14" y="89">'+left+'</text><text x="382" y="89" text-anchor="end">'+right+'</text></g></svg>'}
+function vcrNow(){
+  if(document.body.classList.contains('playing')){try{var av=webapis.avplay;return{s:av.getCurrentTime()/1000,p:av.getState()==='PAUSED'}}catch(e){return{s:0}}}
+  var f=document.querySelector('iframe#player,iframe#trailer');if(!f)return null;
+  if(f.sec===undefined){var m=f.src.match(/[?&]start=(\d+)/);f.sec=m?+m[1]:0;f.at=Date.now()}
+  if(!f.paused)f.sec+=(Date.now()-f.at)/1000;f.at=Date.now();return{s:f.sec,p:f.paused}}
+var vcrLast='';
+function vcrTick(){if(!document.body.classList.contains('crt'))return;var v=vcrNow();if(!v)return;
+  var s=Math.max(0,Math.floor(v.s||0)),two=function(n){return(n<10?'0':'')+n},m=Math.floor(s/60);
+  var h=vfd(Math.floor(s/3600)+':'+two(m%60)+':'+two(s%60),v.p?'❚❚ PAUSE':'▶ PLAY',m+(m===1?' MINUTE':' MINUTES'));
+  if(h!==vcrLast)crt.querySelector('.vfd').innerHTML=vcrLast=h}
+setInterval(vcrTick,500);
+if(look()==='telly')(new Image()).src=PAGES+'crt.webp?v=1';
 function turn(k){return stageOn&&VERT[look()]&&isCards(grid[r])?({38:37,40:39,37:38,39:40}[k]||k):k}
 applyLook();
 
