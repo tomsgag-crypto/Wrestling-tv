@@ -28,7 +28,17 @@ function move(d){var to=r+d;if(guide&&to>=grid.length){enterGuide();return}if(to
 function open_(fn){if(stack.length){var s=stack[stack.length-1];s.r=r;s.c=c;s.mem=grid.map(function(x){return x.pos})}stack.push({fn:fn});draw()}
 function draw(){var s=stack[stack.length-1];view.innerHTML='';view.scrollTop=0;grid=[];r=0;c=0;guide=null;nav(s);if(grid[0])grid[0].pos=Math.max(0,TABS.map(function(t){return t[1]}).indexOf(s.fn));s.fn(s);r=grid.length>1?1:0;
   if(s.mem){s.mem.forEach(function(v,i){if(grid[i])grid[i].pos=v});r=s.r;c=s.c}focus()}
-function back(){if(stack.length<2){try{tizen.application.getCurrentApplication().exit()}catch(e){}return}stack.pop();draw()}
+/* Back on Home goes to the top menu first, then asks before closing */
+var leaving=null;
+function back(){if(stack.length>1){stack.pop();draw();return}
+  if(r>0){r=0;c=0;grid[0].pos=0;focus();return}
+  askLeave()}
+function askLeave(){var box=el('div','',"<div><h2>Are you sure you want to leave?</h2><p><span>Stay</span><span>Leave</span></p></div>",document.body);box.id='leave';
+  leaving={box:box,pick:0};paintLeave()}
+function paintLeave(){var b=leaving.box.getElementsByTagName('span');b[0].className=leaving.pick?'':'focus';b[1].className=leaving.pick?'focus':''}
+function leaveKey(k){if(k===37||k===39){leaving.pick=k===39?1:0;paintLeave();return}
+  if(k!==13&&k!==10009&&k!==27)return;var go=k===13&&leaving.pick===1;leaving.box.remove();leaving=null;
+  if(go)try{tizen.application.getCurrentApplication().exit()}catch(e){}}
 
 /* ---- pictures load only when they are about to be seen ---- */
 var seen=window.IntersectionObserver?new IntersectionObserver(function(list){list.forEach(function(x){if(x.isIntersecting){x.target.style.backgroundImage='url("'+x.target.getAttribute('data-src')+'")';seen.unobserve(x.target)}})},{rootMargin:'400px'}):null;
@@ -220,6 +230,7 @@ function start(){stack=[];open_(home)}
 document.addEventListener('keydown',function(e){var k=e.keyCode;
   if(typing){if(k===13||k===65376){e.preventDefault();typing(true)}else if(k===10009||k===65385){e.preventDefault();typing(false)}return}
   if(player){e.preventDefault();playerKey(k);return}
+  if(leaving){e.preventDefault();leaveKey(k);return}
   if(k===10009||k===27){e.preventDefault();back();return}
   if(guide&&guide.on){e.preventDefault();guideKey(k);return}
   if(!grid.length)return;
