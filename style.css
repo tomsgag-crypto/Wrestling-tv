@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Righteous&family=Orbitron:wght@500;800&family=VT323&family=Playfair+Display:wght@500;800&display=swap');
 *{box-sizing:border-box}
 body{margin:0;width:1920px;height:1080px;overflow:hidden;background:linear-gradient(160deg,#242322,#0c0c0c 60%);color:#f5f3ef;font:24px sans-serif}
 #view{position:relative;height:1080px;overflow:hidden;padding:36px 60px}
@@ -41,3 +42,102 @@ input{font:34px sans-serif;width:700px;padding:14px 20px;border-radius:12px;bord
 #leave{position:fixed;left:0;top:0;width:1920px;height:1080px;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:10}
 #leave>div{background:#2f2d2a;border-radius:18px;padding:30px 70px 20px;text-align:center}#leave h2{font-size:34px}
 #leave span{display:inline-block;background:#45423d;border-radius:40px;padding:14px 56px;margin:0 14px;border:4px solid transparent}#leave span.focus{background:#b9791a;border-color:#f2b63c}
+.card .pic{position:relative}.tick{position:absolute;right:6px;top:6px;width:38px;height:38px;border-radius:20px;background:#2e9e5b;color:#fff;font:bold 24px/38px sans-serif;text-align:center}
+.nav>div{padding:12px 22px}.nav>div{margin-right:12px!important}
+
+/* ===== LOOKS ===== */
+body.look-cinema{--bg:#000;--fg:#fff;--accent:#fff;--on:#000;--panel:#1b1b1d;--muted:#a9a9ae;--head:'Bebas Neue',sans-serif;--font:sans-serif;--radius:6px}
+body.look-video{--bg:#10206b;--fg:#fff8e1;--accent:#ffd400;--on:#14123a;--panel:#1f338f;--muted:#aebcff;--head:'Righteous',sans-serif;--font:sans-serif;--radius:4px}
+body.look-neon{--bg:#12032b;--fg:#f4e9ff;--accent:#ff2bd6;--on:#fff;--panel:rgba(45,10,90,.85);--muted:#6ff3ff;--head:'Orbitron',sans-serif;--font:sans-serif;--radius:4px}
+body.look-teletext{--bg:#000;--fg:#fff;--accent:#ffff00;--on:#000;--panel:#0000c8;--muted:#00ffff;--head:'VT323',monospace;--font:'VT323',monospace;--radius:0px}
+body.look-magazine{--bg:#f3ede2;--fg:#191512;--accent:#c2261f;--on:#fff;--panel:#e4dac8;--muted:#7a5f45;--head:'Playfair Display',serif;--font:Georgia,serif;--radius:2px}
+body.look-wall{--bg:#08080a;--fg:#eee;--accent:#27d3a2;--on:#04120d;--panel:#1a1c22;--muted:#8d93a0;--head:sans-serif;--font:sans-serif;--radius:0px}
+
+body.themed{background:var(--bg);color:var(--fg);font-family:var(--font)}
+body.themed h1,body.themed h2,body.themed h3,body.themed .row.head>div{font-family:var(--head);color:var(--fg)}
+body.themed .row.head small,body.themed .meta,body.themed .hero .facts,body.themed .times span,body.themed .info small,body.themed .shade small,body.themed .season small,body.themed .hint,body.themed .link .from,body.themed .tile small,body.themed .hero .who,body.themed #bar em{color:var(--muted)}
+body.themed .about,body.themed .hero .plot,body.themed .info p,body.themed .ep p,body.themed .link .what small,body.themed .card:not(.big) p,body.themed .card span{color:var(--fg)}
+body.themed.app-p .nav>div,body.themed.app-p .btns>div,body.themed.app-p .letters>div,body.themed.app-p .tile,body.themed.app-p .prog,body.themed .btn,body.themed.app-s .line,body.themed .ep,body.themed #leave>div,body.themed #leave span,body.themed #toast,body.themed #menu,body.themed input,body.themed .name{background:var(--panel);color:var(--fg);border-radius:var(--radius)}
+body.themed.app-p .prog.now{background:var(--panel);filter:brightness(1.35)}
+body.themed .card .pic,body.themed .card img,body.themed .card .ph,body.themed .season img{border-radius:var(--radius)}
+body.themed.app-p .row>div.focus,body.themed.app-p .prog.focus{border-color:var(--accent)}
+body.themed.app-s .focus{outline-color:var(--accent)}
+body.themed.app-p .nav>div.focus,body.themed.app-p .btns>div.focus,body.themed.app-p .letters>div.focus,body.themed.app-p .row.head>div.focus,body.themed.app-p .tile.focus,body.themed.app-p .prog.focus,body.themed .btn.focus,body.themed #leave span.focus,body.themed #menu .line.focus{background:var(--accent);color:var(--on)}
+body.themed.app-p .row.head>div.focus small,body.themed.app-p .tile.focus small{color:var(--on)}
+body.themed .nav>div.on,body.themed .btns>div.on,body.themed .btn.on{box-shadow:inset 0 0 0 4px var(--accent);background:var(--panel);color:var(--fg)}
+body.themed .btn.on.focus{background:var(--accent);color:var(--on)}
+
+/* the big picture panel used by Cinema and Magazine */
+#spot{display:none;position:absolute;left:0;top:0;width:1920px;height:440px;overflow:hidden}
+body.spot #spot{display:block}
+body.spot.app-p #view{height:640px;margin-top:440px;padding-top:4px}
+body.spot.app-s #view{top:440px;padding-top:4px}
+#spot .art{position:absolute;right:0;top:0;width:1300px;height:440px;background:center 20%/cover}
+#spot .fade{position:absolute;left:0;top:0;width:1920px;height:440px;background:linear-gradient(90deg,var(--bg) 33%,transparent 75%),linear-gradient(transparent 70%,var(--bg))}
+#spot img{position:absolute;right:120px;top:30px;height:390px;box-shadow:0 14px 50px rgba(0,0,0,.6)}
+#spot .words{position:absolute;left:64px;top:60px;width:900px}
+#spot h1{font:78px/1 var(--head);margin:0 0 14px;max-height:160px;overflow:hidden}
+#spot small{display:block;font-size:24px;color:var(--muted);margin-bottom:12px}
+#spot p{font-size:25px;line-height:1.45;margin:0;max-height:108px;overflow:hidden}
+body.spot .card .pic,body.spot.app-s .card:not(.big) img,body.spot.app-s .card:not(.big) .ph{width:150px;height:222px}
+body.spot.app-p .card,body.spot.app-s .card:not(.big){width:158px}body.spot.app-s .card:not(.big){flex-basis:158px}body.spot .card span,body.spot .card:not(.big) p{width:150px}
+body.look-cinema .card span,body.look-cinema .card:not(.big) p{opacity:0}body.look-cinema .focus span,body.look-cinema .focus:not(.big) p{opacity:1}
+body.look-cinema h2,body.look-cinema .row.head>div{letter-spacing:3px}
+body.look-magazine .nav,body.look-magazine #view h2{border-bottom:2px solid var(--fg);padding-bottom:6px}
+body.look-magazine #spot h1{font-style:italic}
+body.look-magazine .shade h3,body.look-magazine .shade small,body.look-magazine .card.big h3,body.look-magazine .card.big p,body.look-magazine .card.big small{color:#fff}
+
+/* Video Shop: VHS boxes on wooden shelves, signs for headings */
+body.look-video{background:repeating-linear-gradient(90deg,#12257a 0 60px,#0f1f69 60px 120px)}
+body.look-video .row{border-bottom:18px solid #8a5424;box-shadow:inset 0 -12px 14px -8px rgba(0,0,0,.65),0 8px 0 #4f2d11}
+body.look-video .row.nav,body.look-video .nav,body.look-video .row.btns,body.look-video .bar,body.look-video .row.head,body.look-video .row.letters{border:0;box-shadow:none}
+body.look-video .card .pic,body.look-video.app-s .card img,body.look-video.app-s .card .ph{border-left:12px solid #f4efe2;box-shadow:5px 5px 0 rgba(0,0,0,.45)}
+body.look-video.app-p .row>div.card.focus,body.look-video.app-s .card.focus{transform:rotate(-3deg) scale(1.07)}
+body.look-video.app-p .row.head>div,body.look-video.app-s #view h2{display:inline-block;background:#ffd400;color:#14123a;border-radius:4px;padding:4px 22px;transform:rotate(-1deg)}
+body.look-video .row.head small{color:#14123a}body.look-video.app-p .row.head>div.focus{background:#fff;color:#14123a}body.look-video.app-p .row.head>div.focus small{color:#14123a}
+
+/* Neon: eighties sunset and grid */
+body.look-neon{background:linear-gradient(rgba(255,43,214,.16) 2px,transparent 2px) 0 0/100% 54px,linear-gradient(90deg,rgba(111,243,255,.12) 2px,transparent 2px) 0 0/80px 100%,linear-gradient(#12032b,#3b0a5e 60%,#a3176f)}
+body.look-neon h1,body.look-neon h2,body.look-neon .row.head>div{text-shadow:0 0 14px #ff2bd6;text-transform:uppercase;letter-spacing:2px}
+body.look-neon .nav>div,body.look-neon .btn{border:2px solid #6ff3ff}
+body.look-neon.app-p .row>div.card.focus,body.look-neon.app-s .card.focus{box-shadow:0 0 0 3px #6ff3ff,0 0 34px 10px #ff2bd6}
+body.look-neon .card .pic,body.look-neon.app-s .card img{border:2px solid #7a3cff}
+
+/* Teletext */
+body.look-teletext h1,body.look-teletext h2,body.look-teletext .row.head>div{color:#ffff00;text-transform:uppercase;font-size:44px}
+body.look-teletext #view h2{background:#0000c8;padding:0 18px;display:inline-block}
+body.look-teletext .row.head>div{background:#0000c8}body.look-teletext .row.head>div.focus{background:#ffff00;color:#000}
+body.look-teletext.app-p .nav>div:nth-child(4n+1),body.look-teletext.app-s .nav>.btn:nth-child(4n+1){background:#c00;color:#fff}
+body.look-teletext.app-p .nav>div:nth-child(4n+2),body.look-teletext.app-s .nav>.btn:nth-child(4n+2){background:#0a0;color:#000}
+body.look-teletext.app-p .nav>div:nth-child(4n+3),body.look-teletext.app-s .nav>.btn:nth-child(4n+3){background:#cc0;color:#000}
+body.look-teletext.app-p .nav>div:nth-child(4n),body.look-teletext.app-s .nav>.btn:nth-child(4n){background:#0cc;color:#000}
+body.look-teletext .nav>div.focus,body.look-teletext .nav>.btn.focus{background:#fff!important;color:#000!important}
+body.look-teletext .card .pic,body.look-teletext.app-s .card img{border:4px solid #00ffff}
+body.look-teletext .card span,body.look-teletext .card:not(.big) p{font-size:28px;text-transform:uppercase;color:#00ff00}
+body.look-teletext .focus span,body.look-teletext .focus:not(.big) p{background:#ffff00;color:#000}
+body.look-teletext.app-p .row>div.focus{border-color:#ffff00;border-width:6px}
+
+/* Poster Wall: nothing but posters */
+body.look-wall #view{padding-left:24px;padding-right:24px}
+body.look-wall.app-p .row,body.look-wall.app-s .row{gap:0;padding-top:4px;padding-bottom:4px}
+body.look-wall.app-p .row>div.card{margin:0;width:206px;border-width:4px}
+body.look-wall .card .pic,body.look-wall.app-s .card:not(.big) img,body.look-wall.app-s .card:not(.big) .ph{width:198px;height:297px}
+body.look-wall.app-s .card:not(.big){flex-basis:202px;width:202px;margin-right:4px}
+body.look-wall .card span,body.look-wall .card:not(.big) p{display:none}
+body.look-wall.app-p .row>div.card.focus,body.look-wall.app-s .card.focus{transform:scale(1.1);z-index:3;box-shadow:0 0 40px #000}
+body.look-wall #view h2,body.look-wall .row.head>div{font-size:24px;margin-top:6px;color:var(--muted)}
+body.look-wall .row.head>div.focus{color:var(--on)}
+
+/* films playing: nothing may cover the picture */
+body.playing,body.themed.playing{background:transparent!important}body.playing #spot{display:none}
+body.themed #bar,body.themed #osd,body.themed #subs{color:#fff}body.themed #bar b,body.themed #bar em{color:#fff}
+body.look-magazine .hero{background-color:#14110f}body.look-magazine .hero,body.look-magazine .hero h1,body.look-magazine .hero .plot,body.look-magazine .hero .who,body.look-magazine .hero .facts{color:#fff}
+body.look-wall.app-s .hero,body.look-wall #view>.hero{margin-left:-24px;margin-right:-24px}
+body.themed .season.on p{color:var(--accent)}
+
+/* the Looks page */
+.looks{display:flex;flex-wrap:wrap;padding:12px 12px 0}
+.lk{width:400px;height:250px;margin:0 30px 30px 0;border:6px solid transparent;border-radius:16px;padding:22px;overflow:hidden;position:relative}
+.lk b{display:block;font-size:40px}.lk small{display:block;font-size:20px;margin-top:6px;opacity:.85}
+.lk i{display:inline-block;width:56px;height:84px;margin:22px 12px 0 0}
+.lk.focus,body.themed .lk.focus,body.themed.app-p .row>div.lk.focus{border-color:var(--accent,#f2b63c);transform:scale(1.04);outline:4px solid #fff}
