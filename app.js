@@ -575,7 +575,7 @@ function spotOf(i){var id=i._id||i.id,m=cache['meta'+id];
       if(spotKey!==id)return;var p=spot.querySelector('p'),sm=spot.querySelector('small');if(p)p.textContent=x.description||'';if(sm)sm.textContent=facts_(i,x)}).catch(function(){})},350)}
   return{key:id,title:i.name,sub:facts_(i,m),text:i.text||(m&&m.description)||'',pic:i.poster||'',wide:/^tt/.test(id)?'https://images.metahub.space/background/medium/'+id+'/img':''}}
 function facts_(i,m){return[i.note,(m&&(m.releaseInfo||m.year))||i.year,m&&m.imdbRating?'★ '+m.imdbRating:'',m?list(m.genres||m.genre):''].filter(Boolean).join('   •   ')}
-function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 23:30');
+function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 23:35');
   for(var i=0;i<LOOKS.length;i+=4)(function(set){var box=el('div','row looks','');
     grid.push(set.map(function(x){return{el:el('div','lk',lookTile(x),box),go:function(){setLook(x[0]);var rr=r,cc=c;show(looksPage);r=rr;c=cc;focus()}}}))})(LOOKS.slice(i,i+4))}
 document.body.classList.add('app-s');
