@@ -217,3 +217,6 @@ body.playing #stage{display:none!important}
 .lk i{display:inline-block;width:40px;height:56px;margin:14px 10px 0 0}
 .lk.focus,body.themed .lk.focus,body.themed.app-p .row>div.lk.focus{border-color:var(--accent,#f2b63c);transform:scale(1.04);outline:4px solid #fff}
 .card .pic .cw{position:absolute;left:8px;right:8px;bottom:8px;height:8px;border-radius:4px;background:rgba(0,0,0,.75)}.card .pic .cw b{display:block;height:8px;border-radius:4px;background:#e5342f}
+#crt .lane{position:absolute;left:0;width:3120px;height:16px;background-repeat:repeat-x;will-change:transform;animation:60s linear infinite}
+@keyframes farr{from{transform:translate3d(-1200px,0,0)}to{transform:translate3d(0,0,0)}}
+@keyframes farl{from{transform:translate3d(0,0,0)}to{transform:translate3d(-1200px,0,0)}}
