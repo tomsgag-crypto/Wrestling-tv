@@ -230,3 +230,13 @@ body.playing #stage{display:none!important}
 .lk b{display:block;font-size:40px}.lk small{display:block;font-size:20px;margin-top:6px;opacity:.85}
 .lk i{display:inline-block;width:40px;height:56px;margin:14px 10px 0 0}
 .lk.focus,body.themed .lk.focus,body.themed.app-p .row>div.lk.focus{border-color:var(--accent,#f2b63c);transform:scale(1.04);outline:4px solid #fff}
+
+/* touch screens (the glasses app): scroll by finger, no remote highlight */
+html.touch #view,html.touch #menu{overflow-y:auto;overscroll-behavior:contain}html.touch #view{overflow-x:hidden}
+html.touch .row{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}
+html.touch ::-webkit-scrollbar{display:none}
+html.touch *{-webkit-tap-highlight-color:transparent;user-select:none}html.touch input{user-select:text}
+html.touch .focus{outline:none;transform:none!important}html.touch .btn.focus{background:rgba(82,77,70,.8);color:#f5f3ef}html.touch .btn.on{background:#b9791a}
+html.touch .btn:active,html.touch .card:active,html.touch .line:active,html.touch .ep:active,html.touch .season:active{opacity:.6}
+#tback{position:fixed;right:24px;top:24px;z-index:60;font:bold 34px sans-serif;color:#fff;background:rgba(0,0,0,.65);border:2px solid rgba(255,255,255,.35);border-radius:40px;padding:18px 34px;display:none}
+html.touch #menubar span.focus{background:#34312c;color:#fff;border-color:transparent}html.touch #menubar span.on{border-color:#f2b63c}
