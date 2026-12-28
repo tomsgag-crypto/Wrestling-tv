@@ -169,7 +169,8 @@ body.playing #menubar{display:none!important}
 #crt .sky{position:absolute;left:0;top:0;width:1920px;height:1080px;display:none}
 #crt .car{position:absolute;left:0;will-change:transform;animation:east 15s linear infinite}
 #crt .car.west{animation-name:west}
-#crt .car img{display:block;width:220px;height:44px}
+#crt .car img{display:block;width:240px;height:auto}
+#crt .rain.fine{opacity:.55}
 @keyframes east{from{transform:translate3d(-240px,0,0)}to{transform:translate3d(1940px,-34px,0)}}
 @keyframes west{from{transform:translate3d(1940px,0,0)}to{transform:translate3d(-240px,-34px,0)}}
 @keyframes fall{from{transform:translate3d(0,0,0)}to{transform:translate3d(-240px,1500px,0)}}
