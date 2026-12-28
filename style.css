@@ -77,6 +77,7 @@ body.look-space{--bg:#0a0f2c;--fg:#fff;--accent:#6fb8ff;--on:#04122a;--panel:#1c
 body.look-horror{--bg:#170d0b;--fg:#fff;--accent:#ff8a2a;--on:#1c0a00;--panel:#38201a;--muted:#e6c3ae;--head:sans-serif;--font:sans-serif;--radius:10px}
 body.look-den{--bg:#3a1d16;--fg:#fff;--accent:#ffb45c;--on:#2a1200;--panel:#5e3327;--muted:#ffdcc4;--head:sans-serif;--font:sans-serif;--radius:10px}
 body.look-city{--bg:#0b0f1a;--fg:#fff;--accent:#ff4f7a;--on:#21000a;--panel:#1d2740;--muted:#b9c6e8;--head:sans-serif;--font:sans-serif;--radius:10px}
+body.look-penthouse{--bg:#100c26;--fg:#fff;--accent:#4fe6ff;--on:#04141c;--panel:#231c4a;--muted:#c3bdf0;--head:sans-serif;--font:sans-serif;--radius:12px}
 body.look-neon{--bg:#140d26;--fg:#fff;--accent:#ff4fa3;--on:#1c0018;--panel:#33214f;--muted:#d9c2ff;--head:sans-serif;--font:sans-serif;--radius:10px}
 body.look-board{--bg:#0b0b0c;--fg:#fff;--accent:#ffc51a;--on:#111;--panel:#26262a;--muted:#ffc51a;--head:sans-serif;--font:sans-serif;--radius:10px}
 body.look-wheel{--bg:#0f0820;--fg:#fff;--accent:#ffb22b;--on:#1c0f36;--panel:#33205e;--muted:#d6c4ff;--head:sans-serif;--font:sans-serif;--radius:10px}
@@ -165,6 +166,12 @@ body.playing #menubar{display:none!important}
 #crt .pane{position:absolute;overflow:hidden}
 #crt .pane i{position:absolute;left:0;top:-1500px;background-repeat:repeat;will-change:transform;animation:fall 1.9s linear infinite}
 #crt .pane i.fall1{animation-duration:2.9s}
+#crt .sky{position:absolute;left:0;top:0;width:1920px;height:1080px;display:none}
+#crt .car{position:absolute;left:0;will-change:transform;animation:east 15s linear infinite}
+#crt .car.west{animation-name:west}
+#crt .car img{display:block;width:220px;height:44px}
+@keyframes east{from{transform:translate3d(-240px,0,0)}to{transform:translate3d(1940px,-34px,0)}}
+@keyframes west{from{transform:translate3d(1940px,0,0)}to{transform:translate3d(-240px,-34px,0)}}
 @keyframes fall{from{transform:translate3d(0,0,0)}to{transform:translate3d(-240px,1500px,0)}}
 #crt .flash{position:absolute;left:0;top:0;width:1920px;height:1080px;background:center/1920px 1080px no-repeat;opacity:0;display:none}
 .vfd svg{display:block;width:100%;height:100%;filter:drop-shadow(0 0 5px rgba(80,255,215,.7))}
