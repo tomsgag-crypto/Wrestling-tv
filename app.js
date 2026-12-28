@@ -265,7 +265,7 @@ function trailerFor(f){say('Finding the trailer…');var C='https://v3-cinemeta.
 
 /* ---- the Looks page ---- */
 function spotOf(f){return{key:f.id,title:f.t,sub:[f.y,f.mn?Math.floor(f.mn/60)+'h '+(f.mn%60)+'m':'',f.r?'★ '+f.r:''].filter(Boolean).join('   •   '),text:f.o,pic:f.p}}
-function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 19:10');
+function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 19:15');
   for(var i=0;i<LOOKS.length;i+=4){row(LOOKS.slice(i,i+4).map(function(x){return{cls:'lk',html:lookTile(x),go:function(){setLook(x[0]);redraw()}}}),'looks')}
   row([{html:'Hide watched films from Tonight’s picks and channels: '+(hideSeen()?'On':'Off'),go:function(){store('hideSeen',!hideSeen());made={};redraw()}}],'btns')}
 document.body.classList.add('app-p');
@@ -350,11 +350,11 @@ function paintStage(){paintMenu();var v=look(),menu=isMenu(grid[0])?grid[0]:null
 var TVS={telly:{img:'crt',x:112,y:44,w:1472,h:828,r:44,v:[1116,944,396,96]},tv90:{img:'tv90',x:288,y:60,w:1344,h:756,r:30,v:[1210,964,330,80]},
   bed80:{img:'bed80',x:480,y:220,w:960,h:540,r:26,v:[972,884,330,80]},fire:{img:'fire',x:190,y:170,w:1040,h:585,r:26,v:[738,876,330,80],fire:[1505,672,290,246]},space:{img:'space',x:540,y:360,w:840,h:472,r:26,v:[950,912,330,80]},horror:{img:'horror',x:690,y:170,w:1040,h:585,r:26,v:[1238,876,330,80]},den:{img:'den',x:190,y:170,w:1040,h:585,r:26,v:[738,876,330,80]},city:{img:'city',x:850,y:230,w:880,h:495,r:26,v:[1312,846,330,80],panes:[[40,40,354,254],[406,40,354,254],[40,306,354,594],[406,306,354,594]]},penthouse:{img:'penthouse',x:500,y:310,w:920,h:517,r:20,v:[795,904,330,80],sky:[[126,14,326,770],[466,14,366,272],[846,14,250,272],[1110,14,356,272],[1480,14,358,720]],rain:[[126,14,326,948],[466,14,366,272],[846,14,250,272],[1110,14,356,272],[1480,14,358,948]]},neon:{img:'neon',x:480,y:220,w:960,h:540,r:26,v:[972,884,330,80]}};
 var dressed='';
-function tvPicture(t){return PAGES+t.img+'.webp?v=10'}
+function tvPicture(t){return PAGES+t.img+'.webp?v=11'}
 function dressTv(){var id=look(),t=TVS[id];if(!t||dressed===id)return;dressed=id;var s=document.documentElement.style;
   s.setProperty('--tx',t.x+'px');s.setProperty('--ty',t.y+'px');s.setProperty('--tw',t.w+'px');s.setProperty('--th',t.h+'px');s.setProperty('--tr',t.r+'px');s.setProperty('--ts',String(t.w/1920));
   crt.style.backgroundImage='url('+tvPicture(t)+')';
-  var fl=crt.querySelector('.flash');fl.style.opacity=0;fl.style.display=t.panes?'block':'none';fl.style.backgroundImage=t.panes?'url('+PAGES+t.img+'_flash.webp?v=10)':'';
+  var fl=crt.querySelector('.flash');fl.style.opacity=0;fl.style.display=t.panes?'block':'none';fl.style.backgroundImage=t.panes?'url('+PAGES+t.img+'_flash.webp?v=11)':'';
   var rn=crt.querySelector('.rain');var wet=t.panes||t.rain;rn.style.display=wet?'block':'none';rn.className='rain'+(t.rain?' fine':'');hangRain(rn,wet);hangCars(crt.querySelector('.sky'),t.sky);var v=crt.querySelector('.vfd').style;v.left=t.v[0]+'px';v.top=t.v[1]+'px';v.width=t.v[2]+'px';v.height=t.v[3]+'px';
   var f=crt.querySelector('.fire').style;f.display=t.fire?'block':'none';if(t.fire){f.left=t.fire[0]+'px';f.top=t.fire[1]+'px';f.width=t.fire[2]+'px';f.height=t.fire[3]+'px'}}
 /* flames for the fireplace: heat rises up a small grid and cools as it goes, drawn stretched over the hearth */
