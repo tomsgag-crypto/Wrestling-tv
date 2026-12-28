@@ -34,7 +34,7 @@ function move(d){var to=r+d;if(to<0||to>=grid.length)return;if(grid[r])grid[r].p
 function message(t){el('div','center',esc(t))}
 function line(text,go){var e=el('div','line',esc(text));grid.push([{el:e,go:go}])}
 
-function signIn(){key=null;localStorage.removeItem('authKey');localStorage.removeItem('home');stack=[];open_(function(){
+function signIn(){key=null;localStorage.removeItem('authKey');localStorage.removeItem('home');localStorage.removeItem('live');stack=[];open_(function(){
   var id=screenId;message('Getting a sign-in code…');
   json(LINK+'create?type=Create').then(function(j){
     if(id!==screenId)return;var d=j.result;
@@ -162,18 +162,28 @@ function genres(type){navBar();var id=screenId,msg=el('div','center','Loading…
 
 /* live section: whatever non-film, non-series lists the installed add-ons provide */
 function base(a){return a.transportUrl.replace(/\/manifest\.json.*$/,'')}
-function live(){navBar();var id=screenId,lists=[];
+/* the last lists are kept on the TV and shown at once; the add-ons are then asked again and the screen updated */
+function live(){navBar();var id=screenId,lists=[],saved=(stored('live')||{}).lists||{},nav_=view.lastChild,titles=[''],msg=null,shown='';
   addons.forEach(function(a){((a.manifest&&a.manifest.catalogs)||[]).forEach(function(k){
     var needs=(k.extra||[]).some(function(x){return x.isRequired})||(k.extraRequired||[]).length;
-    if(k.type!=='movie'&&k.type!=='series'&&k.type!=='other'&&!needs)lists.push({a:a,k:k})})});
+    if(k.type!=='movie'&&k.type!=='series'&&k.type!=='other'&&!needs){var key_=base(a)+'/'+k.type+'/'+k.id;lists.push({a:a,k:k,key:key_,metas:saved[key_]})}})});
   if(!lists.length){message('None of your add-ons has a live or sports list.');return}
-  var msg=el('div','center','Loading…'),left=lists.length;
-  lists.forEach(function(l,n){json(base(l.a)+'/catalog/'+l.k.type+'/'+encodeURIComponent(l.k.id)+'.json',{},20000)
-    .then(function(j){l.metas=j.metas||[]},function(){l.metas=[]}).then(function(){
-      if(--left||id!==screenId)return;msg.remove();
-      lists.forEach(function(x){cardRow((x.k.name||x.a.manifest.name||x.k.id),x.metas,function(m){
-        open_(function(){links(m.type||x.k.type,m.id,m.name,0,null)})})});
-      if(grid.length===1)message('Nothing is listed right now.');focus()})})}
+  var left=lists.length;
+  function draw(){var have=lists.filter(function(x){return x.metas&&x.metas.length}),now_=JSON.stringify(have.map(function(x){return[x.key,x.metas]}))+(left?'':'.');
+    if(now_===shown)return;shown=now_;
+    var was=titles[r],col=c,row=r;
+    while(view.lastChild!==nav_)view.removeChild(view.lastChild);grid.length=1;titles=[''];
+    have.forEach(function(x){var name=x.k.name||x.a.manifest.name||x.k.id,n=grid.length;cardRow(name,x.metas,function(m){
+      open_(function(){links(m.type||x.k.type,m.id,m.name,0,null)})});if(grid.length>n)titles[n]=name});
+    if(!have.length)message(left?'Loading…':'Nothing is listed right now.');
+    if(row>0){var at=titles.indexOf(was);r=at>0?at:Math.min(row,grid.length-1);c=col;if(grid[r])grid[r].pos=col}
+    focus()}
+  draw();
+  lists.forEach(function(l){json(base(l.a)+'/catalog/'+l.k.type+'/'+encodeURIComponent(l.k.id)+'.json',{},20000)
+    .then(function(j){l.metas=(j.metas||[]).slice(0,100).map(function(m){return{id:m.id,type:m.type,name:m.name,poster:m.poster,background:m.background}})},function(){}).then(function(){
+      left--;
+      if(!left){var out={};lists.forEach(function(x){if(x.metas)out[x.key]=x.metas});keep('live',{lists:out})}
+      if(id===screenId&&!playing)draw()})})}
 
 /* own lists, kept on this TV */
 function loadLists(){try{return JSON.parse(localStorage.getItem('lists'))||[]}catch(e){return[]}}
@@ -556,7 +566,7 @@ function spotOf(i){var id=i._id||i.id,m=cache['meta'+id];
       if(spotKey!==id)return;var p=spot.querySelector('p'),sm=spot.querySelector('small');if(p)p.textContent=x.description||'';if(sm)sm.textContent=facts_(i,x)}).catch(function(){})},350)}
   return{key:id,title:i.name,sub:facts_(i,m),text:i.text||(m&&m.description)||'',pic:i.poster||'',wide:/^tt/.test(id)?'https://images.metahub.space/background/medium/'+id+'/img':''}}
 function facts_(i,m){return[i.note,(m&&(m.releaseInfo||m.year))||i.year,m&&m.imdbRating?'★ '+m.imdbRating:'',m?list(m.genres||m.genre):''].filter(Boolean).join('   •   ')}
-function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 18:05');
+function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 18:10');
   for(var i=0;i<LOOKS.length;i+=4)(function(set){var box=el('div','row looks','');
     grid.push(set.map(function(x){return{el:el('div','lk',lookTile(x),box),go:function(){setLook(x[0]);var rr=r,cc=c;show(looksPage);r=rr;c=cc;focus()}}}))})(LOOKS.slice(i,i+4))}
 document.body.classList.add('app-s');
