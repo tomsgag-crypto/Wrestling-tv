@@ -153,12 +153,9 @@ body.playing #menubar{display:none!important}
 #crt .pane i{position:absolute;left:0;top:-1500px;background-repeat:repeat;will-change:transform;animation:fall 1.9s linear infinite}
 #crt .pane i.fall1{animation-duration:2.9s}
 #crt .sky{position:absolute;left:0;top:0;width:1920px;height:1080px;display:none}
-#crt .car{position:absolute;left:0;will-change:transform;animation:east 15s linear infinite}
-#crt .car.west{animation-name:west}
-#crt .car img{display:block;width:240px;height:auto}
+#crt .car{position:absolute;left:0;top:0;will-change:transform,opacity;animation:none 15s linear infinite}
+#crt .car img{display:block;width:360px;height:auto}
 #crt .rain.fine{opacity:.55}
-@keyframes east{from{transform:translate3d(-240px,0,0)}to{transform:translate3d(1940px,-34px,0)}}
-@keyframes west{from{transform:translate3d(1940px,0,0)}to{transform:translate3d(-240px,-34px,0)}}
 @keyframes fall{from{transform:translate3d(0,0,0)}to{transform:translate3d(-240px,1500px,0)}}
 #crt .flash{position:absolute;left:0;top:0;width:1920px;height:1080px;background:center/1920px 1080px no-repeat;opacity:0;display:none}
 .vfd svg{display:block;width:100%;height:100%;filter:drop-shadow(0 0 5px rgba(80,255,215,.7))}

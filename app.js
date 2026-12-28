@@ -265,7 +265,7 @@ function trailerFor(f){say('Finding the trailer…');var C='https://v3-cinemeta.
 
 /* ---- the Looks page ---- */
 function spotOf(f){return{key:f.id,title:f.t,sub:[f.y,f.mn?Math.floor(f.mn/60)+'h '+(f.mn%60)+'m':'',f.r?'★ '+f.r:''].filter(Boolean).join('   •   '),text:f.o,pic:f.p}}
-function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 19:15');
+function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 19:30');
   for(var i=0;i<LOOKS.length;i+=4){row(LOOKS.slice(i,i+4).map(function(x){return{cls:'lk',html:lookTile(x),go:function(){setLook(x[0]);redraw()}}}),'looks')}
   row([{html:'Hide watched films from Tonight’s picks and channels: '+(hideSeen()?'On':'Off'),go:function(){store('hideSeen',!hideSeen());made={};redraw()}}],'btns')}
 document.body.classList.add('app-p');
@@ -348,13 +348,13 @@ function paintStage(){paintMenu();var v=look(),menu=isMenu(grid[0])?grid[0]:null
 /* in the list-shaped looks, up and down walk the films and left and right change list */
 /* each TV: its picture, where the screen is, and where the recorder's display is */
 var TVS={telly:{img:'crt',x:112,y:44,w:1472,h:828,r:44,v:[1116,944,396,96]},tv90:{img:'tv90',x:288,y:60,w:1344,h:756,r:30,v:[1210,964,330,80]},
-  bed80:{img:'bed80',x:480,y:220,w:960,h:540,r:26,v:[972,884,330,80]},fire:{img:'fire',x:190,y:170,w:1040,h:585,r:26,v:[738,876,330,80],fire:[1505,672,290,246]},space:{img:'space',x:540,y:360,w:840,h:472,r:26,v:[950,912,330,80]},horror:{img:'horror',x:690,y:170,w:1040,h:585,r:26,v:[1238,876,330,80]},den:{img:'den',x:190,y:170,w:1040,h:585,r:26,v:[738,876,330,80]},city:{img:'city',x:850,y:230,w:880,h:495,r:26,v:[1312,846,330,80],panes:[[40,40,354,254],[406,40,354,254],[40,306,354,594],[406,306,354,594]]},penthouse:{img:'penthouse',x:500,y:310,w:920,h:517,r:20,v:[795,904,330,80],sky:[[126,14,326,770],[466,14,366,272],[846,14,250,272],[1110,14,356,272],[1480,14,358,720]],rain:[[126,14,326,948],[466,14,366,272],[846,14,250,272],[1110,14,356,272],[1480,14,358,948]]},neon:{img:'neon',x:480,y:220,w:960,h:540,r:26,v:[972,884,330,80]}};
+  bed80:{img:'bed80',x:480,y:220,w:960,h:540,r:26,v:[972,884,330,80]},fire:{img:'fire',x:190,y:170,w:1040,h:585,r:26,v:[738,876,330,80],fire:[1505,672,290,246]},space:{img:'space',x:540,y:360,w:840,h:472,r:26,v:[950,912,330,80]},horror:{img:'horror',x:690,y:170,w:1040,h:585,r:26,v:[1238,876,330,80]},den:{img:'den',x:190,y:170,w:1040,h:585,r:26,v:[738,876,330,80]},city:{img:'city',x:850,y:230,w:880,h:495,r:26,v:[1312,846,330,80],panes:[[40,40,354,254],[406,40,354,254],[40,306,354,594],[406,306,354,594]]},penthouse:{img:'penthouse',x:540,y:360,w:920,h:517,r:20,v:[835,954,330,80],sky:[[0,0,522,520],[522,0,956,340],[1478,0,442,720]],rain:[[0,0,520,1080],[522,0,956,340],[1478,0,442,1080]]},neon:{img:'neon',x:480,y:220,w:960,h:540,r:26,v:[972,884,330,80]}};
 var dressed='';
-function tvPicture(t){return PAGES+t.img+'.webp?v=11'}
+function tvPicture(t){return PAGES+t.img+'.webp?v=14'}
 function dressTv(){var id=look(),t=TVS[id];if(!t||dressed===id)return;dressed=id;var s=document.documentElement.style;
   s.setProperty('--tx',t.x+'px');s.setProperty('--ty',t.y+'px');s.setProperty('--tw',t.w+'px');s.setProperty('--th',t.h+'px');s.setProperty('--tr',t.r+'px');s.setProperty('--ts',String(t.w/1920));
   crt.style.backgroundImage='url('+tvPicture(t)+')';
-  var fl=crt.querySelector('.flash');fl.style.opacity=0;fl.style.display=t.panes?'block':'none';fl.style.backgroundImage=t.panes?'url('+PAGES+t.img+'_flash.webp?v=11)':'';
+  var fl=crt.querySelector('.flash');fl.style.opacity=0;fl.style.display=t.panes?'block':'none';fl.style.backgroundImage=t.panes?'url('+PAGES+t.img+'_flash.webp?v=14)':'';
   var rn=crt.querySelector('.rain');var wet=t.panes||t.rain;rn.style.display=wet?'block':'none';rn.className='rain'+(t.rain?' fine':'');hangRain(rn,wet);hangCars(crt.querySelector('.sky'),t.sky);var v=crt.querySelector('.vfd').style;v.left=t.v[0]+'px';v.top=t.v[1]+'px';v.width=t.v[2]+'px';v.height=t.v[3]+'px';
   var f=crt.querySelector('.fire').style;f.display=t.fire?'block':'none';if(t.fire){f.left=t.fire[0]+'px';f.top=t.fire[1]+'px';f.width=t.fire[2]+'px';f.height=t.fire[3]+'px'}}
 /* flames for the fireplace: heat rises up a small grid and cools as it goes, drawn stretched over the hearth */
@@ -380,11 +380,21 @@ function hangRain(box,panes){box.innerHTML='';if(!panes)return;sheets=sheets||[r
     sheets.forEach(function(u,n){var d=el('i','fall'+n,'',w);d.style.backgroundImage='url('+u+')';d.style.height=(p[3]+1500)+'px';d.style.width=(p[2]+240)+'px'})})}
 /* top floor: flying cars crossing the windows, drawn once and slid across by the graphics chip */
 /* height, size, seconds to cross, head start, heading */
-var FLIGHTS=[[60,.34,27,3,1],[105,.62,15,9,-1],[150,.24,36,17,1],[190,.46,21,1,-1],[232,.3,31,12,1],[340,.5,19,6,1],[430,.28,33,20,-1],[520,.78,13,2,-1],[610,.38,27,14,1],[690,.6,17,8,1]];
+/* flying traffic: each car runs along a line in depth, towards you (nose and headlights) or away (tail lights).
+   [far x, far y, near x, near y, seconds, head start, towards(1) or away(-1)] */
+var FLIGHTS=[[900,330,120,40,10,1,1],[1020,310,2150,90,12,6,1],[870,350,200,330,17,12,1],[1090,340,1980,470,19,3,1],[940,290,520,-140,13,9,1],
+  [1010,300,1760,-130,16,15,-1],[880,330,60,200,12,4,-1],[1080,330,2120,300,14,8,-1],[780,250,460,-90,23,19,-1],[1200,260,2050,-40,18,11,1]];
+function flightPath(f,n){
+  var near=3.4,far=.12,out='',i,steps=14;
+  for(i=0;i<=steps;i++){var t=i/steps,u=f[6]>0?t:1-t,z=1/far+(1/near-1/far)*u,sc=1/z,k=(sc-far)/(near-far),
+    x=f[0]+(f[2]-f[0])*k,y=f[1]+(f[3]-f[1])*k;
+    out+=(t*100).toFixed(2)+'%{transform:translate('+Math.round(x-180)+'px,'+Math.round(y-110)+'px) scale('+(sc*.78).toFixed(3)+');opacity:'+Math.min(1,.25+(sc-far)*3).toFixed(2)+'}'}
+  return'@keyframes fly'+n+'{'+out+'}'}
 function hangCars(box,sky){box.innerHTML='';if(!sky){box.style.display='none';return}box.style.display='block';
   box.style.clipPath="path('"+sky.map(function(r){return'M'+r[0]+' '+r[1]+'h'+r[2]+'v'+r[3]+'h-'+r[2]+'z'}).join('')+"')";
-  FLIGHTS.forEach(function(f,n){var c=el('div',f[4]>0?'car east':'car west','',box),s=c.style;s.top=f[0]+'px';s.animationDuration=f[2]+'s';s.animationDelay=-f[3]+'s';
-    var i=el('img','','',c);i.src=PAGES+'car.webp';i.style.transform='scale('+f[1]*f[4]+','+f[1]+')'})}
+  el('style','',FLIGHTS.map(flightPath).join(''),box);
+  FLIGHTS.forEach(function(f,n){var c=el('div','car','',box),s=c.style;s.animationName='fly'+n;s.animationDuration=f[4]+'s';s.animationDelay=-f[5]+'s';
+    var i=el('img','','',c);i.src=PAGES+(f[6]>0?'carf':'carr')+'.webp?v=3';if(f[2]>f[0])i.style.transform='scaleX(-1)'})}
 function weather(){var t=TVS[look()],b=document.body;if(!t||!t.panes||document.hidden||!(b.classList.contains('tv')||b.classList.contains('crt'))){strikeAt=0;return}
   var now=Date.now();if(!strikeAt)strikeAt=now+2500;if(now>strikeAt){strikeAt=now+7000+Math.random()*13000;strike()}}
 function strike(){var f=crt.querySelector('.flash');flashes.forEach(clearTimeout);
