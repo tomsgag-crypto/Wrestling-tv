@@ -459,12 +459,23 @@ function keepShape(){var av=webapis.avplay,tv=TVS[look()],s=videoSize(),o=player
   if(o){o.style.left=tv?r.x+'px':'';o.style.top=tv?r.y+'px':'';o.style.width=tv?r.w+'px':'';o.style.height=tv?r.h+'px':''}
   shapeText=s?'  •  '+s.w+'×'+s.h:''}
 function pictureSize(){return shapeText}
-/* start on the English soundtrack when the file has more than one */
-function english(p){setTimeout(function(){if(now!==p)return;try{
-    var audio=webapis.avplay.getTotalTrackInfo().filter(function(t){return t.type==='AUDIO'});if(audio.length<2)return;
-    for(var n=0;n<audio.length;n++){var x={};try{x=JSON.parse(audio[n].extra_info)}catch(e){}var lang=x.language||x.track_lang||'';
-      if(/^(en|eng|english)\b/i.test(lang)){webapis.avplay.setSelectTrack('AUDIO',audio[n].index);audioChoice='Track '+(n+1)+' '+lang;return}}
-  }catch(e){}},800)}
+/* start on the English soundtrack when the file has more than one. The TV only takes the change once it is really
+   playing, and sometimes ignores the first try, so check and try again for the first few seconds */
+function english(p){var goes=0,done=false;
+  function look_(){if(now!==p||audioChoice||done&&goes>5)return;goes++;
+    var again=function(){if(goes<12)setTimeout(look_,goes<4?900:2500)};
+    try{var av=webapis.avplay;if(av.getState()!=='PLAYING')return again();
+      var audio=av.getTotalTrackInfo().filter(function(t){return t.type==='AUDIO'});if(!audio.length)return again();
+      if(audio.length<2){var o={};try{o=JSON.parse(audio[0].extra_info)}catch(e){}var l=o.language||o.track_lang||'';
+        if(l&&!/^\s*(en|eng|english|und|mul|zxx)([^a-z]|$)/i.test(l)){say('This link has no English audio. Go back and try another link');setTimeout(function(){if(now===p)say('')},7000)}return}
+      var want=-1;for(var n=0;n<audio.length&&want<0;n++){var x={};try{x=JSON.parse(audio[n].extra_info)}catch(e){}
+        if(/^\s*(en|eng|english)([^a-z]|$)/i.test(x.language||x.track_lang||''))want=n}
+      if(want<0){if(goes>2){say('This link doesn’t label an English track. Press up, then choose Audio');setTimeout(function(){if(now===p)say('')},6000);return}return again()}
+      var cur=av.getCurrentStreamInfo().filter(function(s){return s.type==='AUDIO'})[0];
+      if(cur&&+cur.index===+audio[want].index&&goes>1)return;
+      av.setSelectTrack('AUDIO',audio[want].index);done=true;if(goes<5)again()
+    }catch(e){again()}}
+  setTimeout(look_,800)}
 function findSubs(p,vid){var type=vid.indexOf(':')>0?'series':'movie';
   addons.filter(function(a){return((a.manifest&&a.manifest.resources)||[]).some(function(x){return(x.name||x)==='subtitles'})}).forEach(function(a){
     json(base(a)+'/subtitles/'+type+'/'+encodeURIComponent(vid)+'.json').then(function(j){
@@ -545,7 +556,7 @@ function spotOf(i){var id=i._id||i.id,m=cache['meta'+id];
       if(spotKey!==id)return;var p=spot.querySelector('p'),sm=spot.querySelector('small');if(p)p.textContent=x.description||'';if(sm)sm.textContent=facts_(i,x)}).catch(function(){})},350)}
   return{key:id,title:i.name,sub:facts_(i,m),text:i.text||(m&&m.description)||'',pic:i.poster||'',wide:/^tt/.test(id)?'https://images.metahub.space/background/medium/'+id+'/img':''}}
 function facts_(i,m){return[i.note,(m&&(m.releaseInfo||m.year))||i.year,m&&m.imdbRating?'★ '+m.imdbRating:'',m?list(m.genres||m.genre):''].filter(Boolean).join('   •   ')}
-function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 16:45');
+function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 17:55');
   for(var i=0;i<LOOKS.length;i+=4)(function(set){var box=el('div','row looks','');
     grid.push(set.map(function(x){return{el:el('div','lk',lookTile(x),box),go:function(){setLook(x[0]);var rr=r,cc=c;show(looksPage);r=rr;c=cc;focus()}}}))})(LOOKS.slice(i,i+4))}
 document.body.classList.add('app-s');
@@ -638,7 +649,7 @@ function dressTv(){var id=look(),t=TVS[id];if(!t||dressed===id)return;dressed=id
   s.setProperty('--tx',t.x+'px');s.setProperty('--ty',t.y+'px');s.setProperty('--tw',t.w+'px');s.setProperty('--th',t.h+'px');s.setProperty('--tr',t.r+'px');s.setProperty('--ts',String(t.w/1920));
   crt.style.backgroundImage='url('+tvPicture(t)+')';
   var fl=crt.querySelector('.flash');fl.style.opacity=0;fl.style.display=t.panes?'block':'none';fl.style.backgroundImage=t.panes?'url('+PAGES+t.img+'_flash.webp?v=5)':'';
-  crt.querySelector('.rain').style.display=t.panes?'block':'none';var v=crt.querySelector('.vfd').style;v.left=t.v[0]+'px';v.top=t.v[1]+'px';v.width=t.v[2]+'px';v.height=t.v[3]+'px';
+  var rn=crt.querySelector('.rain');rn.style.display=t.panes?'block':'none';hangRain(rn,t.panes);var v=crt.querySelector('.vfd').style;v.left=t.v[0]+'px';v.top=t.v[1]+'px';v.width=t.v[2]+'px';v.height=t.v[3]+'px';
   var f=crt.querySelector('.fire').style;f.display=t.fire?'block':'none';if(t.fire){f.left=t.fire[0]+'px';f.top=t.fire[1]+'px';f.width=t.fire[2]+'px';f.height=t.fire[3]+'px'}}
 /* flames for the fireplace: heat rises up a small grid and cools as it goes, drawn stretched over the hearth */
 var FW=58,FH=50,heat=new Uint8Array(FW*FH),fireImg=null,HUE=[];
@@ -650,19 +661,23 @@ function burn(){var t=TVS[look()],b=document.body;if(!t||!t.fire||document.hidde
   for(i=0;i<FW*FH;i++){var c=HUE[heat[i]];fireImg.data[i*4]=c[0];fireImg.data[i*4+1]=c[1];fireImg.data[i*4+2]=c[2];fireImg.data[i*4+3]=c[3]}
   g.putImageData(fireImg,0,0)}
 setInterval(burn,70);
-/* rainy city: rain falling past the window, and now and then lightning that lights the whole room */
-var drops=[],strikeAt=0,flashes=[];
-for(var r_=0;r_<130;r_++)drops.push({x:Math.random()*480,y:Math.random()*900,l:14+Math.random()*30,v:26+Math.random()*26,a:.12+Math.random()*.3});
+/* rainy city: rain falling past the window, and now and then lightning that lights the whole room.
+   The drops are drawn once and then slid down the glass by the graphics chip, so it stays smooth while a film plays */
+var strikeAt=0,flashes=[];
+function rainSheet(n,len,alpha){var cv=document.createElement('canvas');cv.width=240;cv.height=1500;var g=cv.getContext('2d');g.lineCap='round';g.lineWidth=2;
+  for(var i=0;i<n;i++){var x=Math.random()*240,y=Math.random()*1500,l=len*(.6+Math.random()),a=alpha*(.5+Math.random());g.strokeStyle='rgba(190,210,255,'+a+')';
+    [-240,0,240].forEach(function(dx){[-1500,0,1500].forEach(function(dy){g.beginPath();g.moveTo(x+dx,y+dy);g.lineTo(x+dx-l*.16,y+dy+l);g.stroke()})})}
+  return cv.toDataURL()}
+var sheets=null;
+function hangRain(box,panes){box.innerHTML='';if(!panes)return;sheets=sheets||[rainSheet(55,34,.34),rainSheet(70,20,.22)];
+  panes.forEach(function(p){var w=el('div','pane','',box),s=w.style;s.left=p[0]+'px';s.top=p[1]+'px';s.width=p[2]+'px';s.height=p[3]+'px';
+    sheets.forEach(function(u,n){var d=el('i','fall'+n,'',w);d.style.backgroundImage='url('+u+')';d.style.height=(p[3]+1500)+'px';d.style.width=(p[2]+240)+'px'})})}
 function weather(){var t=TVS[look()],b=document.body;if(!t||!t.panes||document.hidden||!(b.classList.contains('tv')||b.classList.contains('crt'))){strikeAt=0;return}
-  var g=crt.querySelector('.rain').getContext('2d');g.setTransform(.5,0,0,.5,0,0);g.clearRect(0,0,480,900);g.save();g.beginPath();
-  t.panes.forEach(function(p){g.rect(p[0],p[1],p[2],p[3])});g.clip();g.lineCap='round';g.lineWidth=2;
-  drops.forEach(function(d){d.y+=d.v;d.x-=d.v*.16;if(d.y>900){d.y=-d.l;d.x=Math.random()*560}
-    g.strokeStyle='rgba(190,210,255,'+d.a+')';g.beginPath();g.moveTo(d.x,d.y);g.lineTo(d.x-d.l*.16,d.y+d.l);g.stroke()});g.restore();
   var now=Date.now();if(!strikeAt)strikeAt=now+2500;if(now>strikeAt){strikeAt=now+7000+Math.random()*13000;strike()}}
 function strike(){var f=crt.querySelector('.flash');flashes.forEach(clearTimeout);
   flashes=[[0,.85,0],[90,.1,0],[190,1,0],[330,.55,.12],[470,0,.9]].map(function(s){return setTimeout(function(){f.style.transition=s[2]?'opacity '+s[2]+'s ease-out':'none';f.style.opacity=s[1]},s[0])})}
-setInterval(weather,60);
-var crt=document.createElement('div');crt.id='crt';crt.innerHTML='<div class="flash"></div><canvas class="rain" width="240" height="450"></canvas><canvas class="fire" width="58" height="50"></canvas><div class="vfd"></div>';document.documentElement.appendChild(crt);
+setInterval(weather,500);
+var crt=document.createElement('div');crt.id='crt';crt.innerHTML='<div class="flash"></div><div class="rain"></div><canvas class="fire" width="58" height="50"></canvas><div class="vfd"></div>';document.documentElement.appendChild(crt);
 new MutationObserver(function(){var b=document.body,on=!!TVS[look()]&&(b.classList.contains('playing')||!!document.querySelector('iframe#player,iframe#trailer'));
   dressTv();var tv=!!TVS[look()]&&!on;if(b.classList.contains('tv')!==tv)b.classList.toggle('tv',tv);
   if(b.classList.contains('crt')!==on){b.classList.toggle('crt',on);vcrTick()}}).observe(document.body,{childList:true,attributes:true,attributeFilter:['class']});
