@@ -566,7 +566,7 @@ function spotOf(i){var id=i._id||i.id,m=cache['meta'+id];
       if(spotKey!==id)return;var p=spot.querySelector('p'),sm=spot.querySelector('small');if(p)p.textContent=x.description||'';if(sm)sm.textContent=facts_(i,x)}).catch(function(){})},350)}
   return{key:id,title:i.name,sub:facts_(i,m),text:i.text||(m&&m.description)||'',pic:i.poster||'',wide:/^tt/.test(id)?'https://images.metahub.space/background/medium/'+id+'/img':''}}
 function facts_(i,m){return[i.note,(m&&(m.releaseInfo||m.year))||i.year,m&&m.imdbRating?'★ '+m.imdbRating:'',m?list(m.genres||m.genre):''].filter(Boolean).join('   •   ')}
-function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 18:45');
+function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 18:55');
   for(var i=0;i<LOOKS.length;i+=4)(function(set){var box=el('div','row looks','');
     grid.push(set.map(function(x){return{el:el('div','lk',lookTile(x),box),go:function(){setLook(x[0]);var rr=r,cc=c;show(looksPage);r=rr;c=cc;focus()}}}))})(LOOKS.slice(i,i+4))}
 document.body.classList.add('app-s');
@@ -579,7 +579,7 @@ var LOOKS=[['classic','Classic','The one you started with','#1c1b1a','#f5f3ef','
   ['bed80','80s Bedroom','Wood panelling, posters and a lava lamp','#5a341c','#ffb347','#2a170b','VT323'],
   ['fire','Fireside','A brick fireplace with a real flickering fire','linear-gradient(120deg,#123528,#6b2410)','#ffb050','#10231c','VT323'],
   ['space','Space Room','A starship lounge with planets outside the windows','linear-gradient(120deg,#060a24,#23357a)','#6fb8ff','#0a0f2c','VT323'],
-  ['horror','Horror Den','A dark cellar with a bare bulb and a pumpkin','linear-gradient(120deg,#160a08,#5a1f10)','#ff8a2a','#170d0b','VT323'],
+  ['horror','Horror Den','Halloween: orange lights, carved pumpkins and candles','linear-gradient(120deg,#160a08,#5a1f10)','#ff8a2a','#170d0b','VT323'],
   ['den','School Den','Sunset blinds, a boombox and a lava lamp','linear-gradient(120deg,#8a3a22,#d98a4a)','#ffb45c','#3a1d16','VT323'],
   ['penthouse','Top Floor','A neon city of the future, with flying cars','linear-gradient(120deg,#1a0b45,#b0307a)','#4fe6ff','#14102e','VT323'],
   ['city','Rainy City','A wet neon night through the window','linear-gradient(120deg,#081028,#4a1030)','#ff4f7a','#0b0f1a','VT323'],
@@ -652,11 +652,11 @@ function paintStage(){paintMenu();var v=look(),menu=isMenu(grid[0])?grid[0]:null
 var TVS={telly:{img:'crt',x:112,y:44,w:1472,h:828,r:44,v:[1116,944,396,96]},tv90:{img:'tv90',x:288,y:60,w:1344,h:756,r:30,v:[1210,964,330,80]},
   bed80:{img:'bed80',x:480,y:220,w:960,h:540,r:26,v:[972,884,330,80]},fire:{img:'fire',x:190,y:170,w:1040,h:585,r:26,v:[738,876,330,80],fire:[1505,672,290,246]},space:{img:'space',x:540,y:360,w:840,h:472,r:26,v:[950,912,330,80]},horror:{img:'horror',x:690,y:170,w:1040,h:585,r:26,v:[1238,876,330,80]},den:{img:'den',x:190,y:170,w:1040,h:585,r:26,v:[738,876,330,80]},city:{img:'city',x:850,y:230,w:880,h:495,r:26,v:[1312,846,330,80],panes:[[40,40,354,254],[406,40,354,254],[40,306,354,594],[406,306,354,594]]},penthouse:{img:'penthouse',x:500,y:310,w:920,h:517,r:20,v:[795,904,330,80],sky:[[126,14,326,770],[466,14,366,272],[846,14,250,272],[1110,14,356,272],[1480,14,358,720]],rain:[[126,14,326,948],[466,14,366,272],[846,14,250,272],[1110,14,356,272],[1480,14,358,948]]},neon:{img:'neon',x:480,y:220,w:960,h:540,r:26,v:[972,884,330,80]}};
 var dressed='';
-function tvPicture(t){return PAGES+t.img+'.webp?v=8'}
+function tvPicture(t){return PAGES+t.img+'.webp?v=9'}
 function dressTv(){var id=look(),t=TVS[id];if(!t||dressed===id)return;dressed=id;var s=document.documentElement.style;
   s.setProperty('--tx',t.x+'px');s.setProperty('--ty',t.y+'px');s.setProperty('--tw',t.w+'px');s.setProperty('--th',t.h+'px');s.setProperty('--tr',t.r+'px');s.setProperty('--ts',String(t.w/1920));
   crt.style.backgroundImage='url('+tvPicture(t)+')';
-  var fl=crt.querySelector('.flash');fl.style.opacity=0;fl.style.display=t.panes?'block':'none';fl.style.backgroundImage=t.panes?'url('+PAGES+t.img+'_flash.webp?v=8)':'';
+  var fl=crt.querySelector('.flash');fl.style.opacity=0;fl.style.display=t.panes?'block':'none';fl.style.backgroundImage=t.panes?'url('+PAGES+t.img+'_flash.webp?v=9)':'';
   var rn=crt.querySelector('.rain');var wet=t.panes||t.rain;rn.style.display=wet?'block':'none';rn.className='rain'+(t.rain?' fine':'');hangRain(rn,wet);hangCars(crt.querySelector('.sky'),t.sky);var v=crt.querySelector('.vfd').style;v.left=t.v[0]+'px';v.top=t.v[1]+'px';v.width=t.v[2]+'px';v.height=t.v[3]+'px';
   var f=crt.querySelector('.fire').style;f.display=t.fire?'block':'none';if(t.fire){f.left=t.fire[0]+'px';f.top=t.fire[1]+'px';f.width=t.fire[2]+'px';f.height=t.fire[3]+'px'}}
 /* flames for the fireplace: heat rises up a small grid and cools as it goes, drawn stretched over the hearth */
