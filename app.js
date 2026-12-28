@@ -372,6 +372,10 @@ function details(s){var h=s.behaviorHints||{},seen={},out=[];
     var t=plain(part.replace(/\ud83d\udc64\s*/g,'Seeders ').replace(/\ud83d\udcbe\s*[\d.]+\s?[GM]B/gi,' ').replace(/\u2699\ufe0f?\s*/g,'Source: ')).replace(/\.(mkv|mp4|avi|ts)$/i,'').replace(/[._]+(?=[A-Za-z])|(?<=[A-Za-z])[._]+/g,' ').replace(/\s+/g,' ').trim(), k=t.toLowerCase().replace(/[^a-z0-9]/g,'');
     if(k&&!seen[k]){seen[k]=1;out.push(t)}});
   return out.join('  |  ')}
+/* HDR and Dolby Vision copies play very dim in the glasses app, so it leaves them out unless HDR is switched on */
+var HDR=/dolby.?vision|dovi|(^|[^a-z])(dv|hlg|hdr(10)?(\+|plus)?)(?![a-z])/i;
+function hdrOff(){return !!window.Native&&stored('hdr')!==true}
+function usable(list){return hdrOff()?list.filter(function(s){return !HDR.test(textOf(s))}):list}
 function row(s,box){var t=textOf(s),g=sizeGB(s,t),tags=TAGS.filter(function(x){return x[1].test(t)}).map(function(x){return x[0]});
   var label=tags.join('  •  ')||plain(s.name||s.title||'Link').slice(0,50)||'Link';
   return el('div','line link','<span class="res">'+resolution(t)+'</span><span class="size">'+(g?(g<1?Math.round(g*1024)+' MB':g.toFixed(1)+' GB'):'–')+'</span><span class="what"><b>'+esc(label)+'</b><small>'+esc(details(s))+'</small></span><span class="from">'+esc(plain(s.from||'').slice(0,24))+'</span>',box)}
@@ -387,14 +391,15 @@ function links(type,vid,title,resume,item,preset){var id=screenId,found=preset||
     button(BANDS[sizeBand][0],function(){sizeBand=(sizeBand+1)%BANDS.length;draw()});
     if(item)button(inLibrary(item)?'Remove from library':'Add to library',function(){var on=!inLibrary(item);
       save(item,function(i){i.removed=!on;i.temp=false}).then(function(){say(on?'Added to library':'Removed from library');draw()},function(){say('Could not update your library')})});
+    if(window.Native)button('HDR links: '+(hdrOff()?'Off':'On'),function(){keep('hdr',hdrOff());draw()});
     grid.push(cells);
-    var list=found.filter(function(s){var g=sizeGB(s,textOf(s));return !sizeBand||(g>=BANDS[sizeBand][1]&&g<BANDS[sizeBand][2])});
+    var list=usable(found).filter(function(s){var g=sizeGB(s,textOf(s));return !sizeBand||(g>=BANDS[sizeBand][1]&&g<BANDS[sizeBand][2])});
     function size(s){return sizeGB(s,textOf(s))}
     if(sortMode<2)list.sort(function(a,b){return (sortMode===0?quality(textOf(b))-quality(textOf(a)):0)||size(b)-size(a)});
     var at=0;
     list.forEach(function(s){var e=row(s,box);
       grid.push([{el:e,s:s,go:function(){autoCount=0;remember(pid,s);play(s.url,resume,item,vid)}}]);if(s===cur)at=grid.length-1});
-    if(!list.length)el('div','center',left?'Finding links…':(found.length?'Nothing in that size. Change the filter.':failed?'No playable links ('+failed+' add-on(s) did not answer).':'No playable links. Torrents need a debrid add-on.'),box);
+    if(!list.length)el('div','center',left?'Finding links…':(found.length?(usable(found).length?'Nothing in that size. Change the filter.':'Only HDR copies found. Turn HDR links on to see them.'):failed?'No playable links ('+failed+' add-on(s) did not answer).':'No playable links. Torrents need a debrid add-on.'),box);
     if(onBar&&cur===undefined&&grid.length>1&&!touched){r=1;c=0}else if(onBar){r=0;c=col}else{r=at||1;c=0}
     var want=!touched&&bestLink(list,pid);
     if(want){r=list.indexOf(want)+1;c=0;grid[r][0].el.querySelector('.what b').insertAdjacentHTML('afterbegin','<i class="like">Like last time</i> ')}
@@ -522,7 +527,7 @@ function menuKey(k){var d=k===38?-1:k===40?1:0;
   else if(k===10009)closeMenu()}
 /* ---- remember what kind of link you like for each film or show ---- */
 function remember(id,s){var all=stored('pick')||{},t=textOf(s);all[id]={res:resolution(t),gb:sizeGB(s,t),from:s.from||''};keep('pick',all)}
-function bestLink(list,id){var p=(stored('pick')||{})[id];if(!p||!list.length)return null;
+function bestLink(list,id){list=usable(list);var p=(stored('pick')||{})[id];if(!p||!list.length)return null;
   function score(s){var t=textOf(s),g=sizeGB(s,t);return(/\b(french|truefrench|german|italian|spanish|latino|castellano|russian|rus|polish|dubbed)\b/i.test(t)&&!/\b(eng|english|multi|dual)\b/i.test(t)?-20:0)+(resolution(t)===p.res?4:0)+((s.from||'')===p.from?2:0)+(g&&p.gb?3*Math.max(0,1-Math.abs(g-p.gb)/p.gb):0)}
   return list.slice().sort(function(a,b){return score(b)-score(a)})[0]}
 
@@ -539,7 +544,7 @@ function nextUp(done){var item=done.item;
     var me=upNext={box:box,now:function(){if(left>0){wait=true;return}start_()}};
     function paint(){box.innerHTML='<small>Up next</small><b>'+esc(title)+'</b><span>'+esc(v.name||v.title||'')+'</span><em>'+
       (!left&&!found.length?'No links found for this episode. Back to close.':ask?'Still watching? Press OK to carry on, or Back to stop.':left?'Finding links…  Back to stop.':'Starts in '+secs+'  •  OK to play now, Back to stop')+'</em>'}
-    function start_(){if(upNext!==me)return;var s=bestLink(found,item._id)||found.slice().sort(function(a,b){return quality(textOf(b))-quality(textOf(a))})[0];
+    function start_(){if(upNext!==me)return;var s=bestLink(found,item._id)||usable(found).slice().sort(function(a,b){return quality(textOf(b))-quality(textOf(a))})[0];
       if(!s)return;clearInterval(me.timer);box.remove();upNext=null;
       var page={fn:function(){links('series',v.id,title,0,mine(item),found)}};stack[stack.length-1]=page;show(page.fn);play(s.url,0,mine(item),v.id)}
     function ready(){paint();if(left||!found.length)return;if(wait){start_();return}
@@ -570,7 +575,7 @@ function spotOf(i){var id=i._id||i.id,m=cache['meta'+id];
       if(spotKey!==id)return;var p=spot.querySelector('p'),sm=spot.querySelector('small');if(p)p.textContent=x.description||'';if(sm)sm.textContent=facts_(i,x)}).catch(function(){})},350)}
   return{key:id,title:i.name,sub:facts_(i,m),text:i.text||(m&&m.description)||'',pic:i.poster||'',wide:/^tt/.test(id)?'https://images.metahub.space/background/medium/'+id+'/img':''}}
 function facts_(i,m){return[i.note,(m&&(m.releaseInfo||m.year))||i.year,m&&m.imdbRating?'★ '+m.imdbRating:'',m?list(m.genres||m.genre):''].filter(Boolean).join('   •   ')}
-function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 23:05');
+function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 23:12');
   for(var i=0;i<LOOKS.length;i+=4)(function(set){var box=el('div','row looks','');
     grid.push(set.map(function(x){return{el:el('div','lk',lookTile(x),box),go:function(){setLook(x[0]);var rr=r,cc=c;show(looksPage);r=rr;c=cc;focus()}}}))})(LOOKS.slice(i,i+4))}
 document.body.classList.add('app-s');
@@ -756,8 +761,6 @@ if(TOUCH)(function(){
   /* head anchoring on or off (needs the glasses app built on 28 Dec or later) */
   var sizes=[];if(Native.resize)[['tsmall','Smaller',false],['tbig','Bigger',true]].forEach(function(x){
     var b=document.createElement('div');b.id=x[0];b.textContent=x[1];b.bigger=x[2];document.documentElement.appendChild(b);sizes.push(b)});
-  var lights=[];if(Native.light)[['tdim','Dimmer',false],['tlit','Brighter',true]].forEach(function(x){
-    var b=document.createElement('div');b.id=x[0];b.textContent=x[1];b.brighter=x[2];document.documentElement.appendChild(b);lights.push(b)});
   var pin=null,mid=null;if(Native.anchor){pin=document.createElement('div');pin.id='tpin';document.documentElement.appendChild(pin)}
   if(Native.recentre){mid=document.createElement('div');mid.id='tmid';mid.textContent='Recentre';document.documentElement.appendChild(mid)}
   function pinText(on){pin.textContent='Anchor: '+(on?'On':'Off')}
@@ -767,10 +770,9 @@ if(TOUCH)(function(){
     sizes.forEach(function(b){b.style.display=clear?'none':'block'});
     /* a screen made bigger than the display loses its edges, so pull the buttons in to where they still show */
     var z=Native.zoom?Math.max(1,Native.zoom()):1,ix=Math.round(960*(1-1/z)),iy=Math.round(540*(1-1/z));
-    back_.style.transform='translate('+-ix+'px,'+iy+'px)';lights.forEach(function(b){b.style.display=playing&&!clear&&!menuItems?'block':'none'});[pin,mid].concat(sizes,lights).forEach(function(b){if(b)b.style.transform='translate('+-ix+'px,'+-iy+'px)'})},300);
+    back_.style.transform='translate('+-ix+'px,'+iy+'px)';[pin,mid].concat(sizes).forEach(function(b){if(b)b.style.transform='translate('+-ix+'px,'+-iy+'px)'})},300);
   function tap(target){
     if(target===back_){press(10009);return}
-    if(lights.indexOf(target)>=0){Native.light(target.brighter);return}
     if(sizes.indexOf(target)>=0){Native.resize(target.bigger);return}
     if(mid&&target===mid){Native.recentre();return}
     if(pin&&target===pin){var on=!Native.anchored();Native.anchor(on);pinText(on);return}
