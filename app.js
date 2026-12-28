@@ -46,7 +46,7 @@ function leaveKey(k){if(k===37||k===39){leaving.pick=k===39?1:0;paintLeave();ret
 var seen=window.IntersectionObserver?new IntersectionObserver(function(list){list.forEach(function(x){if(x.isIntersecting){x.target.style.backgroundImage='url("'+x.target.getAttribute('data-src')+'")';seen.unobserve(x.target)}})},{rootMargin:'400px'}):null;
 function lazy(e,src){e.setAttribute('data-src',src);if(seen)seen.observe(e);else e.style.backgroundImage='url("'+src+'")'}
 function row(items,cls){if(!items.length)return;var box=el('div','row '+(cls||''));grid.push(items.map(function(i){var e=el('div',i.cls||'',i.html,box);if(i.pic)lazy(/^card/.test(i.cls)?e.firstChild:e,i.pic);if(i.film)e._film=i.film;return{el:e,go:i.go}}))}
-function cards(list){return list.map(function(f){return{cls:'card',film:f,html:'<div class="pic">'+(seen_[f.id]?'<i class="tick">✓</i>':'')+'</div><span>'+esc(f.t)+'</span>',pic:f.p,go:function(){open_(function(){detail(f)})}}})}
+function cards(list){return list.map(function(f){return{cls:'card',film:f,html:'<div class="pic">'+(seen_[f.id]?'<i class="tick">✓</i>':'')+bar(f)+'</div><span>'+esc(f.t)+'</span>',pic:f.p,go:function(){open_(function(){detail(f)})}}})}
 function head(name,note,go){row([{html:esc(name)+'<small>'+esc(note)+'  ›</small>',go:go}],'head')}
 function titled(name,list,go){if(!list.length&&!go)return;head(name,'See all '+list.length,go||function(){open_(function(){allPage(name,list)})});
   if(list.length){grid[grid.length-1].skip=true;row(cards(list.slice(0,40)));grid[grid.length-1].titled=true}}
@@ -62,7 +62,8 @@ function newest(){var now=new Date(),from=new Date(now-365*864e5).toISOString().
   return films.filter(function(f){return f.rd>=from&&f.rd<=to}).sort(function(a,b){return b.rd.localeCompare(a.rd)})}
 function shuffled(list,seed){return list.map(function(f){seed=(seed*9301+49297)%233280;return[seed,f]}).sort(function(a,b){return a[0]-b[0]}).map(function(x){return x[1]})}
 var mix=Math.floor(Math.random()*233280);
-function home(){var day=Math.floor(Date.now()/864e5);
+function home(){var day=Math.floor(Date.now()/864e5);settle(opened);
+  titled('Continue watching',contFilms());
   el('h2','','Tonight’s picks');row(shuffled(unseen(films).filter(function(f){return f.r>=7}),mix).slice(0,12).map(function(f){return{cls:'big',film:f,
     html:'<div class="shade"><h3>'+esc(f.t)+'</h3><small>'+esc([f.y,f.r?'★ '+f.r:''].filter(Boolean).join('  •  '))+'</small></div>',pic:'https://i.ytimg.com/vi/'+f.id+'/hqdefault.jpg',go:function(){open_(function(){detail(f)})}}}));
   titled('Still to Watch',stillToWatch(),function(){open_(stwPage)});
@@ -233,9 +234,26 @@ function play(f,from){var w=WAYS[way()](f.id+(from?'&t='+from+'s':'')),ids=[ytId
 function detail(f){stack[stack.length-1].nospot=true;var bg=el('div','backdrop');bg.style.backgroundImage='url("https://i.ytimg.com/vi/'+f.id+'/hqdefault.jpg")';
   el('h1','',esc(f.t));el('div','meta',esc([f.y,f.mn?Math.floor(f.mn/60)+'h '+(f.mn%60)+'m':'',f.r?'★ '+f.r:'',f.cert.replace(/^..:/,''),GENRES.filter(function(g){return f.g.indexOf(g[1])>=0}).map(function(g){return g[0]}).join(', ')].filter(Boolean).join('  •  ')));
   el('p','about',esc(f.o));
-  row([{html:'▶ Play',go:function(){play(f)}},{html:'▶ Trailer',go:function(){trailerFor(f)}},{html:seen_[f.id]?'✓ Watched':'Mark as watched',go:function(){if(seen_[f.id])delete seen_[f.id];else seen_[f.id]=1;store('seen',seen_);made={};redraw()}},{html:'+ Add to list',go:function(){open_(function(){chooseList(f)})}}],'btns');
+  row([{html:watching(f.id)?'▶ Continue':'▶ Play',go:function(){startWatch(f);play(f)}},{html:'▶ Trailer',go:function(){trailerFor(f)}},{html:seen_[f.id]?'✓ Watched':'Mark as watched',go:function(){if(seen_[f.id])delete seen_[f.id];else{seen_[f.id]=1;forget(f.id)}store('seen',seen_);made={};redraw()}},{html:'+ Add to list',go:function(){open_(function(){chooseList(f)})}}].concat(watching(f.id)?[{html:'Remove from Continue watching',go:function(){forget(f.id);redraw()}}]:[]),'btns');
   var same=setFilms(f.set);if(same.length>1)titled(f.setName.replace(/ Collection$/i,""),same);
   titled('More like this',like(f).filter(function(x){return!f.set||x.set!==f.set}))}
+
+/* ---- continue watching ----
+   YouTube plays the film, so the app can't read where you got to. It remembers what you pressed Play on
+   and estimates from how long you were away. */
+var cont=store('cont')||[],opened=Date.now();
+function watching(id){return cont.filter(function(x){return x.id===id})[0]}
+function forget(id){cont=cont.filter(function(x){return x.id!==id});store('cont',cont)}
+function startWatch(f){var old=watching(f.id);forget(f.id);cont.unshift({id:f.id,t:f.t,mins:old?old.mins:0,at:Date.now()});cont=cont.slice(0,20);store('cont',cont)}
+function settle(before){var now=Date.now();
+  cont=cont.filter(function(x){if(!x.at||x.at>=before)return true;
+    var gone=(now-x.at)/6e4,f=film(x.id,x.t),run=(f&&f.mn)||120;delete x.at;
+    if(gone<4)return x.mins>0; /* backed straight out */
+    if(gone>run+30)return true; /* came back much later: keep it, we can't tell how far you got */
+    x.mins+=gone;return x.mins<run*.9});
+  store('cont',cont)}
+function contFilms(){return cont.map(function(x){return film(x.id,x.t)}).filter(Boolean)}
+function bar(f){var x=watching(f.id);return x&&x.mins?'<b class="cw"><b style="width:'+Math.min(100,Math.round(x.mins/(f.mn||120)*100))+'%"></b></b>':''}
 
 /* ---- watched films ---- */
 var seen_=store('seen')||{};
@@ -265,7 +283,7 @@ function trailerFor(f){say('Finding the trailer…');var C='https://v3-cinemeta.
 
 /* ---- the Looks page ---- */
 function spotOf(f){return{key:f.id,title:f.t,sub:[f.y,f.mn?Math.floor(f.mn/60)+'h '+(f.mn%60)+'m':'',f.r?'★ '+f.r:''].filter(Boolean).join('   •   '),text:f.o,pic:f.p}}
-function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 19:30');
+function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 19:40');
   for(var i=0;i<LOOKS.length;i+=4){row(LOOKS.slice(i,i+4).map(function(x){return{cls:'lk',html:lookTile(x),go:function(){setLook(x[0]);redraw()}}}),'looks')}
   row([{html:'Hide watched films from Tonight’s picks and channels: '+(hideSeen()?'On':'Off'),go:function(){store('hideSeen',!hideSeen());made={};redraw()}}],'btns')}
 document.body.classList.add('app-p');
@@ -445,6 +463,6 @@ document.addEventListener('keydown',function(e){var k=turn(e.keyCode);
   else if(k===37){c--;focus()}else if(k===39){c++;focus()}else if(k===38){move(-1)}else if(k===40){move(1)}else if(k===13){grid[r][c].go()}else return;e.preventDefault()});
 /* a fresh set of Tonight's picks when you come back to the app */
 var away=0;document.addEventListener('visibilitychange',function(){if(document.hidden){away=Date.now();if(player)closePlayer()}
-  else{clearTimeout(nextTimer);if(away&&Date.now()-away>60000){mix=Math.floor(Math.random()*233280);if(!typing&&stack.length===1)redraw()}}});
+  else{clearTimeout(nextTimer);if(away){settle(Infinity);if(!typing&&stack.length===1&&!player)redraw()}if(away&&Date.now()-away>60000){mix=Math.floor(Math.random()*233280);if(!typing&&stack.length===1)redraw()}}});
 try{tizen.application.getAppsInfo(function(list){list.forEach(function(a){if(/^youtube$/i.test(a.name))ytId=a.id})},function(){})}catch(e){}
 load();
