@@ -238,9 +238,11 @@ html.touch ::-webkit-scrollbar{display:none}
 html.touch *{-webkit-tap-highlight-color:transparent;user-select:none}html.touch input{user-select:text}
 html.touch .focus{outline:none;transform:none!important}html.touch .btn.focus{background:rgba(82,77,70,.8);color:#f5f3ef}html.touch .btn.on{background:#b9791a}
 html.touch .btn:active,html.touch .card:active,html.touch .line:active,html.touch .ep:active,html.touch .season:active{opacity:.6}
-#tback,#tpin,#tmid,#tsmall,#tbig{position:fixed;right:24px;top:24px;z-index:60;font:bold 34px sans-serif;color:#fff;background:rgba(0,0,0,.65);border:2px solid rgba(255,255,255,.35);border-radius:40px;padding:18px 34px;display:none}
+#tback,#tpin,#tmid,#tsmall,#tbig,#tdim,#tlit{position:fixed;right:24px;top:24px;z-index:60;font:bold 34px sans-serif;color:#fff;background:rgba(0,0,0,.65);border:2px solid rgba(255,255,255,.35);border-radius:40px;padding:18px 34px;display:none}
 html.touch #menubar span.focus{background:#34312c;color:#fff;border-color:transparent}html.touch #menubar span.on{border-color:#f2b63c}
 #tpin{right:260px}
 #tmid{right:560px}
-#tpin,#tmid,#tsmall,#tbig{top:auto;bottom:24px;font-size:28px;padding:14px 26px}#tbig{right:24px}#tsmall{right:190px}#tpin{right:390px}#tmid{right:650px}
-body.barred~#tpin,body.barred~#tmid,body.barred~#tsmall,body.barred~#tbig{bottom:250px}
+#tpin,#tmid,#tsmall,#tbig,#tdim,#tlit{top:auto;bottom:24px;font-size:28px;padding:14px 26px}#tbig{right:24px}#tsmall{right:190px}#tpin{right:390px}#tmid{right:650px}
+body.barred~#tpin,body.barred~#tmid,body.barred~#tsmall,body.barred~#tbig,body.barred~#tdim,body.barred~#tlit{bottom:250px}
+#tlit{right:860px}#tdim{right:1060px}
+html.touch #crt::after{display:none}

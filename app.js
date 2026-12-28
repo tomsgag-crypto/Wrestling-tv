@@ -570,7 +570,7 @@ function spotOf(i){var id=i._id||i.id,m=cache['meta'+id];
       if(spotKey!==id)return;var p=spot.querySelector('p'),sm=spot.querySelector('small');if(p)p.textContent=x.description||'';if(sm)sm.textContent=facts_(i,x)}).catch(function(){})},350)}
   return{key:id,title:i.name,sub:facts_(i,m),text:i.text||(m&&m.description)||'',pic:i.poster||'',wide:/^tt/.test(id)?'https://images.metahub.space/background/medium/'+id+'/img':''}}
 function facts_(i,m){return[i.note,(m&&(m.releaseInfo||m.year))||i.year,m&&m.imdbRating?'★ '+m.imdbRating:'',m?list(m.genres||m.genre):''].filter(Boolean).join('   •   ')}
-function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 21:55');
+function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 23:05');
   for(var i=0;i<LOOKS.length;i+=4)(function(set){var box=el('div','row looks','');
     grid.push(set.map(function(x){return{el:el('div','lk',lookTile(x),box),go:function(){setLook(x[0]);var rr=r,cc=c;show(looksPage);r=rr;c=cc;focus()}}}))})(LOOKS.slice(i,i+4))}
 document.body.classList.add('app-s');
@@ -756,6 +756,8 @@ if(TOUCH)(function(){
   /* head anchoring on or off (needs the glasses app built on 28 Dec or later) */
   var sizes=[];if(Native.resize)[['tsmall','Smaller',false],['tbig','Bigger',true]].forEach(function(x){
     var b=document.createElement('div');b.id=x[0];b.textContent=x[1];b.bigger=x[2];document.documentElement.appendChild(b);sizes.push(b)});
+  var lights=[];if(Native.light)[['tdim','Dimmer',false],['tlit','Brighter',true]].forEach(function(x){
+    var b=document.createElement('div');b.id=x[0];b.textContent=x[1];b.brighter=x[2];document.documentElement.appendChild(b);lights.push(b)});
   var pin=null,mid=null;if(Native.anchor){pin=document.createElement('div');pin.id='tpin';document.documentElement.appendChild(pin)}
   if(Native.recentre){mid=document.createElement('div');mid.id='tmid';mid.textContent='Recentre';document.documentElement.appendChild(mid)}
   function pinText(on){pin.textContent='Anchor: '+(on?'On':'Off')}
@@ -765,9 +767,10 @@ if(TOUCH)(function(){
     sizes.forEach(function(b){b.style.display=clear?'none':'block'});
     /* a screen made bigger than the display loses its edges, so pull the buttons in to where they still show */
     var z=Native.zoom?Math.max(1,Native.zoom()):1,ix=Math.round(960*(1-1/z)),iy=Math.round(540*(1-1/z));
-    back_.style.transform='translate('+-ix+'px,'+iy+'px)';[pin,mid].concat(sizes).forEach(function(b){if(b)b.style.transform='translate('+-ix+'px,'+-iy+'px)'})},300);
+    back_.style.transform='translate('+-ix+'px,'+iy+'px)';lights.forEach(function(b){b.style.display=playing&&!clear&&!menuItems?'block':'none'});[pin,mid].concat(sizes,lights).forEach(function(b){if(b)b.style.transform='translate('+-ix+'px,'+-iy+'px)'})},300);
   function tap(target){
     if(target===back_){press(10009);return}
+    if(lights.indexOf(target)>=0){Native.light(target.brighter);return}
     if(sizes.indexOf(target)>=0){Native.resize(target.bigger);return}
     if(mid&&target===mid){Native.recentre();return}
     if(pin&&target===pin){var on=!Native.anchored();Native.anchor(on);pinText(on);return}
