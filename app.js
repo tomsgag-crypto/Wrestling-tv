@@ -575,7 +575,7 @@ function spotOf(i){var id=i._id||i.id,m=cache['meta'+id];
       if(spotKey!==id)return;var p=spot.querySelector('p'),sm=spot.querySelector('small');if(p)p.textContent=x.description||'';if(sm)sm.textContent=facts_(i,x)}).catch(function(){})},350)}
   return{key:id,title:i.name,sub:facts_(i,m),text:i.text||(m&&m.description)||'',pic:i.poster||'',wide:/^tt/.test(id)?'https://images.metahub.space/background/medium/'+id+'/img':''}}
 function facts_(i,m){return[i.note,(m&&(m.releaseInfo||m.year))||i.year,m&&m.imdbRating?'★ '+m.imdbRating:'',m?list(m.genres||m.genre):''].filter(Boolean).join('   •   ')}
-function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 23:12');
+function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 23:30');
   for(var i=0;i<LOOKS.length;i+=4)(function(set){var box=el('div','row looks','');
     grid.push(set.map(function(x){return{el:el('div','lk',lookTile(x),box),go:function(){setLook(x[0]);var rr=r,cc=c;show(looksPage);r=rr;c=cc;focus()}}}))})(LOOKS.slice(i,i+4))}
 document.body.classList.add('app-s');
@@ -766,13 +766,16 @@ if(TOUCH)(function(){
   function pinText(on){pin.textContent='Anchor: '+(on?'On':'Off')}
   if(pin)pinText(Native.anchored());
   setInterval(function(){var clear=playing&&!menuItems&&bar.style.display!=='block';
-    back_.style.display=!clear&&(playing||menuItems||stack.length>1)?'block':'none';if(pin)pin.style.display=clear?'none':'block';if(mid)mid.style.display=clear||!Native.anchored()?'none':'block';
+    back_.style.display=clear?'none':'block';if(pin)pin.style.display=clear?'none':'block';if(mid)mid.style.display=clear||!Native.anchored()?'none':'block';
     sizes.forEach(function(b){b.style.display=clear?'none':'block'});
     /* a screen made bigger than the display loses its edges, so pull the buttons in to where they still show */
     var z=Native.zoom?Math.max(1,Native.zoom()):1,ix=Math.round(960*(1-1/z)),iy=Math.round(540*(1-1/z));
     back_.style.transform='translate('+-ix+'px,'+iy+'px)';[pin,mid].concat(sizes).forEach(function(b){if(b)b.style.transform='translate('+-ix+'px,'+-iy+'px)'})},300);
   function tap(target){
-    if(target===back_){press(10009);return}
+    if(target===back_){
+      /* on a first screen there is nothing to step back to: go to Home, or to the top of it, never out of the app */
+      if(!playing&&!menuItems&&!trailerBox&&!upNext&&stack.length<2){if(nav!=='home')section('home');else view.scrollTop=0;return}
+      press(10009);return}
     if(sizes.indexOf(target)>=0){Native.resize(target.bigger);return}
     if(mid&&target===mid){Native.recentre();return}
     if(pin&&target===pin){var on=!Native.anchored();Native.anchor(on);pinText(on);return}

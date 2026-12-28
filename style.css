@@ -246,3 +246,4 @@ html.touch #menubar span.focus{background:#34312c;color:#fff;border-color:transp
 body.barred~#tpin,body.barred~#tmid,body.barred~#tsmall,body.barred~#tbig,body.barred~#tdim,body.barred~#tlit{bottom:250px}
 #tlit{right:860px}#tdim{right:1060px}
 html.touch #crt::after{display:none}
+#tback{font-size:40px;padding:18px 44px;background:#b9791a;border-color:#f2b63c}
