@@ -575,7 +575,9 @@ function spotOf(i){var id=i._id||i.id,m=cache['meta'+id];
       if(spotKey!==id)return;var p=spot.querySelector('p'),sm=spot.querySelector('small');if(p)p.textContent=x.description||'';if(sm)sm.textContent=facts_(i,x)}).catch(function(){})},350)}
   return{key:id,title:i.name,sub:facts_(i,m),text:i.text||(m&&m.description)||'',pic:i.poster||'',wide:/^tt/.test(id)?'https://images.metahub.space/background/medium/'+id+'/img':''}}
 function facts_(i,m){return[i.note,(m&&(m.releaseInfo||m.year))||i.year,m&&m.imdbRating?'★ '+m.imdbRating:'',m?list(m.genres||m.genre):''].filter(Boolean).join('   •   ')}
-function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 23:35');
+function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 23:45');
+  var opts=el('div','row looks opts','');
+  grid.push([['scan',scanText],['lights',lightText]].map(function(o){var b=el('div','lk opt',esc(o[1]()),opts);b.id='opt-'+o[0];return{el:b,go:function(){cycle(o[0])}}}));
   for(var i=0;i<LOOKS.length;i+=4)(function(set){var box=el('div','row looks','');
     grid.push(set.map(function(x){return{el:el('div','lk',lookTile(x),box),go:function(){setLook(x[0]);var rr=r,cc=c;show(looksPage);r=rr;c=cc;focus()}}}))})(LOOKS.slice(i,i+4))}
 document.body.classList.add('app-s');
@@ -599,6 +601,16 @@ var LOOKS=[['classic','Classic','The one you started with','#1c1b1a','#f5f3ef','
   ['magazine','Magazine','Cream pages and serif headlines','#f3ede2','#191512','#c2261f','Playfair Display']];
 var HERO={cinema:1,magazine:1};
 function look(){var v;try{v=JSON.parse(localStorage.getItem('look'))}catch(e){}return LOOKS.some(function(x){return x[0]===v})?v:'classic'}
+/* scanlines and room lights, changed on the spot */
+var SCANS=['Normal','Thin','Off'],LIGHTS=['Full','Dim','Dark'];
+function setting(k){var n=+stored(k)||0;return n>0&&n<3?n:0}
+function applyRoom(){var h=document.documentElement.classList,a=setting('scan'),b=setting('lights');
+  h.toggle('scan-thin',a===1);h.toggle('scan-off',a===2);h.toggle('lit-1',b===1);h.toggle('lit-2',b===2)}
+function cycle(k){keep(k,(setting(k)+1)%3);applyRoom();
+  var b=document.getElementById('opt-'+k);if(b)b.textContent=k==='scan'?scanText():lightText()}
+function scanText(){return'Scanlines: '+SCANS[setting('scan')]}
+function lightText(){return'Lights: '+LIGHTS[setting('lights')]}
+applyRoom();
 function applyLook(){var b=document.body,v=look();LOOKS.forEach(function(x){b.classList.remove('look-'+x[0])});b.classList.remove('themed','spot');
   b.classList.add('look-'+v);if(v!=='classic')b.classList.add('themed')}
 function setLook(v){try{localStorage.setItem('look',JSON.stringify(v))}catch(e){}applyLook()}
@@ -719,7 +731,7 @@ function weather(){var t=TVS[look()],b=document.body;if(!t||!t.panes||document.h
 function strike(){var f=crt.querySelector('.flash');flashes.forEach(clearTimeout);
   flashes=[[0,.85,0],[90,.1,0],[190,1,0],[330,.55,.12],[470,0,.9]].map(function(s){return setTimeout(function(){f.style.transition=s[2]?'opacity '+s[2]+'s ease-out':'none';f.style.opacity=s[1]},s[0])})}
 setInterval(weather,500);
-var crt=document.createElement('div');crt.id='crt';crt.innerHTML='<div class="flash"></div><div class="rain"></div><div class="sky"></div><canvas class="fire" width="58" height="50"></canvas><div class="vfd"></div>';document.documentElement.appendChild(crt);
+var crt=document.createElement('div');crt.id='crt';crt.innerHTML='<div class="flash"></div><div class="rain"></div><div class="sky"></div><canvas class="fire" width="58" height="50"></canvas><div class="vfd"></div><div class="dim"></div>';document.documentElement.appendChild(crt);
 new MutationObserver(function(){var b=document.body,on=!!TVS[look()]&&(b.classList.contains('playing')||!!document.querySelector('iframe#player,iframe#trailer'));
   dressTv();var tv=!!TVS[look()]&&!on;if(b.classList.contains('tv')!==tv)b.classList.toggle('tv',tv);
   if(b.classList.contains('crt')!==on){b.classList.toggle('crt',on);vcrTick()}}).observe(document.body,{childList:true,attributes:true,attributeFilter:['class']});
@@ -763,6 +775,7 @@ if(TOUCH)(function(){
     var b=document.createElement('div');b.id=x[0];b.textContent=x[1];b.bigger=x[2];document.documentElement.appendChild(b);sizes.push(b)});
   var pin=null,mid=null;if(Native.anchor){pin=document.createElement('div');pin.id='tpin';document.documentElement.appendChild(pin)}
   if(Native.recentre){mid=document.createElement('div');mid.id='tmid';mid.textContent='Recentre';document.documentElement.appendChild(mid)}
+  var opts=[['tscan','scan',scanText],['tlit','lights',lightText]].map(function(o){var b=document.createElement('div');b.id=o[0];b.textContent=o[2]();document.documentElement.appendChild(b);return{el:b,key:o[1],text:o[2]}});
   function pinText(on){pin.textContent='Anchor: '+(on?'On':'Off')}
   if(pin)pinText(Native.anchored());
   setInterval(function(){var clear=playing&&!menuItems&&bar.style.display!=='block';
@@ -770,6 +783,7 @@ if(TOUCH)(function(){
     sizes.forEach(function(b){b.style.display=clear?'none':'block'});
     /* a screen made bigger than the display loses its edges, so pull the buttons in to where they still show */
     var z=Native.zoom?Math.max(1,Native.zoom()):1,ix=Math.round(960*(1-1/z)),iy=Math.round(540*(1-1/z));
+    opts.forEach(function(o){o.el.style.display=clear||!TVS[look()]?'none':'block';o.el.textContent=o.text();o.el.style.transform='translate('+ix+'px,'+-iy+'px)'});
     back_.style.transform='translate('+-ix+'px,'+iy+'px)';[pin,mid].concat(sizes).forEach(function(b){if(b)b.style.transform='translate('+-ix+'px,'+-iy+'px)'})},300);
   function tap(target){
     if(target===back_){
@@ -778,6 +792,7 @@ if(TOUCH)(function(){
       press(10009);return}
     if(sizes.indexOf(target)>=0){Native.resize(target.bigger);return}
     if(mid&&target===mid){Native.recentre();return}
+    for(var o=0;o<opts.length;o++)if(target===opts[o].el){cycle(opts[o].key);opts[o].el.textContent=opts[o].text();return}
     if(pin&&target===pin){var on=!Native.anchored();Native.anchor(on);pinText(on);return}
     if(upNext){press(13);return}
     if(menuItems){var rows=[].slice.call(menu.children),n=-1;rows.forEach(function(x,i){if(x.contains(target))n=i});

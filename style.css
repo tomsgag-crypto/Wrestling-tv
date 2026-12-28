@@ -238,11 +238,17 @@ html.touch ::-webkit-scrollbar{display:none}
 html.touch *{-webkit-tap-highlight-color:transparent;user-select:none}html.touch input{user-select:text}
 html.touch .focus{outline:none;transform:none!important}html.touch .btn.focus{background:rgba(82,77,70,.8);color:#f5f3ef}html.touch .btn.on{background:#b9791a}
 html.touch .btn:active,html.touch .card:active,html.touch .line:active,html.touch .ep:active,html.touch .season:active{opacity:.6}
-#tback,#tpin,#tmid,#tsmall,#tbig,#tdim,#tlit{position:fixed;right:24px;top:24px;z-index:60;font:bold 34px sans-serif;color:#fff;background:rgba(0,0,0,.65);border:2px solid rgba(255,255,255,.35);border-radius:40px;padding:18px 34px;display:none}
+#tback,#tpin,#tmid,#tsmall,#tbig,#tscan,#tlit{position:fixed;right:24px;top:24px;z-index:60;font:bold 34px sans-serif;color:#fff;background:rgba(0,0,0,.65);border:2px solid rgba(255,255,255,.35);border-radius:40px;padding:18px 34px;display:none}
 html.touch #menubar span.focus{background:#34312c;color:#fff;border-color:transparent}html.touch #menubar span.on{border-color:#f2b63c}
 #tpin{right:260px}
 #tmid{right:560px}
-#tpin,#tmid,#tsmall,#tbig,#tdim,#tlit{top:auto;bottom:24px;font-size:28px;padding:14px 26px}#tbig{right:24px}#tsmall{right:190px}#tpin{right:390px}#tmid{right:650px}
-body.barred~#tpin,body.barred~#tmid,body.barred~#tsmall,body.barred~#tbig,body.barred~#tdim,body.barred~#tlit{bottom:250px}
-#tlit{right:860px}#tdim{right:1060px}
+#tpin,#tmid,#tsmall,#tbig,#tscan,#tlit{top:auto;bottom:24px;font-size:28px;padding:14px 26px}#tbig{right:24px}#tsmall{right:190px}#tpin{right:390px}#tmid{right:650px}
+body.barred~#tpin,body.barred~#tmid,body.barred~#tsmall,body.barred~#tbig,body.barred~#tscan,body.barred~#tlit{bottom:250px}
+#tscan{right:auto;left:24px}#tlit{right:auto;left:330px}
 #tback{font-size:40px;padding:18px 44px;background:#b9791a;border-color:#f2b63c}
+html.scan-thin #crt::after{background:repeating-linear-gradient(rgba(0,0,0,.13) 0 1px,transparent 1px 3px)}
+html.scan-off #crt::after{display:none}
+#crt .dim{position:absolute;left:var(--tx);top:var(--ty);width:var(--tw);height:var(--th);border-radius:var(--tr);display:none}
+html.lit-1 #crt .dim{display:block;box-shadow:0 0 0 2500px rgba(0,0,0,.45)}
+html.lit-2 #crt .dim{display:block;box-shadow:0 0 0 2500px rgba(0,0,0,.78)}
+.row.looks.opts .lk.opt{height:auto;padding:18px 30px;font-size:30px;background:rgba(255,255,255,.12)}
