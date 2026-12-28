@@ -238,5 +238,6 @@ html.touch ::-webkit-scrollbar{display:none}
 html.touch *{-webkit-tap-highlight-color:transparent;user-select:none}html.touch input{user-select:text}
 html.touch .focus{outline:none;transform:none!important}html.touch .btn.focus{background:rgba(82,77,70,.8);color:#f5f3ef}html.touch .btn.on{background:#b9791a}
 html.touch .btn:active,html.touch .card:active,html.touch .line:active,html.touch .ep:active,html.touch .season:active{opacity:.6}
-#tback{position:fixed;right:24px;top:24px;z-index:60;font:bold 34px sans-serif;color:#fff;background:rgba(0,0,0,.65);border:2px solid rgba(255,255,255,.35);border-radius:40px;padding:18px 34px;display:none}
+#tback,#tpin{position:fixed;right:24px;top:24px;z-index:60;font:bold 34px sans-serif;color:#fff;background:rgba(0,0,0,.65);border:2px solid rgba(255,255,255,.35);border-radius:40px;padding:18px 34px;display:none}
 html.touch #menubar span.focus{background:#34312c;color:#fff;border-color:transparent}html.touch #menubar span.on{border-color:#f2b63c}
+#tpin{right:260px}
