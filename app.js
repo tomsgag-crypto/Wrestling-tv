@@ -575,7 +575,7 @@ function spotOf(i){var id=i._id||i.id,m=cache['meta'+id];
       if(spotKey!==id)return;var p=spot.querySelector('p'),sm=spot.querySelector('small');if(p)p.textContent=x.description||'';if(sm)sm.textContent=facts_(i,x)}).catch(function(){})},350)}
   return{key:id,title:i.name,sub:facts_(i,m),text:i.text||(m&&m.description)||'',pic:i.poster||'',wide:/^tt/.test(id)?'https://images.metahub.space/background/medium/'+id+'/img':''}}
 function facts_(i,m){return[i.note,(m&&(m.releaseInfo||m.year))||i.year,m&&m.imdbRating?'★ '+m.imdbRating:'',m?list(m.genres||m.genre):''].filter(Boolean).join('   •   ')}
-function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 23:45');
+function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 23:58');
   var opts=el('div','row looks opts','');
   grid.push([['scan',scanText],['lights',lightText]].map(function(o){var b=el('div','lk opt',esc(o[1]()),opts);b.id='opt-'+o[0];return{el:b,go:function(){cycle(o[0])}}}));
   for(var i=0;i<LOOKS.length;i+=4)(function(set){var box=el('div','row looks','');
@@ -703,29 +703,17 @@ function hangRain(box,panes){box.innerHTML='';if(!panes)return;sheets=sheets||[r
     sheets.forEach(function(u,n){var d=el('i','fall'+n,'',w);d.style.backgroundImage='url('+u+')';d.style.height=(p[3]+1500)+'px';d.style.width=(p[2]+240)+'px'})})}
 /* top floor: flying cars crossing the windows, drawn once and slid across by the graphics chip */
 /* height, size, seconds to cross, head start, heading */
-/* flying traffic: each car runs along a line in depth, towards you (nose and headlights) or away (tail lights).
-   [far x, far y, near x, near y, seconds, head start, towards(1) or away(-1)] */
-var FLIGHTS=[[900,330,120,40,10,1,1],[1020,310,2150,90,12,6,1],[870,350,200,330,17,12,1],[1090,340,1980,470,19,3,1],[940,290,520,-140,13,9,1],
-  [1010,300,1760,-130,16,15,-1],[880,330,60,200,12,4,-1],[1080,330,2120,300,14,8,-1],[780,250,460,-90,23,19,-1],[1200,260,2050,-40,18,11,1]];
-function flightPath(f,n){
-  var near=3.4,far=.12,out='',i,steps=14;
-  for(i=0;i<=steps;i++){var t=i/steps,u=f[6]>0?t:1-t,z=1/far+(1/near-1/far)*u,sc=1/z,k=(sc-far)/(near-far),
-    x=f[0]+(f[2]-f[0])*k,y=f[1]+(f[3]-f[1])*k;
-    out+=(t*100).toFixed(2)+'%{transform:translate('+Math.round(x-180)+'px,'+Math.round(y-110)+'px) scale('+(sc*.78).toFixed(3)+');opacity:'+Math.min(1,.25+(sc-far)*3).toFixed(2)+'}'}
-  return'@keyframes fly'+n+'{'+out+'}'}
-var carTimer=0;
-function sendCar(box){
-  if(!document.hidden&&box.offsetWidth){
-    var n=Math.floor(Math.random()*FLIGHTS.length),f=FLIGHTS[n],c=el('div','car','',box),s=c.style,secs=Math.max(9,f[4]);
-    s.animationName='fly'+n;s.animationDuration=secs+'s';s.animationIterationCount='1';s.animationFillMode='both';
-    var i=el('img','','',c);i.src=PAGES+(f[6]>0?'carf':'carr')+'.webp?v=3';if(f[2]>f[0])i.style.transform='scaleX(-1)';
-    setTimeout(function(){if(c.parentNode)c.parentNode.removeChild(c)},secs*1000+300)}
-  carTimer=setTimeout(function(){sendCar(box)},14000+Math.random()*31000)}
-function hangCars(box,sky){clearTimeout(carTimer);box.innerHTML='';if(!sky){box.style.display='none';return}box.style.display='block';
+/* traffic a long way off: tiny lights streaming across the top of the window, one way on each level */
+function farLane(seed,dir){var c=document.createElement('canvas');c.width=1200;c.height=16;var g=c.getContext('2d'),x=10,n=seed;
+  function rnd(){n=(n*9301+49297)%233280;return n/233280}
+  while(x<1170){var y=5+rnd()*5,w=4+rnd()*3,head=dir>0?x+w:x,tail=dir>0?x-13:x+w+13,t=g.createLinearGradient(head,0,tail,0),col=dir>0?'205,232,255':'255,128,96';
+    t.addColorStop(0,'rgba('+col+',.75)');t.addColorStop(1,'rgba('+col+',0)');g.fillStyle=t;g.fillRect(Math.min(head,tail),y,Math.abs(head-tail),1.5);
+    g.fillStyle='rgba('+col+',.28)';g.fillRect(head-3,y-1.5,6,4.5);g.fillStyle='#fff';g.fillRect(head-1,y,2,1.5);x+=26+rnd()*46}
+  return c.toDataURL()}
+function hangCars(box,sky){box.innerHTML='';if(!sky){box.style.display='none';return}box.style.display='block';
   box.style.clipPath="path('"+sky.map(function(r){return'M'+r[0]+' '+r[1]+'h'+r[2]+'v'+r[3]+'h-'+r[2]+'z'}).join('')+"')";
-  el('style','',FLIGHTS.map(flightPath).join(''),box);
-  (new Image()).src=PAGES+'carf.webp?v=3';(new Image()).src=PAGES+'carr.webp?v=3';
-  carTimer=setTimeout(function(){sendCar(box)},3000)}
+  [[116,1,75,.9,7],[142,-1,58,1,31],[172,1,96,.55,83]].forEach(function(l){var d=el('div','lane','',box),s=d.style;
+    s.top=l[0]+'px';s.opacity=l[3];s.backgroundImage='url('+farLane(l[4],l[1])+')';s.animationName=l[1]>0?'farr':'farl';s.animationDuration=l[2]+'s'})}
 function weather(){var t=TVS[look()],b=document.body;if(!t||!t.panes||document.hidden||!(b.classList.contains('tv')||b.classList.contains('crt'))){strikeAt=0;return}
   var now=Date.now();if(!strikeAt)strikeAt=now+2500;if(now>strikeAt){strikeAt=now+7000+Math.random()*13000;strike()}}
 function strike(){var f=crt.querySelector('.flash');flashes.forEach(clearTimeout);

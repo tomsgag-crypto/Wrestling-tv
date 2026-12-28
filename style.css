@@ -252,3 +252,6 @@ html.scan-off #crt::after{display:none}
 html.lit-1 #crt .dim{display:block;box-shadow:0 0 0 2500px rgba(0,0,0,.45)}
 html.lit-2 #crt .dim{display:block;box-shadow:0 0 0 2500px rgba(0,0,0,.78)}
 .row.looks.opts .lk.opt{height:auto;padding:18px 30px;font-size:30px;background:rgba(255,255,255,.12)}
+#crt .lane{position:absolute;left:0;width:3120px;height:16px;background-repeat:repeat-x;will-change:transform;animation:60s linear infinite}
+@keyframes farr{from{transform:translate3d(-1200px,0,0)}to{transform:translate3d(0,0,0)}}
+@keyframes farl{from{transform:translate3d(0,0,0)}to{transform:translate3d(-1200px,0,0)}}
