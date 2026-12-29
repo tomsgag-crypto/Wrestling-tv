@@ -255,3 +255,8 @@ html.lit-2 #crt .dim{display:block;box-shadow:0 0 0 2500px rgba(0,0,0,.78)}
 #crt .lane{position:absolute;left:0;width:3120px;height:16px;background-repeat:repeat-x;will-change:transform;animation:60s linear infinite}
 @keyframes farr{from{transform:translate3d(-1200px,0,0)}to{transform:translate3d(0,0,0)}}
 @keyframes farl{from{transform:translate3d(0,0,0)}to{transform:translate3d(-1200px,0,0)}}
+/* wraparound rooms: the page is see-through outside the screen */
+html.wrap{background:linear-gradient(transparent,transparent)}
+html.wrap #crt .vfd{display:none}
+html.wrap #crt .dim,html.wrap.lit-1 #crt .dim,html.wrap.lit-2 #crt .dim{display:block;box-shadow:0 0 0 12px #0b0c11,0 0 0 14px rgba(120,225,255,.55),0 0 34px 16px rgba(20,120,255,.28)}
+html.wrap-rain #crt .dim,html.wrap-rain.lit-1 #crt .dim,html.wrap-rain.lit-2 #crt .dim{box-shadow:0 0 0 14px #1c0f08,0 0 0 16px rgba(200,140,80,.55),0 24px 40px 14px rgba(0,0,0,.55)}
