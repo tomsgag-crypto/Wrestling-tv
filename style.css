@@ -73,6 +73,8 @@ body.look-telly{--bg:#1f2a22;--fg:#fff;--accent:#39ff5a;--on:#04160a;--panel:#3a
 body.look-tv90{--bg:#14151d;--fg:#fff;--accent:#7db4ff;--on:#04102a;--panel:#2a2d3d;--muted:#b8c4e6;--head:sans-serif;--font:sans-serif;--radius:10px}
 body.look-bed80{--bg:#24150c;--fg:#fff;--accent:#ffb347;--on:#1f1000;--panel:#4a2f1b;--muted:#e8cfa6;--head:sans-serif;--font:sans-serif;--radius:10px}
 body.look-fire{--bg:#10231c;--fg:#fff;--accent:#ffb050;--on:#1f0d00;--panel:#23463a;--muted:#d9e8d0;--head:sans-serif;--font:sans-serif;--radius:10px}
+body.look-xmas{--bg:#210c0e;--fg:#fff;--accent:#ffcf6a;--on:#201400;--panel:#43181c;--muted:#ecd3c4;--head:sans-serif;--font:sans-serif;--radius:10px}
+body.look-cabin{--bg:#1d120a;--fg:#fff;--accent:#ffb066;--on:#1f0e00;--panel:#3d2816;--muted:#e8d2b4;--head:sans-serif;--font:sans-serif;--radius:10px}
 body.look-space{--bg:#0a0f2c;--fg:#fff;--accent:#6fb8ff;--on:#04122a;--panel:#1c2657;--muted:#bcd0ff;--head:sans-serif;--font:sans-serif;--radius:10px}
 body.look-horror{--bg:#170d0b;--fg:#fff;--accent:#ff8a2a;--on:#1c0a00;--panel:#38201a;--muted:#e6c3ae;--head:sans-serif;--font:sans-serif;--radius:10px}
 body.look-den{--bg:#3a1d16;--fg:#fff;--accent:#ffb45c;--on:#2a1200;--panel:#5e3327;--muted:#ffdcc4;--head:sans-serif;--font:sans-serif;--radius:10px}
@@ -166,6 +168,10 @@ body.playing #menubar{display:none!important}
 #crt .pane{position:absolute;overflow:hidden}
 #crt .pane i{position:absolute;left:0;top:-1500px;background-repeat:repeat;will-change:transform;animation:fall 1.9s linear infinite}
 #crt .pane i.fall1{animation-duration:2.9s}
+#crt .snow{position:absolute;left:0;top:0;width:1920px;height:1080px;display:none}
+#crt .snow i{position:absolute;left:0;top:-480px;width:1920px;height:1560px;background-repeat:repeat;will-change:transform;animation:snow 9s linear infinite}
+#crt .snow i.flake1{animation-duration:5.5s}
+@keyframes snow{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,480px,0)}}
 #crt .sky{position:absolute;left:0;top:0;width:1920px;height:1080px;display:none}
 #crt .car{position:absolute;left:0;top:0;will-change:transform,opacity;animation:none 15s linear infinite}
 #crt .car img{display:block;width:360px;height:auto}
