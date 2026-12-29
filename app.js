@@ -586,7 +586,7 @@ function spotOf(i){var id=i._id||i.id,m=cache['meta'+id];
       if(spotKey!==id)return;var p=spot.querySelector('p'),sm=spot.querySelector('small');if(p)p.textContent=x.description||'';if(sm)sm.textContent=facts_(i,x)}).catch(function(){})},350)}
   return{key:id,title:i.name,sub:facts_(i,m),text:i.text||(m&&m.description)||'',pic:i.poster||'',wide:/^tt/.test(id)?'https://images.metahub.space/background/medium/'+id+'/img':''}}
 function facts_(i,m){return[i.note,(m&&(m.releaseInfo||m.year))||i.year,m&&m.imdbRating?'★ '+m.imdbRating:'',m?list(m.genres||m.genre):''].filter(Boolean).join('   •   ')}
-function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 29 Dec 19:30'+(window.Native&&Native.version?' · app '+Native.version():''));
+function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 29 Dec 23:05'+(window.Native&&Native.version?' · app '+Native.version():''));
   var opts=el('div','row looks opts','');
   grid.push([['scan',scanText],['lights',lightText]].map(function(o){var b=el('div','lk opt',esc(o[1]()),opts);b.id='opt-'+o[0];return{el:b,go:function(){cycle(o[0])}}}));
   for(var i=0;i<LOOKS.length;i+=4)(function(set){var box=el('div','row looks','');
@@ -613,6 +613,9 @@ var LOOKS=[['classic','Classic','The one you started with','#1c1b1a','#f5f3ef','
   ['wall','Poster Wall','Nothing but big posters','#08080a','#eee','#27d3a2','sans-serif'],
   ['magazine','Magazine','Cream pages and serif headlines','#f3ede2','#191512','#c2261f','Playfair Display']];
 var HERO={cinema:1,magazine:1};
+/* the train only exists as a room all round you, so it is offered only by a glasses app that carries it */
+if(window.Native&&Native.rooms&&String(Native.rooms()).split(',').indexOf('train')>=0)LOOKS.splice(LOOKS.findIndex(function(x){return x[0]==='cabin'})+1,0,
+  ['train','Winter Train','Snowy mountains, a Christmas village and the sea go past','linear-gradient(120deg,#4a1c0c,#1d3b63)','#ffc87a','#1c0f08','VT323']);
 function look(){var v;try{v=JSON.parse(localStorage.getItem('look'))}catch(e){}return LOOKS.some(function(x){return x[0]===v})?v:'classic'}
 /* scanlines and room lights, changed on the spot */
 var SCANS=['Normal','Thin','Off'],LIGHTS=['Full','Dim','Dark'];
@@ -684,11 +687,11 @@ function paintStage(){paintMenu();var v=look(),menu=isMenu(grid[0])?grid[0]:null
   if(v==='wheel'){stage.querySelector('.art').style.backgroundImage=css_(now.pic);stage.querySelector('.big').style.backgroundImage=css_(now.pic)}}
 /* in the list-shaped looks, up and down walk the films and left and right change list */
 /* each TV: its picture, where the screen is, and where the recorder's display is */
-var TVS={xmas:{img:'xmas',x:612,y:245,w:697,h:386,r:14,v:[795,972,330,80],fire:[1678,563,349,315],snow:1},cabin:{img:'cabin',x:580,y:228,w:761,h:422,r:14,v:[795,972,330,80],fire:[1744,576,381,344],snow:1},telly:{img:'crt',x:112,y:44,w:1472,h:828,r:44,v:[1116,944,396,96]},tv90:{img:'tv90',x:288,y:60,w:1344,h:756,r:30,v:[1210,964,330,80]},
+var TVS={train:{img:'train',x:610,y:362,w:700,h:388,r:14,v:[795,972,330,80]},xmas:{img:'xmas',x:612,y:245,w:697,h:386,r:14,v:[795,972,330,80],fire:[1678,563,349,315],snow:1},cabin:{img:'cabin',x:580,y:228,w:761,h:422,r:14,v:[795,972,330,80],fire:[1744,576,381,344],snow:1},telly:{img:'crt',x:112,y:44,w:1472,h:828,r:44,v:[1116,944,396,96]},tv90:{img:'tv90',x:288,y:60,w:1344,h:756,r:30,v:[1210,964,330,80]},
   bed80:{img:'bed80',x:480,y:220,w:960,h:540,r:26,v:[972,884,330,80]},fire:{img:'fire',x:190,y:170,w:1040,h:585,r:26,v:[738,876,330,80],fire:[1505,672,290,246]},space:{img:'space',x:540,y:360,w:840,h:472,r:26,v:[950,912,330,80]},horror:{img:'horror',x:690,y:170,w:1040,h:585,r:26,v:[1238,876,330,80]},den:{img:'den',x:190,y:170,w:1040,h:585,r:26,v:[738,876,330,80]},city:{img:'city',x:850,y:230,w:880,h:495,r:26,v:[1312,846,330,80],panes:[[40,40,354,254],[406,40,354,254],[40,306,354,594],[406,306,354,594]]},penthouse:{img:'penthouse',x:530,y:400,w:860,h:484,r:18,v:[795,932,330,80],sky:[[262,94,168,752],[452,94,1016,288],[1490,94,170,752],[452,382,58,464],[1410,382,58,464]],rain:[[262,94,168,752],[452,94,1016,288],[1490,94,170,752],[452,382,58,464],[1410,382,58,464]]},neon:{img:'neon',x:480,y:220,w:960,h:540,r:26,v:[972,884,330,80]}};
 var dressed='';
 /* glasses only: these rooms surround you, drawn by the app itself behind a plain screen */
-var WRAP={xmas:'xmas',cabin:'cabin',telly:'telly',tv90:'tv90',bed80:'bed80',fire:'fire',space:'space',horror:'horror',den:'den',penthouse:'top',city:'rain',neon:'neon'},WRAPGEO={x:360,y:230,w:1200,h:675,r:18},FLAT={};
+var WRAP={train:'train',xmas:'xmas',cabin:'cabin',telly:'telly',tv90:'tv90',bed80:'bed80',fire:'fire',space:'space',horror:'horror',den:'den',penthouse:'top',city:'rain',neon:'neon'},WRAPGEO={x:360,y:230,w:1200,h:675,r:18},FLAT={};
 /* a glasses app too old to list its rooms only has the first two */
 function wraps(id){var n=window.Native,room=n&&n.room&&n.anchored()&&WRAP[id]||'';if(!room)return'';var has=n.rooms?String(n.rooms()).split(','):['top','rain'];return has.indexOf(room)<0?'':room}
 function tvPicture(t){return PAGES+t.img+'.webp?v=21'}
