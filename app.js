@@ -586,7 +586,7 @@ function spotOf(i){var id=i._id||i.id,m=cache['meta'+id];
       if(spotKey!==id)return;var p=spot.querySelector('p'),sm=spot.querySelector('small');if(p)p.textContent=x.description||'';if(sm)sm.textContent=facts_(i,x)}).catch(function(){})},350)}
   return{key:id,title:i.name,sub:facts_(i,m),text:i.text||(m&&m.description)||'',pic:i.poster||'',wide:/^tt/.test(id)?'https://images.metahub.space/background/medium/'+id+'/img':''}}
 function facts_(i,m){return[i.note,(m&&(m.releaseInfo||m.year))||i.year,m&&m.imdbRating?'★ '+m.imdbRating:'',m?list(m.genres||m.genre):''].filter(Boolean).join('   •   ')}
-function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 29 Dec 19:10'+(window.Native&&Native.version?' · app '+Native.version():''));
+function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 29 Dec 19:30'+(window.Native&&Native.version?' · app '+Native.version():''));
   var opts=el('div','row looks opts','');
   grid.push([['scan',scanText],['lights',lightText]].map(function(o){var b=el('div','lk opt',esc(o[1]()),opts);b.id='opt-'+o[0];return{el:b,go:function(){cycle(o[0])}}}));
   for(var i=0;i<LOOKS.length;i+=4)(function(set){var box=el('div','row looks','');
@@ -691,7 +691,7 @@ var dressed='';
 var WRAP={xmas:'xmas',cabin:'cabin',telly:'telly',tv90:'tv90',bed80:'bed80',fire:'fire',space:'space',horror:'horror',den:'den',penthouse:'top',city:'rain',neon:'neon'},WRAPGEO={x:360,y:230,w:1200,h:675,r:18},FLAT={};
 /* a glasses app too old to list its rooms only has the first two */
 function wraps(id){var n=window.Native,room=n&&n.room&&n.anchored()&&WRAP[id]||'';if(!room)return'';var has=n.rooms?String(n.rooms()).split(','):['top','rain'];return has.indexOf(room)<0?'':room}
-function tvPicture(t){return PAGES+t.img+'.webp?v=20'}
+function tvPicture(t){return PAGES+t.img+'.webp?v=21'}
 function dressTv(){var id=look(),t=TVS[id],room=t?wraps(id):'',key=id+'/'+room;if(dressed===key)return;dressed=key;
   var h=document.documentElement;h.classList.toggle('wrap',!!room);h.classList.toggle('wrap-rain',room==='rain');h.classList.toggle('wrap-set',!!room&&room!=='rain'&&room!=='top');
   if(window.Native&&Native.room){Native.room(room);Native.lights(setting('lights'))}
@@ -733,7 +733,7 @@ function snowSheet(n,size,alpha){var cv=document.createElement('canvas');cv.widt
 var flakes=null;
 /* the mask is white wherever the outdoors shows, so nothing falls in front of the curtains or furniture */
 function hangSnow(box,room){box.innerHTML='';if(!room){box.style.display='none';return}box.style.display='block';
-  var m='url('+PAGES+room+'_snow.png?v=21)';box.style.webkitMaskImage=box.style.maskImage=m;box.style.webkitMaskSize=box.style.maskSize='1920px 1080px';
+  var m='url('+PAGES+room+'_snow.png?v=22)';box.style.webkitMaskImage=box.style.maskImage=m;box.style.webkitMaskSize=box.style.maskSize='1920px 1080px';
   flakes=flakes||[snowSheet(60,1.5,.75),snowSheet(22,2.8,.95)];flakes.forEach(function(u,n){el('i','flake'+n,'',box).style.backgroundImage='url('+u+')'})}
 /* traffic a long way off: tiny lights streaming across the top of the window, one way on each level */
 function farLane(seed,dir){var c=document.createElement('canvas');c.width=1200;c.height=16;var g=c.getContext('2d'),x=10,n=seed;
