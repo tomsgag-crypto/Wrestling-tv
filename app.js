@@ -575,7 +575,7 @@ function spotOf(i){var id=i._id||i.id,m=cache['meta'+id];
       if(spotKey!==id)return;var p=spot.querySelector('p'),sm=spot.querySelector('small');if(p)p.textContent=x.description||'';if(sm)sm.textContent=facts_(i,x)}).catch(function(){})},350)}
   return{key:id,title:i.name,sub:facts_(i,m),text:i.text||(m&&m.description)||'',pic:i.poster||'',wide:/^tt/.test(id)?'https://images.metahub.space/background/medium/'+id+'/img':''}}
 function facts_(i,m){return[i.note,(m&&(m.releaseInfo||m.year))||i.year,m&&m.imdbRating?'★ '+m.imdbRating:'',m?list(m.genres||m.genre):''].filter(Boolean).join('   •   ')}
-function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 29 Dec 16:40'+(window.Native&&Native.version?' · app '+Native.version():''));
+function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 29 Dec 17:45'+(window.Native&&Native.version?' · app '+Native.version():''));
   var opts=el('div','row looks opts','');
   grid.push([['scan',scanText],['lights',lightText]].map(function(o){var b=el('div','lk opt',esc(o[1]()),opts);b.id='opt-'+o[0];return{el:b,go:function(){cycle(o[0])}}}));
   for(var i=0;i<LOOKS.length;i+=4)(function(set){var box=el('div','row looks','');
@@ -680,7 +680,7 @@ var dressed='';
 var WRAP={xmas:'xmas',cabin:'cabin',telly:'telly',tv90:'tv90',bed80:'bed80',fire:'fire',space:'space',horror:'horror',den:'den',penthouse:'top',city:'rain',neon:'neon'},WRAPGEO={x:360,y:230,w:1200,h:675,r:18},FLAT={};
 /* a glasses app too old to list its rooms only has the first two */
 function wraps(id){var n=window.Native,room=n&&n.room&&n.anchored()&&WRAP[id]||'';if(!room)return'';var has=n.rooms?String(n.rooms()).split(','):['top','rain'];return has.indexOf(room)<0?'':room}
-function tvPicture(t){return PAGES+t.img+'.webp?v=19'}
+function tvPicture(t){return PAGES+t.img+'.webp?v=20'}
 function dressTv(){var id=look(),t=TVS[id],room=t?wraps(id):'',key=id+'/'+room;if(dressed===key)return;dressed=key;
   var h=document.documentElement;h.classList.toggle('wrap',!!room);h.classList.toggle('wrap-rain',room==='rain');h.classList.toggle('wrap-set',!!room&&room!=='rain'&&room!=='top');
   if(window.Native&&Native.room){Native.room(room);Native.lights(setting('lights'))}
