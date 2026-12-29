@@ -260,3 +260,5 @@ html.wrap{background:linear-gradient(transparent,transparent)}
 html.wrap #crt .vfd{display:none}
 html.wrap #crt .dim,html.wrap.lit-1 #crt .dim,html.wrap.lit-2 #crt .dim{display:block;box-shadow:0 0 0 12px #0b0c11,0 0 0 14px rgba(120,225,255,.55),0 0 34px 16px rgba(20,120,255,.28)}
 html.wrap-rain #crt .dim,html.wrap-rain.lit-1 #crt .dim,html.wrap-rain.lit-2 #crt .dim{box-shadow:0 0 0 14px #1c0f08,0 0 0 16px rgba(200,140,80,.55),0 24px 40px 14px rgba(0,0,0,.55)}
+/* rooms with a real television drawn around the screen: just a thin dark edge to the glass */
+html.wrap-set #crt .dim,html.wrap-set.lit-1 #crt .dim,html.wrap-set.lit-2 #crt .dim{display:block;box-shadow:0 0 0 5px #050506,0 0 18px 6px rgba(0,0,0,.55)}
