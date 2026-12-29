@@ -575,7 +575,7 @@ function spotOf(i){var id=i._id||i.id,m=cache['meta'+id];
       if(spotKey!==id)return;var p=spot.querySelector('p'),sm=spot.querySelector('small');if(p)p.textContent=x.description||'';if(sm)sm.textContent=facts_(i,x)}).catch(function(){})},350)}
   return{key:id,title:i.name,sub:facts_(i,m),text:i.text||(m&&m.description)||'',pic:i.poster||'',wide:/^tt/.test(id)?'https://images.metahub.space/background/medium/'+id+'/img':''}}
 function facts_(i,m){return[i.note,(m&&(m.releaseInfo||m.year))||i.year,m&&m.imdbRating?'★ '+m.imdbRating:'',m?list(m.genres||m.genre):''].filter(Boolean).join('   •   ')}
-function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 29 Dec 13:10');
+function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 29 Dec 16:40'+(window.Native&&Native.version?' · app '+Native.version():''));
   var opts=el('div','row looks opts','');
   grid.push([['scan',scanText],['lights',lightText]].map(function(o){var b=el('div','lk opt',esc(o[1]()),opts);b.id='opt-'+o[0];return{el:b,go:function(){cycle(o[0])}}}));
   for(var i=0;i<LOOKS.length;i+=4)(function(set){var box=el('div','row looks','');
@@ -785,6 +785,23 @@ if(TOUCH)(function(){
   var opts=[['tscan','scan',scanText],['tlit','lights',lightText]].map(function(o){var b=document.createElement('div');b.id=o[0];b.textContent=o[2]();document.documentElement.appendChild(b);return{el:b,key:o[1],text:o[2]}});
   function pinText(on){pin.textContent='Anchor: '+(on?'On':'Off')}
   if(pin)pinText(Native.anchored());
+  /* newer glasses app: it draws these buttons, and the headings, fixed in front of you instead of on the TV */
+  var hud=Native.hud?'':null;
+  if(hud!==null){
+    document.documentElement.classList.add('hud');
+    window.__hud=function(id){touched=true;
+      if(id.indexOf('nav:')===0){if(trailerBox)closeTrailer();section(id.slice(4));return}
+      var b=document.getElementById(id);if(b)tap(b)}}
+  function paintHud(clear){
+    var top=[],low=[];
+    if(!playing&&!menuItems&&!upNext&&!trailerBox&&key)top=[['Home'],['Films'],['TV Shows'],['Live'],['Search'],['Looks']].map(function(t,n){return['nav:'+NAVS[n],t[0],nav===NAVS[n]]});
+    if(!clear){
+      var add=function(b,label){if(b)low.push([b.id,label||b.textContent])};
+      add(back_);
+      if(TVS[look()])opts.forEach(function(o){add(o.el,o.text())});
+      add(pin);if(Native.anchored())add(mid);sizes.forEach(function(b){add(b)})}
+    var now_=JSON.stringify({top:top,low:low,raise:bar.style.display==='block'});
+    if(now_!==hud){hud=now_;Native.hud(now_)}}
   setInterval(function(){var clear=playing&&!menuItems&&bar.style.display!=='block';
     back_.style.display=clear?'none':'block';if(pin)pin.style.display=clear?'none':'block';if(mid)mid.style.display=clear||!Native.anchored()?'none':'block';
     sizes.forEach(function(b){b.style.display=clear?'none':'block'});
@@ -792,7 +809,8 @@ if(TOUCH)(function(){
     var z=Native.zoom?Math.max(1,Native.zoom()):1,ix=Math.round(960*(1-1/z)),iy=Math.round(540*(1-1/z));
     dressTv();
     opts.forEach(function(o){o.el.style.display=clear||!TVS[look()]?'none':'block';o.el.textContent=o.text();o.el.style.transform='translate('+ix+'px,'+-iy+'px)'});
-    back_.style.transform='translate('+-ix+'px,'+iy+'px)';[pin,mid].concat(sizes).forEach(function(b){if(b)b.style.transform='translate('+-ix+'px,'+-iy+'px)'})},300);
+    back_.style.transform='translate('+-ix+'px,'+iy+'px)';[pin,mid].concat(sizes).forEach(function(b){if(b)b.style.transform='translate('+-ix+'px,'+-iy+'px)'});
+    if(hud!==null)paintHud(clear)},300);
   function tap(target){
     if(target===back_){
       /* on a first screen there is nothing to step back to: go to Home, or to the top of it, never out of the app */
