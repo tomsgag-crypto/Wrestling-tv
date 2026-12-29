@@ -9,10 +9,41 @@ function say(t){toast.textContent=t;toast.style.display='block';clearTimeout(toa
 function key_(t){return String(t).replace(/^[^A-Za-z0-9]+/,'').replace(/^(the|a|an)\s+/i,'').toLowerCase()}
 
 /* ---- the film list ---- */
+/* ---- his own groupings on top of the film collections ----
+   JOIN puts several collections together in place of the separate ones; UNIVERSES adds a folder and keeps them.
+   Each is [name, collection numbers, extra titles that belong to no collection]. */
+var JOIN=[
+  ['Alien',[8091,135416,1434946],[]],
+  ['The Lord of the Rings and The Hobbit',[119,121938],['The Lord of the Rings: The War of the Rohirrim']],
+  ['Evil Dead',[1960,1826734],[]],
+  ['Halloween',[91361,126209],[]],
+  ['Mortal Kombat',[9818,931431],[]],
+  ['Pet Sematary',[10789,830781],[]],
+  ['Star Wars',[10],['Rogue One: A Star Wars Story','Solo: A Star Wars Story','Star Wars: The Clone Wars','The Mandalorian and Grogu']],
+  ['The Lion King',[94032,762512],[]],
+  ['The Strangers',[487765,1172926],[]],
+  ['The Texas Chainsaw Massacre',[111751,425175],[]]];
+var UNIVERSES=[
+  ['Marvel Cinematic Universe',[131292,131296,131295,86311,284433,422834,618529,529892,623911,531241],
+    ['The Incredible Hulk','Black Widow','Shang-Chi and the Legend of the Ten Rings','Eternals','Deadpool & Wolverine','Thunderbolts*','The Fantastic 4: First Steps']],
+  ['DC Extended Universe',[209131,531242,468552,573693,724848],
+    ['Justice League (2017)','Zack Snyder\'s Justice League','Birds of Prey (and the Fantabulous Emancipation of One Harley Quinn)','Black Adam','The Flash (2023)','Blue Beetle']],
+  ['DC Animated',[421904,876125,256287,334996,290933,466894,386162,1313822],
+    ['Batman and Harley Quinn','Batman vs Teenage Mutant Ninja Turtles','Batman: Assault on Arkham','Batman: Gotham Knight','Batman: Gotham by Gaslight','Batman: The Dark Knight Returns','Batman: The Killing Joke','Constantine: City of Demons - The Movie','Green Lantern: Emerald Knights','Suicide Squad: Hell to Pay','Superman/Shazam!: The Return of Black Adam','Superman: Doomsday','The Death and Return of Superman']],
+  ['Batman',[120794,263,948485],[]],
+  ['Spider-Man, all of them',[556,125574,531241,573436],[]],
+  ['X-Men Universe',[748,453993,448150],['The New Mutants']],
+  ['Wizarding World',[1241,435259],[]],
+  ['The Conjuring Universe',[313086,402074,968052,1533646],[]],
+  ['Monsterverse',[1767969,535313,1539140],[]]];
+/* a title followed by (year) only matches that year */
+function inGroup(f,g){if(f.col&&g[1].indexOf(f.col)>=0)return true;
+  return g[2].some(function(t){var y=/ \((\d{4})\)$/.exec(t);if(y)t=t.slice(0,y.index);return key_(t)===f.sort&&(!y||String(f.y)===y[1])})}
+function join(){films.forEach(function(f){f.col=f.set;JOIN.forEach(function(g){if(inGroup(f,g)){f.set=g[1][0];f.setName=g[0]}})})}
 function build(m){var had={};films=Object.keys(m).map(function(id){var x=m[id];if(!x.t||x.dup||x.x||(x.tm&&had[x.tm]))return null;if(x.tm)had[x.tm]=1;
     return{id:id,t:x.t,sort:key_(x.t),y:x.y||'',r:x.r||0,g:x.g||[],k:x.k||[],o:x.o||'',mn:x.mn||0,vc:x.vc||0,rd:x.rd||'',d:x.d||'',a:x.a||0,cert:x.cr||'',set:x.c?x.c[0]:0,setName:x.c?x.c[1]:'',
       p:x.p?'https://image.tmdb.org/t/p/w342'+x.p:'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg'}}).filter(Boolean);
-  films.sort(function(a,b){return a.sort.localeCompare(b.sort,'en',{numeric:true})})}
+  join();films.sort(function(a,b){return a.sort.localeCompare(b.sort,'en',{numeric:true})})}
 function load(){view.innerHTML='<div class="center">Loading your films…</div>';
   var x=new XMLHttpRequest();x.open('GET',META+'?t='+Math.floor(Date.now()/3600000));x.timeout=40000;
   function fail(){var old=store('films');if(old){films=old;start()}else view.innerHTML='<div class="center">Couldn’t load your films.<br>Check the internet connection and open the app again.</div>'}
@@ -263,10 +294,12 @@ function unseen(list){return hideSeen()?list.filter(function(f){return!seen_[f.i
 /* ---- film series ---- */
 function setFilms(id){return id?films.filter(function(f){return f.set===id}).sort(function(a,b){return(a.rd||a.y).localeCompare(b.rd||b.y)}):[]}
 function series(){var by_={};films.forEach(function(f){if(f.set)(by_[f.set]=by_[f.set]||[]).push(f)});
-  var list=Object.keys(by_).filter(function(k){return by_[k].length>1}).map(function(k){return{name:by_[k][0].setName.replace(/ Collection$/i,''),films:setFilms(+k)}})
-    .sort(function(a,b){return key_(a.name).localeCompare(key_(b.name))});
+  var list=Object.keys(by_).filter(function(k){return by_[k].length>1}).map(function(k){return{id:'set'+k,name:by_[k][0].setName.replace(/ Collection$/i,''),films:setFilms(+k)}})
+    .concat(UNIVERSES.map(function(g){return{id:'u'+g[1][0]+g[0],name:g[0],films:films.filter(function(f){return inGroup(f,g)}).sort(function(a,b){return(a.rd||String(a.y)).localeCompare(b.rd||String(b.y))})}})
+      .filter(function(x){return x.films.length>1}))
+    .sort(function(a,b){var big=function(x){return x.id[0]==='u'||/^set(8091|119|10)$/.test(x.id)};return big(b)-big(a)||key_(a.name).localeCompare(key_(b.name))});
   el('h1','','Film series  ('+list.length+')');
-  var tiles=list.map(function(x){var f=x.films[0],n=x.films.length+' films',face={id:'set'+f.set,t:x.name,y:f.y,r:0,mn:0,o:n,p:f.p,sub:n};
+  var tiles=list.map(function(x){var f=x.films[0],n=x.films.length+' films',face={id:x.id,t:x.name,y:f.y,r:0,mn:0,o:n,p:f.p,sub:n};
     return{cls:'card set',film:face,html:'<div class="pic"></div><span>'+esc(x.name)+'</span><small>'+n+'</small>',pic:f.p,go:function(){open_(function(){el('h1','',esc(x.name)+'  ('+x.films.length+')');gridRows(x.films)})}}});
   var per=STAGE[look()]?Math.max(1,tiles.length):8;for(var i=0;i<tiles.length;i+=per){row(tiles.slice(i,i+per));grid[grid.length-1].tiles=true}}
 
@@ -283,7 +316,7 @@ function trailerFor(f){say('Finding the trailer…');var C='https://v3-cinemeta.
 
 /* ---- the Looks page ---- */
 function spotOf(f){return{key:f.id,title:f.t,sub:[f.y,f.mn?Math.floor(f.mn/60)+'h '+(f.mn%60)+'m':'',f.r?'★ '+f.r:''].filter(Boolean).join('   •   '),text:f.o,pic:f.p}}
-function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 28 Dec 20:05');
+function looksPage(){el('h1','','Choose a look');el('div','hint meta','Version 29 Dec 18:00');
   for(var i=0;i<LOOKS.length;i+=4){row(LOOKS.slice(i,i+4).map(function(x){return{cls:'lk',html:lookTile(x),go:function(){setLook(x[0]);redraw()}}}),'looks')}
   row([{html:'Hide watched films from Tonight’s picks and channels: '+(hideSeen()?'On':'Off'),go:function(){store('hideSeen',!hideSeen());made={};redraw()}}],'btns')}
 document.body.classList.add('app-p');
