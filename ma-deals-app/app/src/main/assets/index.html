@@ -32,8 +32,8 @@ const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localSto
 function options(el,list,first){el.innerHTML=(first?'<option value="">'+first+'</option>':'')+list.map(x=>'<option>'+esc(x)+'</option>').join('')}
 function link(cls,url,text){return '<a class="p'+cls+'" href="'+esc(url)+'">'+esc(text)+'</a>'}
 function price(name,v,url){return v==null?'':link(v<=5?' deal':'',url,name+' $'+v.toFixed(2))}
-function links(f){const q=encodeURIComponent(f.title+' '+f.date.slice(0,4));
- return price('YouTube',f.google,'https://www.youtube.com/results?search_query='+q)
+function links(f){const q=encodeURIComponent(f.title+' '+f.date.slice(0,4)),yt=encodeURIComponent(f.title+' movie');
+ return price('YouTube',f.google,'https://www.youtube.com/results?search_query='+yt)
  +price('Fandango',f.fandango,f.fandangoUrl||f.url)
  +link(' imdb',f.imdb?'https://www.imdb.com/title/'+f.imdb+'/':'https://www.imdb.com/find/?q='+q,'IMDb'+(f.rating?' '+f.rating.toFixed(1):''))}
 function show(){
