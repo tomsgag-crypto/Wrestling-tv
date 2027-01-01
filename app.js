@@ -5,11 +5,24 @@ var CATS='https://cinemeta-catalogs.strem.io/top/catalog/', items=[], nav='home'
 var typing=null;
 var key=localStorage.getItem('authKey'), addons=[], stack=[], grid=[], r=0, c=0, playing=false, timer, screenId=0;
 
-var NAVS=['home','movie','series','live','search','looks'];
+var NAVS=['home','movie','series','live','search','looks','who'];
+/* Profiles share one Stremio sign-in. The first one ('') is the account itself; any others keep their
+   own library, Continue Watching and lists on this device and never write to the account */
+var who='', choosing=false;
+try{who=localStorage.getItem('profile')||''}catch(e){}
+function profiles(){var l;try{l=JSON.parse(localStorage.getItem('profiles'))}catch(e){}return l&&l.length?l:[{id:'',name:'Main'}]}
+function whoName(){var p=profiles().filter(function(x){return x.id===who})[0];return p?p.name:'Main'}
+if(!profiles().some(function(x){return x.id===who}))who='';
+function pk(k){return who?k+':'+who:k}
+function localStore(method,body){var k=pk('items'),all=[];try{all=JSON.parse(localStorage.getItem(k))||[]}catch(e){}
+  if(method==='datastoreGet')return Promise.resolve(body.all?all:all.filter(function(i){return body.ids.indexOf(i._id)>=0}));
+  body.changes.forEach(function(i){var n=all.findIndex(function(x){return x._id===i._id});if(n<0)all.push(i);else all[n]=i});
+  try{localStorage.setItem(k,JSON.stringify(all))}catch(e){return Promise.reject(new Error('Storage full'))}
+  return Promise.resolve({success:true})}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(m){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]})}
 function json(url,opt,ms){return new Promise(function(ok,no){var t=setTimeout(function(){no(new Error('Timed out'))},ms||15000);
   fetch(url,opt).then(function(x){if(!x.ok)throw new Error('HTTP '+x.status);return x.json()}).then(function(j){clearTimeout(t);ok(j)},function(e){clearTimeout(t);no(e)})})}
-function api(method,body){body.authKey=key;return json(API+method,{method:'POST',body:JSON.stringify(body)}).then(function(j){
+function api(method,body){if(who&&/^datastore/.test(method))return localStore(method,body);body.authKey=key;return json(API+method,{method:'POST',body:JSON.stringify(body)}).then(function(j){
   if(j.error){var e=new Error(j.error.message);e.code=j.error.code;throw e}return j.result})}
 
 /* focus: grid is a list of rows of {el, go} */
@@ -50,14 +63,15 @@ function signIn(){key=null;localStorage.removeItem('authKey');localStorage.remov
   }).catch(function(e){view.innerHTML='';message('Could not get a code: '+e.message+'. Close the app and try again.')})})}
 
 function start(){section('home');r=grid.length>2?1:0;c=0;focus()}
-function load(){var old=stored('home');stack=[];
+function load(){var old=stored(pk('home')),mineId=who;stack=[];choosing=false;
   if(old){addons=old.addons;items=old.items;start();touched=false}else show(function(){message('Loading your library…')});
   Promise.all([api('addonCollectionGet',{update:true}),api('datastoreGet',{collection:'libraryItem',ids:[],all:true})]).then(function(res){
+    if(mineId!==who)return;
     var fresh={addons:res[0].addons||[],items:res[1]||[]},changed=!old||JSON.stringify(fresh)!==JSON.stringify(old);
-    addons=fresh.addons;items=fresh.items;keep('home',fresh);
+    addons=fresh.addons;items=fresh.items;keep(pk('home'),fresh);
     if(!old)start();else if(changed&&!touched&&!playing&&nav==='home'&&stack.length===1)start();
     setTimeout(warm,4000);setTimeout(checkNew,2000)
-  }).catch(function(e){if(e.code===1){signIn();return}
+  }).catch(function(e){if(mineId!==who)return;if(e.code===1){signIn();return}
     if(old){say('Couldn’t refresh your library. Showing the saved one.');return}
     show(function(){message('Could not load: '+e.message);line('Try again',load);line('Sign in again',signIn)})})}
 /* get Films and TV Shows ready before you ask for them */
@@ -65,10 +79,10 @@ function warm(){if(playing){setTimeout(warm,60000);return}
   var next=['movie','series'].filter(function(t){var x=stored('rows-'+t);return!x||Date.now()-x.at>36e5})[0];
   if(next)fetchRows(next,function(){},true).then(function(){setTimeout(warm,1500)},function(){})}
 function navBar(){var box=el('div','nav',''),cells=[];
-  [['home','Home'],['movie','Films'],['series','TV Shows'],['live','Live'],['search','Search'],['looks','Looks']].forEach(function(n){
-    var b=el('div','btn'+(nav===n[0]?' on':''),n[1],box);cells.push({el:b,go:function(){section(n[0])}})});
+  [['home','Home'],['movie','Films'],['series','TV Shows'],['live','Live'],['search','Search'],['looks','Looks'],['who','\ud83d\udc64 '+whoName()]].forEach(function(n){
+    var b=el('div','btn'+(nav===n[0]?' on':''),esc(n[1]),box);cells.push({el:b,go:function(){section(n[0])}})});
   grid.push(cells)}
-function section(n){nav=n;stack=[];open_(n==='home'?home:n==='live'?live:n==='search'?searchPage:n==='looks'?looksPage:function(){genres(n)});
+function section(n){if(choosing)return;nav=n;stack=[];open_(n==='who'?whoPage:n==='home'?home:n==='live'?live:n==='search'?searchPage:n==='looks'?looksPage:function(){genres(n)});
   c=NAVS.indexOf(n);focus();
   if(n==='search'&&!query)open_(searchBox)}
 function when(i){return Date.parse((i.state&&i.state.lastWatched)||i._mtime||0)||0}
@@ -89,7 +103,34 @@ function home(){navBar();touched=false;featured();
   var own=loadLists();own.forEach(function(l){cardRow(l.name,l.items,function(i){choose(items.filter(function(x){return x._id===i._id})[0]||i)})});
   if(!sorted.length&&!loadLists().length)message('Your library is empty.');
   if(own.length)line('Delete a list',function(){open_(manageLists)});
-  line('Sign out',signIn)}
+  if(!who)line('Sign out',signIn)}
+
+/* who's watching */
+function useProfile(id){who=id;try{localStorage.setItem('profile',id)}catch(e){}items=[];autoCount=0;nav='home';load()}
+function whoCards(){el('h1','','Who\u2019s watching?');
+  profiles().forEach(function(p){line((p.id===who?'\u2713  ':'     ')+p.name,function(){useProfile(p.id)})})}
+function whoPage(){navBar();whoCards();
+  line('+  Add a profile',function(){open_(function(){nameProfile(null)})});
+  line('Rename or delete a profile',function(){open_(manageProfiles)});
+  el('p','hint','Extra profiles share your Stremio sign-in and add-ons. Their Continue Watching, library and lists are kept on this device only.')}
+function startPicker(){choosing=true;nav='home';stack=[];open_(whoCards)}
+function nameProfile(p){el('h1','',p?'Rename profile':'Name the new profile');
+  var input=el('input','name','');input.maxLength=20;input.value=p?p.name:'';input.placeholder='For example: Sam';
+  el('p','hint','Press Done on the keyboard to save, or Back to cancel.');
+  typing={input:input,done:function(){var name=input.value.trim();if(!name){back();return}
+    var all=profiles();
+    if(p){all.forEach(function(x){if(x.id===p.id)x.name=name})}
+    else all.push({id:'p'+Date.now(),name:name});
+    keep('profiles',all);typing=null;
+    if(p){say('Renamed');back()}else useProfile(all[all.length-1].id)}};
+  setTimeout(function(){input.focus()},100)}
+function manageProfiles(){el('h1','','Rename or delete');
+  profiles().forEach(function(p){line('Rename \u201c'+p.name+'\u201d',function(){open_(function(){nameProfile(p)})});
+    if(p.id)line('Delete \u201c'+p.name+'\u201d',function(){open_(function(){
+      el('h1','',esc('Delete \u201c'+p.name+'\u201d and its history?'));line('No, keep it',back);
+      line('Yes, delete this profile',function(){keep('profiles',profiles().filter(function(x){return x.id!==p.id}));
+        ['items','home','lists','pick','neweps'].forEach(function(k){try{localStorage.removeItem(k+':'+p.id)}catch(e){}});
+        if(who===p.id){useProfile('');return}stack.pop();back()})})})})}
 
 /* genre rows from Stremio's Cinemeta catalogue */
 var FILM=['Action','Adventure','Animation','Comedy','Crime','Documentary','Drama','Family','Fantasy','History','Horror','Mystery','Romance','Sci-Fi','Thriller','War','Western'];
@@ -190,8 +231,8 @@ function live(){navBar();var id=screenId,lists=[],saved=(stored('live')||{}).lis
       if(id===screenId&&!playing)draw()})})}
 
 /* own lists, kept on this TV */
-function loadLists(){try{return JSON.parse(localStorage.getItem('lists'))||[]}catch(e){return[]}}
-function saveLists(l){try{localStorage.setItem('lists',JSON.stringify(l))}catch(e){say('Could not save your list')}}
+function loadLists(){try{return JSON.parse(localStorage.getItem(pk('lists')))||[]}catch(e){return[]}}
+function saveLists(l){try{localStorage.setItem(pk('lists'),JSON.stringify(l))}catch(e){say('Could not save your list')}}
 function listed(l,item){return l.items.some(function(i){return i._id===item._id})}
 function copyOf(i){return{_id:i._id,type:i.type,name:i.name,poster:i.poster}}
 function picker(item){el('h1','',esc('Add '+item.name+' to a list'));
@@ -380,7 +421,7 @@ function row(s,box){var t=textOf(s),g=sizeGB(s,t),tags=TAGS.filter(function(x){r
   var label=tags.join('  •  ')||plain(s.name||s.title||'Link').slice(0,50)||'Link';
   return el('div','line link','<span class="res">'+resolution(t)+'</span><span class="size">'+(g?(g<1?Math.round(g*1024)+' MB':g.toFixed(1)+' GB'):'–')+'</span><span class="what"><b>'+esc(label)+'</b><small>'+esc(details(s))+'</small></span><span class="from">'+esc(plain(s.from||'').slice(0,24))+'</span>',box)}
 /* Continue Watching goes straight back to the link used last time. If it has gone, or won't play, you're left on the list */
-function resumeLast(item){var p=(stored('pick')||{})[item._id],vid=item.state&&item.state.video_id||(item.type==='movie'?item._id:'');
+function resumeLast(item){var p=(stored(pk('pick'))||{})[item._id],vid=item.state&&item.state.video_id||(item.type==='movie'?item._id:'');
   if(!vid)return choose(item);
   var ep=String(vid).split(':'),again={pick:p&&p.vid===vid?p:null};
   open_(function(){links(item.type,vid,item.name+(ep.length>2?' '+ep[1]+'x'+ep[2]:''),0,item,null,again)})}
@@ -537,8 +578,8 @@ function menuKey(k){var d=k===38?-1:k===40?1:0;
   else if(k===13){var x=menuItems[mi];if(x.sub)subChoice=x.t;else audioChoice=x.t;closeMenu();x.go()}
   else if(k===10009)closeMenu()}
 /* ---- remember what kind of link you like for each film or show ---- */
-function remember(id,s,vid){var all=stored('pick')||{},t=textOf(s);all[id]={res:resolution(t),gb:sizeGB(s,t),from:s.from||'',vid:vid,url:s.url,text:t};keep('pick',all)}
-function bestLink(list,id){list=usable(list);var p=(stored('pick')||{})[id];if(!p||!list.length)return null;
+function remember(id,s,vid){var all=stored(pk('pick'))||{},t=textOf(s);all[id]={res:resolution(t),gb:sizeGB(s,t),from:s.from||'',vid:vid,url:s.url,text:t};keep(pk('pick'),all)}
+function bestLink(list,id){list=usable(list);var p=(stored(pk('pick'))||{})[id];if(!p||!list.length)return null;
   function score(s){var t=textOf(s),g=sizeGB(s,t);return(/\b(french|truefrench|german|italian|spanish|latino|castellano|russian|rus|polish|dubbed)\b/i.test(t)&&!/\b(eng|english|multi|dual)\b/i.test(t)?-20:0)+(resolution(t)===p.res?4:0)+((s.from||'')===p.from?2:0)+(g&&p.gb?3*Math.max(0,1-Math.abs(g-p.gb)/p.gb):0)}
   return list.slice().sort(function(a,b){return score(b)-score(a)})[0]}
 
@@ -566,8 +607,8 @@ function nextUp(done){var item=done.item;
   }).catch(function(){})}
 
 /* ---- new episodes of the shows in your library ---- */
-function newEpisodes(){var s=stored('neweps');return((s&&s.list)||[]).filter(function(x){var i=items.filter(function(y){return y._id===x._id})[0];return i&&!i.removed&&!(i.state&&i.state.video_id===x.vid)})}
-function checkNew(){var s=stored('neweps');if(s&&Date.now()-s.at<3*36e5)return;
+function newEpisodes(){var s=stored(pk('neweps'));return((s&&s.list)||[]).filter(function(x){var i=items.filter(function(y){return y._id===x._id})[0];return i&&!i.removed&&!(i.state&&i.state.video_id===x.vid)})}
+function checkNew(){var nk=pk('neweps'),s=stored(nk);if(s&&Date.now()-s.at<3*36e5)return;
   var shows=items.filter(function(i){return i.type==='series'&&!i.removed&&!i.temp&&/^tt/.test(i._id)}).sort(function(a,b){return when(b)-when(a)}).slice(0,40),now_=Date.now(),failed=0;
   Promise.all(shows.map(function(i){return getMeta('series',i._id).then(function(m){
       var last=String((i.state&&i.state.video_id)||'').split(':'),ls=+last[1]||0,le=+last[2]||0;
@@ -576,7 +617,7 @@ function checkNew(){var s=stored('neweps');if(s&&Date.now()-s.at<3*36e5)return;
       return{_id:i._id,name:i.name,type:'series',poster:i.poster,vid:v.id,date:aired(fresh[fresh.length-1]),note:'S'+v.season+' E'+v.episode+(fresh.length>1?' +'+(fresh.length-1):'')}
     }).catch(function(){failed++;return null})})).then(function(all){
     if(shows.length&&failed===shows.length)return;
-    var list=all.filter(Boolean).sort(function(a,b){return b.date-a.date}),before=JSON.stringify((s&&s.list)||[]);keep('neweps',{at:Date.now(),list:list});
+    var list=all.filter(Boolean).sort(function(a,b){return b.date-a.date}),before=JSON.stringify((s&&s.list)||[]);keep(nk,{at:Date.now(),list:list});
     if(before!==JSON.stringify(list)&&!touched&&!playing&&nav==='home'&&stack.length===1)start()})}
 
 /* ---- the Looks page ---- */
@@ -586,7 +627,7 @@ function spotOf(i){var id=i._id||i.id,m=cache['meta'+id];
       if(spotKey!==id)return;var p=spot.querySelector('p'),sm=spot.querySelector('small');if(p)p.textContent=x.description||'';if(sm)sm.textContent=facts_(i,x)}).catch(function(){})},350)}
   return{key:id,title:i.name,sub:facts_(i,m),text:i.text||(m&&m.description)||'',pic:i.poster||'',wide:/^tt/.test(id)?'https://images.metahub.space/background/medium/'+id+'/img':''}}
 function facts_(i,m){return[i.note,(m&&(m.releaseInfo||m.year))||i.year,m&&m.imdbRating?'★ '+m.imdbRating:'',m?list(m.genres||m.genre):''].filter(Boolean).join('   •   ')}
-function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 29 Dec 23:05'+(window.Native&&Native.version?' · app '+Native.version():''));
+function looksPage(){navBar();el('h1','','Choose a look');el('div','hint meta','Version 1 Jan 17:30'+(window.Native&&Native.version?' · app '+Native.version():''));
   var opts=el('div','row looks opts','');
   grid.push([['scan',scanText],['lights',lightText]].map(function(o){var b=el('div','lk opt',esc(o[1]()),opts);b.id='opt-'+o[0];return{el:b,go:function(){cycle(o[0])}}}));
   for(var i=0;i<LOOKS.length;i+=4)(function(set){var box=el('div','row looks','');
@@ -812,7 +853,7 @@ if(TOUCH)(function(){
   var fades=+String(Native.version?Native.version():'').split('.').pop()>=60;
   function paintHud(clear){
     var top=[],low=[];
-    if((fades||!playing)&&!menuItems&&!upNext&&!trailerBox&&key)top=[['Home'],['Films'],['TV Shows'],['Live'],['Search'],['Looks']].map(function(t,n){return['nav:'+NAVS[n],t[0],nav===NAVS[n]]});
+    if((fades||!playing)&&!menuItems&&!upNext&&!trailerBox&&key)top=[['Home'],['Films'],['TV Shows'],['Live'],['Search'],['Looks'],[whoName()]].map(function(t,n){return['nav:'+NAVS[n],t[0],nav===NAVS[n]]});
     if(!clear||fades){
       var add=function(b,label){if(b)low.push([b.id,label||b.textContent])};
       add(back_);
@@ -893,4 +934,4 @@ document.addEventListener('keydown',function(e){var k=playing?e.keyCode:turn(e.k
   if(k===13){return}
   if(k>=37&&k<=40&&view.onfocusmove)view.onfocusmove()});
 try{['MediaPlayPause','MediaPlay','MediaPause','MediaStop','MediaRewind','MediaFastForward'].forEach(function(n){tizen.tvinputdevice.registerKey(n)})}catch(e){}
-if(key)load();else signIn();
+if(!key)signIn();else if(profiles().length>1)startPicker();else load();
