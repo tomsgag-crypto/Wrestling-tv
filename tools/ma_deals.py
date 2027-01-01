@@ -42,7 +42,7 @@ def every_film():
     xml = urllib.request.urlopen(urllib.request.Request(SITE + "/sitemap-movies.xml", headers={"User-Agent": "Mozilla/5.0"}), timeout=90).read().decode()
     return re.findall(r"<loc>%s(/movie/[^<]+)</loc>" % re.escape(SITE), xml)
 
-async def film(page, path):
+async def film(page, path, replies):
     await page.goto(SITE + path, timeout=60000)
     ld = page.locator('script[type="application/ld+json"]').first
     info = json.loads(await ld.text_content(timeout=20000))
@@ -53,6 +53,7 @@ async def film(page, path):
     except Exception:
         button = None   # not on sale anywhere
     prices = {}
+    replies.clear()
     if button:
         label = await button.first.get_attribute("aria-label") or await button.first.inner_text()
         low = re.search(r"\$(\d+\.\d\d)", label)
@@ -68,22 +69,39 @@ async def film(page, path):
                 if not m: continue
                 if row.startswith("Google Play"): prices["google"] = float(m.group(1))
                 elif row.startswith("Fandango"): prices["fandango"] = float(m.group(1))
+            # the Fandango "buy" link carries the film's id, which opens its page on Fandango's website
+            for r in replies:
+                try: text = await r.text()
+                except Exception: continue
+                m = re.search(r"retailer(?:=|\\u003d)VUD(?:&|\\u0026)id(?:=|\\u003d)([0-9A-Za-z./-]+)", text)
+                if m: prices["fandangoUrl"] = "https://athome.fandango.com/movies/?keyChestEditionUmid=" + m.group(1)
     return {"path": path, "url": SITE + path, "title": re.sub(r"\s*\((19|20)\d\d\)$", "", info.get("name", "")),
             "year": str(info.get("dateCreated") or "")[:4], "date": iso(info.get("datePublished")),
             "poster": info.get("image", "") + "?w=200", **prices}
 
 async def worker(ctx, queue, done, failed):
     page = await ctx.new_page()
+    replies = []
+    page.on("response", lambda r: replies.append(r) if "graphql" in r.url else None)
     while queue:
         path = queue.pop()
         for attempt in range(2):
             try:
-                done.append(await film(page, path))
+                done.append(await film(page, path, replies))
                 break
             except Exception as e:
                 if attempt: failed.append(path); print("failed", path, str(e).splitlines()[0])
         if (len(done) + len(failed)) % 500 == 0: print(len(done), "read,", len(failed), "failed,", len(queue), "to go", flush=True)
     await page.close()
+
+def imdb(f, old, ratings):
+    tt = (old.get(f["path"]) or {}).get("imdb")
+    if not tt and f.get("tmdb"):
+        try: tt = get("https://api.themoviedb.org/3/movie/%d/external_ids?api_key=%s" % (f["tmdb"], TM)).get("imdb_id")
+        except Exception: pass
+    if tt:
+        f["imdb"] = tt
+        if tt[2:] in ratings: f["rating"] = ratings[tt[2:]] / 10
 
 def details(f, old, genres):
     o = old.get(f["path"])
@@ -126,9 +144,12 @@ async def main():
         old = {f["path"]: f for f in get("https://github.com/tomsgag-crypto/Wrestling-tv/releases/download/ma-deals/ma-deals.json")["films"]}
     except Exception: pass
     genres = {g["id"]: g["name"] for g in get("https://api.themoviedb.org/3/genre/movie/list?api_key=" + TM)["genres"]} if TM else {}
+    try: ratings = get("https://github.com/tomsgag-crypto/Wrestling-tv/releases/download/imdb-ratings/imdb.json")
+    except Exception: ratings = {}
     for f in films:
         if TM: details(f, old, genres)
         else: f.update(tmdb=0, genres=[])
+        imdb(f, old, ratings)
     json.dump({"updated": datetime.date.today().strftime("%-d %b %Y"), "films": films}, open(OUT, "w"), separators=(",", ":"))
     print("published", len(films), "of", len(done), "read;", len(failed), "failed")
 
