@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;background:#101014;color:#eee;font:15px sans-serif}
+header{position:sticky;top:0;background:#101014;padding:10px;border-bottom:1px solid #2a2a33;z-index:1}
+.row{display:flex;gap:6px;margin-top:6px;align-items:center}
+select,input[type=search],button{background:#1d1d25;color:#eee;border:1px solid #34343f;border-radius:8px;padding:8px;font-size:14px;min-width:0}
+select,input[type=search]{flex:1}
+#info{color:#999;font-size:12px;margin-top:6px}
+.film{display:flex;gap:10px;padding:10px;border-bottom:1px solid #22222a;color:inherit;text-decoration:none}
+.film img{width:74px;height:111px;object-fit:cover;border-radius:6px;background:#222}
+.t{font-weight:bold}.s{color:#aaa;font-size:12px;margin:4px 0}
+.p{display:inline-block;border-radius:6px;padding:3px 7px;margin:2px 4px 0 0;font-size:12px;background:#26262e;color:#999}
+.p.deal{background:#14532d;color:#fff}.own{color:#7dd3fc;font-size:12px}
+</style>
+<header>
+ <input id="q" type="search" placeholder="Search titles" style="width:100%;box-sizing:border-box">
+ <div class="row"><select id="genre"></select><select id="sort">
+  <option value="new">Newest first</option><option value="old">Oldest first</option><option value="az">A to Z</option></select></div>
+ <div class="row">Released <select id="from"></select> to <select id="to"></select></div>
+ <div class="row"><label><input id="hide" type="checkbox"> Hide films I own</label><button id="reset" style="margin-left:auto">Reset</button></div>
+ <div id="info">Loading…</div>
+</header>
+<main id="list"></main>
+<script>
+const BASE='https://github.com/tomsgag-crypto/Wrestling-tv/releases/download/';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let films=[],owned=new Set(),updated='';
+const load=u=>fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()});
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null};
+function options(el,list,first){el.innerHTML=(first?'<option value="">'+first+'</option>':'')+list.map(x=>'<option>'+esc(x)+'</option>').join('')}
+function price(name,v){return v==null?'':'<span class="p'+(v<=5?' deal':'')+'">'+name+' $'+v.toFixed(2)+'</span>'}
+function show(){
+ const q=$('q').value.toLowerCase(),g=$('genre').value,a=+$('from').value,b=+$('to').value,h=$('hide').checked,s=$('sort').value;
+ const out=films.filter(f=>{const y=+f.date.slice(0,4);return(!q||f.title.toLowerCase().includes(q))&&(!g||f.genres.includes(g))&&(!a||y>=a)&&(!b||y<=b)&&!(h&&owned.has(f.tmdb))})
+  .sort((x,y)=>s==='az'?x.title.localeCompare(y.title):s==='old'?x.date.localeCompare(y.date):y.date.localeCompare(x.date));
+ $('info').textContent=out.length+' of '+films.length+' films · US prices · updated '+updated;
+ $('list').innerHTML=out.map(f=>'<a class="film" href="'+esc(f.url)+'"><img loading="lazy" src="'+esc(f.poster)+'"><div><div class="t">'+esc(f.title)+'</div><div class="s">'
+  +esc([f.date.slice(0,4),f.genres.join(', ')].filter(Boolean).join(' · '))+'</div>'+price('Google/YouTube',f.google)+price('Fandango',f.fandango)
+  +(owned.has(f.tmdb)?'<div class="own">✓ You own this</div>':'')+'</div></a>').join('');
+}
+function ready(d){
+ films=d.films;updated=d.updated;
+ options($('genre'),[...new Set(films.flatMap(f=>f.genres))].sort(),'All genres');
+ const years=[...new Set(films.map(f=>f.date.slice(0,4)).filter(Boolean))].sort();
+ options($('from'),years,'Any');options($('to'),[...years].reverse(),'Any');
+ show();
+}
+['q','genre','sort','from','to'].forEach(i=>$(i).addEventListener('input',show));
+$('hide').checked=store('hide')==='1';
+$('hide').onchange=()=>{store('hide',$('hide').checked?'1':'0');show()};
+$('reset').onclick=()=>{['q','genre','from','to'].forEach(i=>$(i).value='');$('sort').value='new';show()};
+load(BASE+'ma-deals/ma-deals.json').then(d=>{store('films',JSON.stringify(d));ready(d)}).catch(()=>{
+ const c=store('films');if(c)ready(JSON.parse(c));else $('info').textContent='Could not load the film list. Check your connection and reopen the app.'});
+load(BASE+'purchases-meta/purchases.json').then(d=>{owned=new Set(Object.values(d.m).map(x=>x.tm).filter(Boolean));if(films.length)show()}).catch(()=>{});
+</script>

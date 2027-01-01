@@ -1,0 +1,30 @@
+name: $5 Movies film list
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  push:
+    paths:
+      - 'tools/ma_deals.py'
+      - '.github/workflows/ma-deals.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: ma-deals
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Browser
+        run: pip install playwright && playwright install --with-deps chromium
+      - name: Read the films and prices
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+        run: python3 tools/ma_deals.py ma-deals.json
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ma-deals >/dev/null 2>&1 || gh release create ma-deals --latest=false --title "\$5 Movies" --notes "The \$5 Movies app and its daily film list."
+          gh release upload ma-deals ma-deals.json --clobber
