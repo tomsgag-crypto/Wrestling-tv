@@ -1,4 +1,4 @@
-"""$5 Movies app: every film in Movies Anywhere's "$5 and under" collection, with the
+"""$5 Movies app: every film on Movies Anywhere that is $5 or under at either shop, with the
 Google Play/YouTube and Fandango prices shown on its page, plus genre and release date from TMDB."""
 import asyncio, datetime, json, os, re, sys, urllib.parse, urllib.request
 from playwright.async_api import async_playwright
@@ -38,18 +38,36 @@ async def links(ctx):
     await page.close()
     return list(seen)
 
+def every_film():
+    xml = urllib.request.urlopen(urllib.request.Request(SITE + "/sitemap-movies.xml", headers={"User-Agent": "Mozilla/5.0"}), timeout=90).read().decode()
+    return re.findall(r"<loc>%s(/movie/[^<]+)</loc>" % re.escape(SITE), xml)
+
 async def film(page, path):
     await page.goto(SITE + path, timeout=60000)
     ld = page.locator('script[type="application/ld+json"]').first
     info = json.loads(await ld.text_content(timeout=20000))
-    await page.get_by_role("button", name=re.compile(r"^From \$")).first.click(timeout=20000)
-    await page.wait_for_selector('li[role="button"]:has-text("$")', timeout=20000)
+    # the price button says "From $x" (the cheapest shop) or, on many films, just "See Retailers"
+    button = page.get_by_role("button", name=re.compile(r"^(From \$|See Retailers)"))
+    try:
+        await button.first.wait_for(timeout=8000)
+    except Exception:
+        button = None   # not on sale anywhere
     prices = {}
-    for row in await page.locator('li[role="button"]').all_inner_texts():
-        m = re.search(r"\$(\d+\.\d\d)", row)
-        if not m: continue
-        if row.startswith("Google Play"): prices["google"] = float(m.group(1))
-        elif row.startswith("Fandango"): prices["fandango"] = float(m.group(1))
+    if button:
+        label = await button.first.get_attribute("aria-label") or await button.first.inner_text()
+        low = re.search(r"\$(\d+\.\d\d)", label)
+        if not low or float(low.group(1)) <= 5:
+            await button.first.click(timeout=20000)
+            await page.wait_for_selector('li[role="button"]', timeout=20000)
+            try:
+                await page.wait_for_selector('li[role="button"]:has-text("$")', timeout=5000)
+            except Exception:
+                pass
+            for row in await page.locator('li[role="button"]').all_inner_texts():
+                m = re.search(r"\$(\d+\.\d\d)", row)
+                if not m: continue
+                if row.startswith("Google Play"): prices["google"] = float(m.group(1))
+                elif row.startswith("Fandango"): prices["fandango"] = float(m.group(1))
     return {"path": path, "url": SITE + path, "title": re.sub(r"\s*\((19|20)\d\d\)$", "", info.get("name", "")),
             "year": str(info.get("dateCreated") or "")[:4], "date": iso(info.get("datePublished")),
             "poster": info.get("image", "") + "?w=200", **prices}
@@ -64,7 +82,7 @@ async def worker(ctx, queue, done, failed):
                 break
             except Exception as e:
                 if attempt: failed.append(path); print("failed", path, str(e).splitlines()[0])
-        if (len(done) + len(failed)) % 50 == 0: print(len(done), "read,", len(failed), "failed,", len(queue), "to go", flush=True)
+        if (len(done) + len(failed)) % 500 == 0: print(len(done), "read,", len(failed), "failed,", len(queue), "to go", flush=True)
     await page.close()
 
 def details(f, old, genres):
@@ -91,14 +109,16 @@ async def main():
         browser = await p.chromium.launch()
         ctx = await browser.new_context(locale="en-US")
         await ctx.route("**/*", light)
-        paths = await links(ctx)
-        print("films in the collection:", len(paths), flush=True)
+        # Movies Anywhere's own "$5 and under" page misses films, so read every film on the site
+        section = await links(ctx)
+        paths = list(dict.fromkeys(section + every_film()))
+        print("films in the $5 section:", len(section), "on the whole site:", len(paths), flush=True)
         if LIMIT: paths = paths[:LIMIT]
         queue, done, failed = list(paths), [], []
-        await asyncio.gather(*[worker(ctx, queue, done, failed) for _ in range(4)])
+        await asyncio.gather(*[worker(ctx, queue, done, failed) for _ in range(6)])
         await browser.close()
     # never replace a good list with a broken one
-    if not paths or len(done) < 0.8 * len(paths) or (not LIMIT and len(paths) < 100):
+    if not paths or len(done) < 0.8 * len(paths) or (not LIMIT and len(paths) < 5000):
         sys.exit("only %d of %d films could be read: not publishing" % (len(done), len(paths)))
     films = [f for f in done if min(f.get("google", 99), f.get("fandango", 99)) <= 5]
     old = {}
